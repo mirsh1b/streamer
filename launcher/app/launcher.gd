@@ -1,4 +1,7 @@
 extends Control
+const Login = preload("res://account_login.gd")
+const Auth = preload("res://account_auth.gd")
+const ARTEM_POINTER := "https://raw.githubusercontent.com/mirsh1b/streamer/main/launcher/channels/artem666.json"
 const BuildInfo = preload("res://build_info.gd")
 const News = preload("res://release_news.gd")
 const Playtime = preload("res://playtime.gd")
@@ -99,6 +102,7 @@ var checking_remote := false
 var pending_patch: Dictionary = {}
 var discard_patch: Button
 var tab_status: Label
+var switch_button: Button
 var self_button: Button
 var self_version: Label
 var self_remote: Dictionary = {}
@@ -150,14 +154,50 @@ func _ready() -> void:
 		var result := SelfUpdate.apply(args[helper_index+1]) if args.size()>helper_index+1 else 1
 		get_tree().quit(result)
 		return
-	if OS.has_environment("NR_LAUNCHER_TEST"): print("LAUNCHER DIAGNOSTICS data=",OS.get_user_data_dir()," root=",U.root()," args=",args)
 	get_window().min_size = Vector2i(960,540)
-	get_window().title="From FACEIT to Legend — Лаунчер "+_self_product_version()
+	get_window().title="From FACEIT to Legend — Вход"
+	var login_screen := Login.new()
+	add_child(login_screen)
+	# A replacement launcher acknowledges its own boot independently of account
+	# entry. This never grants a session or starts game traffic.
+	var boot_token_index := args.find("--confirm-launcher-update")
+	if boot_token_index>=0 and args.size()>boot_token_index+1:
+		await get_tree().process_frame
+		SelfUpdate.confirm(args[boot_token_index+1])
+	# Editor-only existing fixture/preview paths cannot bypass an exported build.
+	var editor_fixture := OS.has_feature("editor") and OS.has_environment("NR_LAUNCHER_TEST")
+	var editor_preview := OS.has_feature("editor") and "--preview" in args
+	if editor_preview:
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("user://login-preview.png")
+	var account := ""
+	if editor_fixture or editor_preview:
+		account="demon2"
+	elif DisplayServer.get_name()=="headless" and OS.has_environment("NR_LAUNCHER_TEST") and "--play-installed" in args and OS.has_environment("NR_LAUNCHER_LOGIN_PASSWORD"):
+		# Exported integration fixture must authenticate against its own local
+		# verifier, not a bypass flag. Never log the supplied password.
+		var fixture_password := OS.get_environment("NR_LAUNCHER_LOGIN_PASSWORD")
+		OS.unset_environment("NR_LAUNCHER_LOGIN_PASSWORD")
+		if Auth.verify("demon2",fixture_password): account="demon2"
+	if account.is_empty():
+		account=await login_screen.authenticated
+	if not account in Auth.ACCOUNTS: return
+	remove_child(login_screen)
+	login_screen.queue_free()
+	U.active_account=account
+	get_window().title="From FACEIT to Legend — "+account+" · "+_self_product_version()
+	if account=="artem666":
+		if DirAccess.make_dir_recursive_absolute(U.root())!=OK or DirAccess.make_dir_recursive_absolute(U.account_path(""))!=OK:
+			OS.alert("Не удалось создать каталог аккаунта.","Ошибка доступа")
+			get_tree().quit(1)
+			return
+	if OS.has_environment("NR_LAUNCHER_TEST"): print("LAUNCHER DIAGNOSTICS data=",OS.get_user_data_dir()," root=",U.root()," args=",args)
 	local = U.installed()
-	news_cache = News.snapshot(U.read("user://release-news.json"))
+	news_cache = News.snapshot(U.read(U.account_path("release-news.json")))
 	var saved_patch := U.read(U.state_path("pending-update.json"))
 	if U.valid(saved_patch) and saved_patch.has("patch_chunks") and saved_patch.get("commit")!=local.get("commit"): pending_patch=saved_patch
-	settings = U.read("user://settings.json")
+	settings = U.read(U.account_path("settings.json"))
 	compute_mode = "cuda" if settings.get("compute_mode")=="cuda" else "cpu"
 	auto_update = bool(settings.get("auto_check",true))
 	auto_self = bool(settings.get("auto_self",true))
@@ -176,8 +216,6 @@ func _ready() -> void:
 		await migrate_installation()
 	var confirm_index := args.find("--confirm-launcher-update")
 	if confirm_index>=0 and args.size()>confirm_index+1:
-		await get_tree().process_frame
-		SelfUpdate.confirm(args[confirm_index+1])
 		settings.erase("self_failed_number")
 		_save_settings()
 		status.text = "Лаунчер обновлён"
@@ -256,7 +294,7 @@ func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
 	return true
 
 func periodic_check() -> void:
-	if manual_self_pending or _game_running(): return
+	if U.active_account.is_empty() or manual_self_pending or _game_running(): return
 	if busy:
 		# A game transfer owns the ordinary HTTP clients. Only the small
 		# independent launcher-manifest probe may run alongside it.
@@ -404,7 +442,7 @@ func _save_settings() -> bool:
 	settings["auto_self"] = auto_self
 	settings["pinned_commit"] = pinned_commit
 	settings["compute_mode"] = compute_mode
-	if not U.atomic_write("user://settings.json",settings):
+	if not U.atomic_write(U.account_path("settings.json"),settings):
 		status.text = "Настройки не сохранены на диск"
 		return false
 	return true
@@ -567,6 +605,15 @@ func nav_skin(b: Button, active: bool) -> void:
 	b.add_theme_stylebox_override("hover",hover)
 	b.add_theme_color_override("font_color",Color("ffd1b0") if active else Color("b4b8c2"))
 
+func switch_account() -> void:
+	if busy or _game_running() or manual_self_pending or patch_self_probe_running or bench_active: return
+	var args := PackedStringArray()
+	if OS.has_feature("editor"): args=PackedStringArray(["--path",ProjectSettings.globalize_path("res://")])
+	if OS.create_process(OS.get_executable_path(),args)<=0:
+		status.text="Не удалось открыть вход в аккаунт"
+		return
+	get_tree().quit()
+
 func build() -> void:
 	panel(Rect2(15,15,1618,888),"0b0d11","262a33")
 	panel(Rect2(25,25,1598,82),"101217","292d36")
@@ -587,10 +634,14 @@ func build() -> void:
 		set_button_icon(item,nav_icons[i],18)
 		nav_skin(item,i==0)
 		nav.append(item)
-	self_version = label("Лаунчер · "+_self_version_number(),Rect2(1240,28,230,25),16,WHITE,true)
+	switch_button=button("Сменить",Rect2(1146,42,85,47),switch_account)
+	switch_button.name="SwitchAccount"
+	switch_button.add_theme_font_size_override("font_size",14)
+	switch_button.tooltip_text="Выйти из "+U.active_account+" и войти в другой аккаунт"
+	self_version = label(U.active_account+" · "+_self_version_number(),Rect2(1240,28,230,25),16,WHITE,true)
 	self_version.name="LauncherProductVersion"
 	self_version.mouse_filter=Control.MOUSE_FILTER_PASS
-	self_version.tooltip_text="Версия лаунчера: "+_self_product_version()+" · Техническая сборка №%d"%_self_number()
+	self_version.tooltip_text=("Контролируемый релиз" if U.active_account=="artem666" else "Автоматический канал main")+" · Версия лаунчера: "+_self_product_version()+" · Техническая сборка №%d"%_self_number()
 	var edition := panel(Rect2(1478,27,127,27),"1d3024","537b46")
 	var edition_label := label(str(ProjectSettings.get_setting("launcher/product_edition","CUDA Edition")).to_upper(),Rect2(4,1,119,25),13,Color("b8e3a0"),true,edition)
 	edition_label.name="LauncherEdition"
@@ -880,7 +931,7 @@ func show_tab(tab: int) -> void:
 			toggle.toggled.connect(func(value):
 				auto_update=value
 				_save_settings()
-				tab_status.text="Настройки сохранены" if U.read("user://settings.json").get("auto_check")==value else "Ошибка записи настроек"
+				tab_status.text="Настройки сохранены" if U.read(U.account_path("settings.json")).get("auto_check")==value else "Ошибка записи настроек"
 				refresh_settings_summary())
 			overlay.add_child(toggle)
 			self_toggle = CheckButton.new()
@@ -892,7 +943,7 @@ func show_tab(tab: int) -> void:
 			self_toggle.toggled.connect(func(value):
 				auto_self=value
 				_save_settings()
-				tab_status.text="Настройки сохранены" if U.read("user://settings.json").get("auto_self")==value else "Ошибка записи настроек"
+				tab_status.text="Настройки сохранены" if U.read(U.account_path("settings.json")).get("auto_self")==value else "Ошибка записи настроек"
 				refresh_settings_summary()
 				if value:
 					last_self_check_ms=-SELF_CHECK_INTERVAL_MS
@@ -900,7 +951,9 @@ func show_tab(tab: int) -> void:
 					periodic_check.call_deferred())
 			overlay.add_child(self_toggle)
 			save_secondary("Открыть папку игры",Rect2(53,215,345,40),"OpenGameFolder",preload("res://save_folder.svg"),func(): open_folder(U.directory(local) if U.valid(local) else U.root()),overlay)
-			button("Вернуть предыдущую версию",Rect2(53,265,365,40),func(): show_tab(0); rollback(),false,overlay).name = "Rollback"
+			var rollback_button := button("Вернуть предыдущую версию",Rect2(53,265,365,40),func(): show_tab(0); rollback(),false,overlay)
+			rollback_button.name = "Rollback"
+			rollback_button.disabled=U.active_account=="artem666"
 			button("Снять фиксацию версии",Rect2(430,265,360,40),func(): show_tab(0); resume_updates(),false,overlay).name = "ResumeUpdates"
 			refresh_settings_summary()
 			var save_card := panel(Rect2(35,330,1498,196),"181615","513829",overlay)
@@ -992,7 +1045,7 @@ func _other_game_data_path() -> String:
 	return OS.get_user_data_dir().get_base_dir().path_join(name)
 
 func backup_path() -> String:
-	return ProjectSettings.globalize_path("user://career-backups")
+	return ProjectSettings.globalize_path(U.account_path("career-backups"))
 
 func run_disk(task: Callable) -> Variant:
 	if disk_worker!=null: return null
@@ -1777,6 +1830,7 @@ func refresh() -> void:
 	available_exe_label.add_theme_color_override("font_color",available_label.get_theme_color("font_color"))
 	refresh_hero_state(installed_ok,remote_ok,same_build)
 	var locked := busy or _game_running()
+	if is_instance_valid(switch_button): switch_button.disabled=locked or manual_self_pending or patch_self_probe_running or bench_active
 	self_button.disabled = (locked and not patch_active) or patch_pause_requested or manual_self_pending or not _self_supported()
 	var target_version := SelfUpdate.product_label(self_remote)
 	self_button.text = ("↻  Обновить до "+target_version if not target_version.is_empty() and target_version!=_self_product_version() else "↻  Обновить лаунчер") if self_available() else "↻  Проверить лаунчер"
@@ -2323,24 +2377,40 @@ func download_self_asset(url: String, path: String, size: int, digest: String) -
 	return false
 
 func check_remote() -> bool:
-	if busy or _game_running(): return false
+	if U.active_account.is_empty() or busy or _game_running(): return false
 	checking_remote = true
 	busy = true
 	var before_launch := launch_serial
 	status.text = "Проверка обновлений…"
 	refresh()
-	var result: Array = await request_manifest(_release_base()+"latest/download/manifest.json","manifest.json")
+	var expected := ""
+	var result: Array
+	if U.active_account=="artem666":
+		var pointer: Array=await request_manifest(ARTEM_POINTER,"Контролируемый канал")
+		if pointer[0]==HTTPRequest.RESULT_SUCCESS and pointer[1]==200:
+			var selector: Variant=JSON.parse_string(pointer[3].get_string_from_utf8())
+			if selector is Dictionary: expected=str(selector.get("commit",""))
+		if U.hex(expected,40):
+			result=await request_manifest(_release_base()+"download/nr-game-"+expected+"/manifest.json","Манифест разрешённой версии")
+		else:
+			result=[HTTPRequest.RESULT_CANT_CONNECT,0,PackedStringArray(),PackedByteArray()]
+	else:
+		result=await request_manifest(_release_base()+"latest/download/manifest.json","manifest.json")
 	var ok := false
 	var missing := int(result[1])==404
 	var reason := transfer_error(int(result[0]),int(result[1]))
 	if result[0]==HTTPRequest.RESULT_SUCCESS and result[1]==200:
 		var parsed = JSON.parse_string(result[3].get_string_from_utf8())
-		if U.valid(parsed):
+		if U.valid(parsed) and (U.active_account!="artem666" or parsed.get("commit")==expected):
 			remote=parsed
+			if U.active_account=="artem666" and not pending_patch.is_empty() and pending_patch.get("commit")!=expected:
+				# Keep staged bytes; only drop the obsolete selection pointer.
+				pending_patch={}
+				DirAccess.remove_absolute(U.state_path("pending-update.json"))
 			var feed := News.snapshot(remote)
 			if feed!=news_cache:
 				news_cache=feed
-				U.atomic_write("user://release-news.json",news_cache)
+				U.atomic_write(U.account_path("release-news.json"),news_cache)
 			ok=true
 		else: reason="Некорректный manifest.json"
 	if not ok and result[0]==HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR:
@@ -2396,6 +2466,7 @@ func pause_patch() -> bool:
 	return false
 
 func update_game() -> void:
+	if U.active_account.is_empty(): return
 	if patch_active:
 		request_patch_pause()
 		return
@@ -2404,6 +2475,7 @@ func update_game() -> void:
 	if not pinned_commit.is_empty():
 		status.text = "Сначала сними фиксацию версии в настройках"
 		return
+	if U.active_account=="artem666" and not online and not await check_remote(): return
 	if not pending_patch.is_empty():
 		await install(pending_patch.duplicate(true))
 		return
@@ -2585,7 +2657,7 @@ func _direct_start_verified(path: String) -> bool:
 	return true
 
 func launch_installed(force_direct: bool=false) -> void:
-	if (busy and not checking_remote) or _game_running(): return
+	if U.active_account.is_empty() or (busy and not checking_remote) or _game_running(): return
 	launch_serial+=1
 	launch_cancelled=false
 	direct_launch_offered=false
@@ -2701,7 +2773,10 @@ func repair_files() -> void:
 	await install(remote)
 
 func install(m: Dictionary) -> bool:
-	if busy or not U.valid(m) or _game_running(): return false
+	if U.active_account.is_empty() or busy or not U.valid(m) or _game_running(): return false
+	if U.active_account=="artem666" and (not online or not U.valid(remote) or m.get("commit")!=remote.get("commit") or m.get("files")!=remote.get("files")):
+		status.text="Эта сборка не разрешена для аккаунта"
+		return false
 	busy = true
 	refresh()
 	var folder := U.directory(m)
@@ -2958,6 +3033,9 @@ func patch_failed(message: String) -> bool:
 	return false
 
 func rollback() -> void:
+	if U.active_account=="artem666":
+		status.text="Версия назначается отдельно для этого аккаунта"
+		return
 	if busy or _game_running():
 		status.text = "Сначала заверши загрузку или закрой игру"
 		return

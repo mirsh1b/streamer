@@ -1,6 +1,7 @@
 extends RefCounted
 const BASE := "https://github.com/mirsh1b/streamer/releases/"
 const LEGACY_ROOT := "user://versions"
+static var active_account := ""
 # Wire identifiers are immutable for old launchers and signed-off release manifests.
 const FILES := ["NextRound.exe", "NextRound.pck"]
 const PRODUCT_NAME := "From FACEIT to Legend"
@@ -44,7 +45,14 @@ static func valid(m: Variant) -> bool:
 
 # Portable installation is anchored to the running launcher, never its CWD.
 # The editor keeps using isolated user data; CI may opt into a temporary root.
+static func account_path(name: String) -> String:
+	return "user://accounts/artem666".path_join(name) if active_account=="artem666" else "user://".path_join(name)
+
 static func root() -> String:
+	if active_account=="artem666":
+		if OS.get_name()=="Windows" and not OS.has_feature("editor"):
+			return OS.get_executable_path().get_base_dir().path_join("From FACEIT to Legend - artem666")
+		return account_path("versions")
 	if OS.has_environment("NR_LAUNCHER_TEST") and not OS.get_environment("NR_TEST_INSTALL_ROOT").is_empty():
 		return OS.get_environment("NR_TEST_INSTALL_ROOT")
 	if OS.get_name()=="Windows" and not OS.has_feature("editor"):
@@ -94,7 +102,7 @@ static func migrate_version(m: Dictionary) -> bool:
 	return verify_launch(m)
 
 static func migration_needed() -> bool:
-	return root()!=LEGACY_ROOT and not FileAccess.file_exists(state_path("legacy-migrated.json")) and not FileAccess.file_exists(state_path("current.json")) and (valid(read("user://current.json")) or valid(read("user://current.bak")) or valid(read("user://pending-update.json")))
+	return active_account!="artem666" and root()!=LEGACY_ROOT and not FileAccess.file_exists(state_path("legacy-migrated.json")) and not FileAccess.file_exists(state_path("current.json")) and (valid(read("user://current.json")) or valid(read("user://current.bak")) or valid(read("user://pending-update.json")))
 
 static func migrate_legacy() -> Dictionary:
 	if not migration_needed(): return {"ok":true,"migrated":false}

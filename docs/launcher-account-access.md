@@ -1,0 +1,13 @@
+# Account access and release channels
+
+Windows launcher requires local launcher-accounts.dat next to the executable. Distribute this file out of band. It is not a public release asset. Use the individual account file for each recipient, or the combined file for a machine that needs both. Passwords are verified with PBKDF2-HMAC-SHA256, 600,000 iterations, independent 32-byte salts, and constant-time digest comparison. The input field is masked by default, the verification runs off the UI thread, and rejected attempts have bounded local delays. Passwords are not remembered.
+
+The account file is a local access gate, **not server-backed authorization or DRM**. The repository and binary releases are public; an attacker can download an executable directly, modify the launcher or replace the local file. Six-digit passwords are weak. Genuine access control needs a private origin, a server-side password verifier and authorization of every download (including manifest and range requests), short-lived tokens and signed manifests. Never put real verifiers or passwords in source control.
+
+- demon2 uses the existing latest published, smoke-tested main release; it preserves the prior installation and state.
+- artem666 uses only the immutable release selected in launcher/channels/artem666.json. The file is fetched after login; failure never falls back to latest. A promotion changes this one SHA to an already published nr-game-<SHA> release, not to an arbitrary source commit. The initial selection is fe23ec344538db32122dd12d9f5d0517d84bd4e2 (the older published release).
+- The artem666 install directory is "From FACEIT to Legend - artem666" beside the launcher, and its settings, news and backups are under user://accounts/artem666. The pending patch cannot continue against a different approved release. Account switching is disabled during game launch, play or an active operation; it restarts the launcher without retaining a password.
+- Game save directories themselves are unchanged: the already published older executable cannot be retroactively modified. On the same Windows account do not load a newer career in an older game; use separate Windows profiles or separate backups. The updater continues its existing pre-update backup behavior.
+- The launcher self-update still uses the shared launcher executable, while game releases are account-specific. Boot confirmation does not grant game access.
+
+No test or simulation was initiated by this change. Editor-only existing fixtures retain their editor entry path. The exported startup integration fixture supplies its synthetic password and local verifier; the actual account file is not bundled.

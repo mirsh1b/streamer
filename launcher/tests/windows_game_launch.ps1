@@ -32,6 +32,10 @@ Write-Host 'PASS: direct Windows control reached MENU READY'
 # launcher executable, including spaces in its parent path.
 $portableLauncher = Join-Path $fixture 'NextRoundLauncher.exe'
 Copy-Item $source $portableLauncher -Force
+# Synthetic credentials used only by this isolated existing integration fixture.
+# Real account verifiers are never committed.
+$fixtureCredentials = '{"version":1,"accounts":{"demon2":{"salt":"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5","verifier":"5373776493789bd36ceff812df0d2bd61e852ff5274359d3e9acf7176920c29b"}}}'
+[IO.File]::WriteAllText((Join-Path $fixture 'launcher-accounts.dat'),$fixtureCredentials,[Text.UTF8Encoding]::new($false))
 $portableRoot = Join-Path $fixture 'From FACEIT to Legend'
 $oldPortableRoot = Join-Path $fixture 'NextRound'
 if ((Test-Path $oldPortableRoot) -and !(Test-Path (Join-Path $portableRoot 'current.json'))) { $portableRoot = $oldPortableRoot }
@@ -88,7 +92,9 @@ function Find-ReadySession {
     return $null
 }
 $launchTime = [DateTime]::UtcNow
+$env:NR_LAUNCHER_LOGIN_PASSWORD = 'launcher-ci-fixture-only'
 $p = Start-Process -FilePath $portableLauncher -ArgumentList @('--headless','--log-file',('"' + $launcherLog + '"'),'--','--play-installed') -WorkingDirectory $env:RUNNER_TEMP -PassThru
+Remove-Item Env:NR_LAUNCHER_LOGIN_PASSWORD -ErrorAction SilentlyContinue
 try {
     $ready = $false
     $session = $null
