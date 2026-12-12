@@ -1,4 +1,5 @@
 extends RefCounted
+const CombatInputSnapshot = preload("res://scripts/match_input_snapshot.gd")
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 
 const Snapshot = preload("res://scripts/news_event_snapshot.gd")
@@ -27,7 +28,7 @@ static func _snapshot(p: Dictionary) -> Dictionary:
 	for key in ["id", "name", "elo", "skill", "development", "condition", "preferred_role", "role_skills", "role_matches", "role", "role_skill", "ct_position", "respect", "requested_role", "requested_ct", "account_buyer", "potential_account_buyer", "potential_smurf", "_ac_mode", "ranked_psychology", "matches"]:
 		if p.has(key):
 			var value = p[key]
-			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+			out[key] = CombatInputSnapshot.field(key,value)
 	out["_ac_mode"]=AntiCheat.mode(p)
 	out["_ac_model"]=AntiCheat.EFFECTS_VERSION
 	out["dynamic_career"]={"motivation":p.get("dynamic_career",{}).get("motivation",70.0)}

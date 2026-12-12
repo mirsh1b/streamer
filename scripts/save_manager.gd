@@ -23,6 +23,8 @@ var slot_directory := "user://careers"
 var legacy_path := SAVE_PATH
 var active_slot := 0
 var _slot_summary_cache: Dictionary = {}
+# The menu worker owns only detached decoded slots. The regular writer is joined first.
+var _slot_scan_thread := Thread.new()
 var _autosave_thread := Thread.new()
 var _autosave_path := ""
 var _pending_social_snapshot: Dictionary = {}
@@ -181,7 +183,7 @@ func load_career() -> Dictionary:
 
 # Roll back only matches carrying the known broken combat signatures. Keep an
 # exact, durable pre-migration checkpoint before touching any career slot.
-func _migrate_combat_history_save(path: String, parsed: Dictionary, source: String="", digest: String="") -> Dictionary:
+func _migrate_combat_history_save(path: String, parsed: Dictionary, source: String="", digest: String="", disk_only: bool=false) -> Dictionary:
 	if parsed.is_empty() or int(parsed.get("combat_history_recovery_v1", 0)) >= int(CombatHistoryRecovery.VERSION):
 		return parsed
 	if source.is_empty():
@@ -199,7 +201,9 @@ func _migrate_combat_history_save(path: String, parsed: Dictionary, source: Stri
 	var report: Dictionary = CombatHistoryRecovery.migrate(parsed)
 	if not bool(report.get("changed", false)):
 		return parsed
-	if not _write(path, parsed):
+	# The startup scanner is the exclusive disk owner; never emit Node signals from it.
+	var saved := _write_disk(ProjectSettings.globalize_path(path),parsed) if disk_only else _write(path,parsed)
+	if not saved:
 		push_error("Combat history recovery could not be saved; original checkpoint retained: " + path)
 		return {}
 	if int(report.get("matches", 0)) > 0:
@@ -214,6 +218,9 @@ func _migrate_all_combat_history_slots() -> void:
 	for slot in range(1, SLOT_COUNT + 1):
 		var path := slot_path(slot)
 		if path.is_empty() or path == save_path:
+			continue
+		var cached: Dictionary = _slot_summary_cache.get(path,{})
+		if cached.get("signature","") == _slot_signature(path) and int(cached.get("combat_history_version",0)) >= int(CombatHistoryRecovery.VERSION):
 			continue
 		var selected := _recovery_source(path)
 		var parsed: Dictionary = selected.get("data", {})
@@ -502,6 +509,8 @@ func _process(_delta: float) -> void:
 	_finish_autosave(false)
 
 func _exit_tree() -> void:
+	# A menu close must not abandon an in-flight recovery/atomic file replacement.
+	if _slot_scan_thread.is_started(): _slot_scan_thread.wait_to_finish()
 	_finish_autosave(true)
 
 # Ordinary actions mutate the live career; only the periodic checkpoint and
@@ -571,11 +580,11 @@ func migrate_legacy() -> void:
 	var marker := slot_directory.path_join(".legacy_imported")
 	if FileAccess.file_exists(marker):
 		return
+	if not FileAccess.file_exists(legacy_path) and not FileAccess.file_exists(legacy_path+".bak") and not FileAccess.file_exists(legacy_path+".tmp"): return
+	# Occupied slot 1 cannot import legacy data. Avoid decoding the obsolete world.
+	if slot_info(1).get("occupied", false): return
 	var legacy := _read_recoverable(legacy_path)
-	if legacy.is_empty():
-		return
-	if slot_info(1).get("occupied", false):
-		return
+	if legacy.is_empty(): return
 	if not _write(slot_path(1), legacy):
 		return
 	var file := FileAccess.open(marker, FileAccess.WRITE)
@@ -599,36 +608,75 @@ func _slot_signature(path: String) -> String:
 		file.close()
 	return "|".join(parts)
 
-func slot_info(slot: int) -> Dictionary:
-	_finish_autosave(true)
-	var path := slot_path(slot)
-	if path.is_empty():
-		return {}
+# Decode and, if necessary, migrate one owned slot. No UI, cache mutations or
+# scene-tree access on the worker. Source/backup validation is unchanged.
+func _scan_slot_summary(slot: int,path: String,disk_only: bool=false) -> Dictionary:
 	var signature := _slot_signature(path)
-	var cached: Dictionary = _slot_summary_cache.get(path,{})
-	if cached.get("signature","") == signature and cached.get("info") is Dictionary:
-		var cached_info: Dictionary = cached["info"]
-		return cached_info.duplicate()
 	var selected := _recovery_source(path)
 	var parsed: Dictionary=selected.get("data",{})
 	var source: String=selected.get("path","")
 	selected.clear()
 	if not parsed.is_empty() and int(parsed.get("combat_history_recovery_v1", 0)) < int(CombatHistoryRecovery.VERSION):
-		parsed = _migrate_combat_history_save(path, parsed, source)
+		parsed = _migrate_combat_history_save(path,parsed,source,"",disk_only)
 		if parsed.is_empty():
-			return {"slot":slot,"occupied":true,"damaged":true}
+			return {"signature":_slot_signature(path),"info":{"slot":slot,"occupied":true,"damaged":true},"source":source,"combat_history_version":0}
 		source = path
 		signature = _slot_signature(path)
 	var exists := FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak") or FileAccess.file_exists(path + ".tmp")
 	var info := {"slot":slot,"occupied":exists,"damaged":exists}
 	if not parsed.is_empty():
-		# A broken or unselected temporary file is not a newer playable save.
 		var modified := FileAccess.get_modified_time(source) if not source.is_empty() else 0
-		info = {"slot": slot, "occupied": true, "damaged": false, "name": str(parsed.get("player_name", "ROOKIE")), "elo": int(parsed.get("elo", 650)), "day": int(parsed.get("day",1)) if parsed.get("day") is int or parsed.get("day") is float else 1, "matches": int(parsed.get("matches",0)) if parsed.get("matches") is int or parsed.get("matches") is float else 0, "modified": modified}
-	if not parsed.is_empty():
+		info = {"slot":slot,"occupied":true,"damaged":false,"name":str(parsed.get("player_name","ROOKIE")),"elo":int(parsed.get("elo",650)),"day":int(parsed.get("day",1)) if parsed.get("day") is int or parsed.get("day") is float else 1,"matches":int(parsed.get("matches",0)) if parsed.get("matches") is int or parsed.get("matches") is float else 0,"modified":modified}
 		info["player_portrait"] = Portraits.choice(parsed)
-	_slot_summary_cache[path] = {"signature":signature,"info":info.duplicate(),"source":source}
-	return info
+	var version := int(parsed.get("combat_history_recovery_v1",0))
+	return {"signature":signature,"info":info,"source":source,"combat_history_version":version}
+
+func _scan_slot_summaries(jobs: Array) -> Dictionary:
+	var result := {}
+	for job in jobs:
+		var path: String=job["path"]
+		result[path]=_scan_slot_summary(int(job["slot"]),path,true)
+	return result
+
+func slot_scan_running() -> bool:
+	return _slot_scan_thread.is_started()
+
+# Only the menu calls this, while career controls are disabled. Keep exactly
+# one low-priority disk owner; release each decoded world before the next slot.
+func prime_slot_summaries() -> void:
+	await flush_queued_saves()
+	var jobs: Array=[]
+	for slot in range(1,SLOT_COUNT+1):
+		var path:=slot_path(slot)
+		var cached: Dictionary=_slot_summary_cache.get(path,{})
+		if cached.get("signature","")!=_slot_signature(path) or not cached.get("info") is Dictionary:
+			jobs.append({"slot":slot,"path":path})
+	if jobs.is_empty(): return
+	var error:=_slot_scan_thread.start(Callable(self,"_scan_slot_summaries").bind(jobs),Thread.PRIORITY_LOW)
+	if error!=OK: return # Existing synchronous slot_info fallback.
+	while _slot_scan_thread.is_alive():
+		await get_tree().process_frame
+	var summaries: Variant=_slot_scan_thread.wait_to_finish()
+	if not summaries is Dictionary: return
+	for path in summaries:
+		var entry: Dictionary=summaries[path]
+		if entry.get("signature","")==_slot_signature(str(path)):
+			_slot_summary_cache[path]=entry
+
+func slot_info(slot: int) -> Dictionary:
+	_finish_autosave(true)
+	var path := slot_path(slot)
+	if path.is_empty(): return {}
+	var signature := _slot_signature(path)
+	var cached: Dictionary = _slot_summary_cache.get(path,{})
+	if cached.get("signature","") == signature and cached.get("info") is Dictionary:
+		return cached["info"].duplicate()
+	var entry:=_scan_slot_summary(slot,path)
+	# A failed migration can be retried by an explicit slot access. The boot
+	# worker result is cached separately until the files change.
+	if int(entry.get("combat_history_version",0))>=int(CombatHistoryRecovery.VERSION) or not bool(entry["info"].get("occupied",false)) or not bool(entry["info"].get("damaged",false)):
+		_slot_summary_cache[path]=entry
+	return entry["info"].duplicate()
 
 
 func set_slot_portrait(slot: int, index: int) -> bool:

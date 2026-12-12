@@ -1,4 +1,5 @@
 extends RefCounted
+const CombatInputSnapshot = preload("res://scripts/match_input_snapshot.gd")
 const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const LinkIdentity = preload("res://scripts/identity_link.gd")
 const LinkProfileStatus = preload("res://scripts/link_profile_status.gd")
@@ -1178,7 +1179,7 @@ static func _snapshot(team: Array, ranks: Dictionary, career: Dictionary = {}) -
 		Roles.init_profile(p)
 		# Stats reads history without mutating it; reuse the same result for the badge.
 		var recent := stats(p)
-		out.append({"dynamic_career":{"motivation":p.get("dynamic_career",{}).get("motivation",70.0)},"ranked_psychology":p.get("ranked_psychology",{}).duplicate(true),"_ac_mode":AntiCheat.mode(p),"_ac_model":AntiCheat.EFFECTS_VERSION,"condition": Form.ensure(p).duplicate(true), "development": Attributes.ensure(p).duplicate(true), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "respect": Respect.score(career,p,int(ranks[p["id"]]),true), "stats": recent, "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, recent), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
+		out.append({"dynamic_career":{"motivation":p.get("dynamic_career",{}).get("motivation",70.0)},"ranked_psychology":p.get("ranked_psychology",{}).duplicate(true),"_ac_mode":AntiCheat.mode(p),"_ac_model":AntiCheat.EFFECTS_VERSION,"condition": CombatInputSnapshot.field("condition",Form.ensure(p)), "development": CombatInputSnapshot.field("development",Attributes.ensure(p)), "preferred_role": p["preferred_role"], "role_skills": p["role_skills"].duplicate(true), "role_matches": p["role_matches"].duplicate(true), "id": p["id"], "name": p["name"], "elo": p["elo"], "country": p["country"], "skill": p["skill"], "matches": p["matches"], "rank": ranks[p["id"]], "respect": Respect.score(career,p,int(ranks[p["id"]]),true), "stats": recent, "account_id": str(p.get("account_id", "")), "potential_smurf": Accounts.suspected(p, recent), "account_buyer": bool(p.get("account_buyer", false)), "potential_account_buyer": potential_account_buyer(p), "form": float(p.get("career_life", {}).get("form", 0.0)), "club": "" if bool(p.get("is_alias", false)) else str(p.get("career_life", {}).get("club", ""))})
 		out.back()["grief_protected"]=RankedGrief.protected_player(p)
 		out.back()["recent_loss_streak"]=recent_loss_streak(p)
 	return out
@@ -1727,7 +1728,7 @@ static func live_snapshot(p: Dictionary) -> Dictionary:
 	for key in ["id","name","elo","skill","development","condition","preferred_role","role_skills","role_matches","role","role_skill","ct_position","account_buyer","potential_account_buyer","is_alias","respect","npc_category","streamer_pack","npc_occupation","npc_occupation_label_ru","npc_occupation_label_en","performer_schedule_profile","life_preferences","country","matches","population_slot","public_handle","reference_stats","_ac_mode","ranked_psychology","darknet_duo_partner"]:
 		if p.has(key):
 			var value = p[key]
-			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+			out[key] = CombatInputSnapshot.field(key,value)
 	out["_ac_mode"]=AntiCheat.mode(p)
 	out["_ac_model"]=AntiCheat.EFFECTS_VERSION
 	out["dynamic_career"]={"motivation":p.get("dynamic_career",{}).get("motivation",70.0)}

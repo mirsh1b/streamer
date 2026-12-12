@@ -156,6 +156,9 @@ func _finish_menu_boot() -> void:
 		_menu_boot_error("Модуль сохранений недоступен. Подробности: user://logs/startup-health.txt")
 		return
 	saves.call("leave_slot")
+	# The menu has already drawn; keep rendering while large slots are read and repaired.
+	await saves.call("prime_slot_summaries")
+	if menu_boot_failed or not is_inside_tree(): return
 	saves.call("migrate_legacy")
 	menu_boot_pending = false
 	if current_view == "HOME":
@@ -178,6 +181,11 @@ func _finish_menu_boot() -> void:
 
 func _menu_boot_watchdog() -> void:
 	await get_tree().create_timer(15.0).timeout
+	# A healthy disk worker may take longer on a multi-year career. It does not
+	# block the renderer and is not a startup script failure.
+	var saves := get_node_or_null("/root/SaveManager")
+	while not menu_boot_complete and not menu_boot_failed and is_instance_valid(saves) and bool(saves.call("slot_scan_running")):
+		await get_tree().create_timer(1.0).timeout
 	if not menu_boot_complete and not menu_boot_failed:
 		_menu_boot_error(menu_boot_stage)
 

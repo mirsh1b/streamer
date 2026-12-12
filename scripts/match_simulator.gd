@@ -1,4 +1,5 @@
 extends RefCounted
+const CombatInputSnapshot = preload("res://scripts/match_input_snapshot.gd")
 const MatchChat = preload("res://scripts/faceit_match_chat.gd")
 var match_chat_state: Dictionary = {}
 const CSMeta = preload("res://scripts/cs_meta.gd")
@@ -132,7 +133,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	var controller_input := {"dynamic_career":career.get("dynamic_career",{}),"ranked_psychology":career.get("ranked_psychology",{}),"matches":career.get("matches",0)}
 	var has_career_input := career.has("development") or career.has("condition") or career.has("skill")
 	# Freeze the match inputs, not the entire career world.
-	career = {"player_name":career.get("player_name","ROOKIE"),"elo":career.get("elo",650),"skill":career.get("skill",34.0),"day":career.get("day",1),"development":career.get("development",{}).duplicate(true),"condition":career.get("condition",{}).duplicate(true),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}).duplicate(true),"role_matches":career.get("role_matches",{}).duplicate(true)}
+	career = {"player_name":career.get("player_name","ROOKIE"),"elo":career.get("elo",650),"skill":career.get("skill",34.0),"day":career.get("day",1),"development":CombatInputSnapshot.field("development",career.get("development",{})),"condition":CombatInputSnapshot.field("condition",career.get("condition",{})),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}).duplicate(true),"role_matches":career.get("role_matches",{}).duplicate(true)}
 	var pro_tier := str(lobby.get("pro_tier",""))
 	var pro_trial := bool(lobby.get("pro_trial",false))
 	score = [0, 0]

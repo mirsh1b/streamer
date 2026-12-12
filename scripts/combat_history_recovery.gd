@@ -233,7 +233,9 @@ static func _collect_bad_from_record(record: Dictionary, bad_ids: Dictionary, ca
 				bad_ids[match_id] = true
 
 	var payload: Variant = record.get("faceit_account_payload", {})
-	if payload is Dictionary:
+	# get() supplies a new empty dictionary when the key is absent. Recursing
+	# into it would never terminate, even with identity-based cycle detection.
+	if payload is Dictionary and not payload.is_empty():
 		_collect_bad_from_record(payload, bad_ids, cards, visited)
 
 	var last: Variant = record.get("last_match", {})

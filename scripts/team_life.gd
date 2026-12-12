@@ -1,4 +1,5 @@
 extends RefCounted
+const CombatInputSnapshot = preload("res://scripts/match_input_snapshot.gd")
 const AccountSuspicion=preload("res://scripts/identity_account_suspicion.gd")
 # Sessions use the common calendar and real match engine, never ranked Elo or official results.
 const A = preload("res://scripts/faceit_accounts.gd")
@@ -306,7 +307,7 @@ static func lineup(c: Dictionary,t: Dictionary,day: int,live: Array,minute: int=
 					if not id in c.get("pro_career",{}).get("amateur",{}).get("roster",[]): return []
 				elif str(life.get("mix",""))!=key: return []
 			elif str(life.get("club",""))!=key: return []
-		var snapshot:=p.duplicate(true)
+		var snapshot:=CombatInputSnapshot.profile(p)
 		if id=="you":
 			snapshot["elo"]=int(A.primary(c,"elo",650))
 			snapshot["account_id"]="main"
@@ -601,7 +602,7 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 				if id=="you": continue
 				var person:=A.owner(c,id)
 				activity.recover_break(person,day,minute)
-				snapshot["condition"]=Form.ensure(person).duplicate(true)
+				snapshot["condition"]=CombatInputSnapshot.field("condition",Form.ensure(person))
 		if session["kind"]=="TRAIN":
 			var length:=int(session.get("duration",90))
 			var focus:=str(session.get("focus","TRAIN"))
