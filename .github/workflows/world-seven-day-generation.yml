@@ -1,35 +1,41 @@
 name: Seven-day full-population world generation
 run-name: Seven-day world soak / full NPC life-history update
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/world-seven-day-generation.yml'
-      - 'scripts/role_allocation.gd'
-      - 'scripts/role_system.gd'
-      - 'scripts/team_life.gd'
-      - 'scripts/faceit_world.gd'
-      - 'tests/role_cache_parity_test.gd'
   workflow_dispatch:
+    inputs:
+      force_recheck:
+        description: Repeat a successful identical request explicitly
+        type: boolean
+        default: false
 
 permissions:
+  actions: read
   contents: read
 
-# Share the NPC-world validation lane so this full-population soak waits for
-# the already-running NPC/LIVE regression instead of competing with it.
+# Serialize explicit world, NPC/LIVE and calendar runs without cancelling them.
 concurrency:
-  group: world-seven-day-generation-${{ github.ref }}
-  cancel-in-progress: true
+  group: nr-npc-world-simulation
+  queue: max
+  cancel-in-progress: false
 
 jobs:
+  duplicate-guard:
+    uses: ./.github/workflows/simulation-dedup.yml
+    with:
+      workflow_file: world-seven-day-generation.yml
+      artifact: world-seven-day-generation
+      force_recheck: ${{ inputs.force_recheck }}
+
   seven-day-world:
+    needs: duplicate-guard
+    if: needs.duplicate-guard.outputs.execute == 'true'
     runs-on: ubuntu-latest
     # 50 minutes for the actual simulation, plus setup/import and artifact upload.
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
       - uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.8.0
@@ -41,6 +47,7 @@ jobs:
           set -euo pipefail
           mkdir -p test-output
           git rev-parse HEAD | tee test-output/tested-commit.txt
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Confirm Godot 4.8.0 stable
         shell: bash
         run: |
@@ -67,17 +74,35 @@ jobs:
             exit 1
           fi
       - name: Generate the full 1155-NPC world for seven natural days
+        id: simulation
         shell: bash
         run: |
           set -euo pipefail
-          timeout --signal=TERM --kill-after=30s 3000s godot --headless --path . --script res://tests/world_generation_14_test.gd -- 7 2>&1 | tee test-output/world-seven-day.log
+          timeout --signal=TERM --kill-after=30s 3000s godot --headless --path . --script res://tests/world_generation_14_test.gd -- 7 2>&1 | tee test-output/world-seven-day.log | awk '/WORLD HISTORY DAY|PASS:|SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script/ {print; fflush()}'
           grep -F 'WORLD HISTORY DAY 7/7' test-output/world-seven-day.log
           grep -F 'PASS: 7 live days' test-output/world-seven-day.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/world-seven-day.log; then
             exit 1
           fi
+      - name: Save compact result and last completed day
+        if: always()
+        shell: bash
+        env:
+          SIMULATION_OUTCOME: ${{ steps.simulation.outcome }}
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          log=test-output/world-seven-day.log
+          progress=""
+          if [[ -f "$log" ]]; then
+            progress=$(grep -E '^WORLD HISTORY DAY|^PASS:|SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$log" | tail -n 16 || true)
+          fi
+          last_day=$(printf '%s\n' "$progress" | sed -nE 's/^WORLD HISTORY DAY ([0-9]+)\/7.*/\1/p' | tail -n 1)
+          jq -n --arg revision "$GITHUB_SHA" --arg run_id "$GITHUB_RUN_ID" --arg outcome "$SIMULATION_OUTCOME" --arg progress "$progress" --argjson completed_days "${last_day:-0}" '{revision:$revision,run_id:$run_id,outcome:$outcome,requested_days:7,completed_days:$completed_days,progress:$progress}' > test-output/result.json
+          { printf '### Seven-day simulation\n\nRevision: `%s`\n\nOutcome: %s; completed days: %s/7\n\n' "$GITHUB_SHA" "$SIMULATION_OUTCOME" "${last_day:-0}"; printf '```text\n%s\n```\n' "$progress"; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 30
           name: world-seven-day-generation
           path: test-output/

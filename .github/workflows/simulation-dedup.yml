@@ -1,0 +1,59 @@
+name: Reusable simulation duplicate guard
+on:
+  workflow_call:
+    inputs:
+      workflow_file:
+        type: string
+        required: true
+      artifact:
+        type: string
+        required: true
+      title:
+        type: string
+        default: ''
+      force_recheck:
+        type: boolean
+        default: false
+    outputs:
+      execute:
+        value: ${{ jobs.guard.outputs.execute }}
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      execute: ${{ steps.lookup.outputs.execute }}
+    steps:
+      - name: Reuse an existing successful result on this exact revision
+        id: lookup
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WORKFLOW: ${{ inputs.workflow_file }}
+          ARTIFACT: ${{ inputs.artifact }}
+          TITLE: ${{ inputs.title }}
+          FORCE: ${{ inputs.force_recheck }}
+        run: |
+          set -euo pipefail
+          echo "execute=true" >> "$GITHUB_OUTPUT"
+          if [[ "$FORCE" == true ]]; then
+            echo "Explicit repeat requested." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          runs=$(gh api --paginate "repos/$GH_REPO/actions/workflows/$WORKFLOW/runs?head_sha=$GITHUB_SHA&status=success&per_page=100" --jq '.workflow_runs[]' | jq -s --arg sha "$GITHUB_SHA" --arg title "$TITLE" --arg current "$GITHUB_RUN_ID" 'map(select(.head_sha == $sha and .conclusion == "success" and (.id|tostring) != $current and ($title == "" or .display_title == $title))) | sort_by(.id) | .[].id')
+          for run in $runs; do
+            artifacts=$(gh api --paginate "repos/$GH_REPO/actions/runs/$run/artifacts?per_page=100" --jq '.artifacts[]' | jq -s --arg name "$ARTIFACT" 'any(.[]; .name == $name and .expired == false)')
+            if [[ "$artifacts" == true ]]; then
+              echo "execute=false" >> "$GITHUB_OUTPUT"
+              printf '### Reused result (no new simulation)\n\n- Revision: %s\n- Original result: https://github.com/%s/actions/runs/%s\n' "$GITHUB_SHA" "$GH_REPO" "$run" >> "$GITHUB_STEP_SUMMARY"
+              echo "Reused successful run $run; no new simulation."
+              exit 0
+            fi
+          done
+          echo "No reusable completed result for $GITHUB_SHA."

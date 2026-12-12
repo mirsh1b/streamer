@@ -1,63 +1,37 @@
 name: NPC and LIVE validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/real_player_birthdays.gd'
-      - 'scripts/player_attributes.gd'
-      - 'tests/real_database_test.gd'
-      - 'scripts/npc_activity.gd'
-      - 'scripts/live_faceit.gd'
-      - 'scripts/faceit_world.gd'
-      - 'scripts/faceit_rules.gd'
-      - 'scripts/social_dialogue.gd'
-      - 'scripts/social_message_policy.gd'
-      - 'scripts/save_manager.gd'
-      - 'tests/social_policy_test.gd'
-      - 'tests/social_save_test.gd'
-      - 'tests/social_dialogue_test.gd'
-      - 'scripts/career_calendar.gd'
-      - 'scripts/player_form.gd'
-      - 'tests/npc_activity_test.gd'
-      - 'tests/live_faceit_test.gd'
-      - 'scripts/npc_match_batch.gd'
-      - 'scripts/faceit_followers.gd'
-      - 'tests/parallel_settlement_exact_test.gd'
-      - 'tests/faceit_rules_test.gd'
-      - 'tests/friendship_test.gd'
-      - 'scripts/career_network.gd'
-      - 'tests/career_network_test.gd'
-      - 'tests/friendship_history_test.gd'
-      - 'tests/tournaments_test.gd'
-      - 'tests/smoke_test.gd'
-      - 'tests/calendar_test.gd'
-      - 'tests/world_prehistory_test.gd'
-      - 'scripts/world_prehistory.gd'
-      - 'scripts/world_generation_task.gd'
-      - 'tests/world_generation_14_test.gd'
-      - 'tests/qa_alias_selection.gd'
-      - 'scripts/soundtrack.gd'
-      - 'tests/audio_shutdown_test.gd'
-      - 'tests/presence_consistency_test.gd'
-      - 'tests/mixed_party_test.gd'
-      - 'scripts/match_simulator.gd'
-      - 'scripts/profile_match_archive.gd'
-      - 'scripts/profile_match_details_ui.gd'
-      - 'tests/match_balance_archive_test.gd'
-      - '.github/workflows/npc-live-validation.yml'
   workflow_dispatch:
+    inputs:
+      force_recheck:
+        description: Repeat a successful identical request explicitly
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
 
 concurrency:
-  # Keep the latest ordinary push waiting while the running validation finishes.
-  group: npc-live-validation-${{ github.event_name == 'push' && github.run_attempt == 1 && !contains(github.event.head_commit.message || '', '[pin-') && !contains(github.event.head_commit.message || '', '[pin_') && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
+  group: nr-npc-world-simulation
+  queue: max
   cancel-in-progress: false
 
 jobs:
+  duplicate-guard:
+    uses: ./.github/workflows/simulation-dedup.yml
+    with:
+      workflow_file: npc-live-validation.yml
+      artifact: world_generation_14_test
+      force_recheck: ${{ inputs.force_recheck }}
+
   focused-regression:
+    needs: duplicate-guard
+    if: needs.duplicate-guard.outputs.execute == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         test: [npc_activity_test, live_faceit_test, parallel_settlement_exact_test, faceit_rules_test, presence_consistency_test, mixed_party_test, real_database_test, social_policy_test, social_save_test, social_dialogue_test, friendship_test, friendship_history_test, career_network_test, tournaments_test, smoke_test, calendar_test, world_prehistory_test, world_generation_14_test, qa_alias_selection, match_balance_archive_test]
     steps:
@@ -80,7 +54,7 @@ jobs:
           TEST: ${{ matrix.test }}
         run: |
           set -euo pipefail
-          timeout 900s godot --headless --path . --script "res://tests/$TEST.gd" 2>&1 | tee "test-output/$TEST.log"
+          timeout 900s godot --headless --path . --script "res://tests/$TEST.gd" > "test-output/$TEST.log" 2>&1 || { code=$?; tail -n 60 "test-output/$TEST.log"; exit "$code"; }
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed|Failed to load script' "test-output/$TEST.log"; then exit 1; fi
           grep -F 'PASS:' "test-output/$TEST.log"
       - uses: actions/upload-artifact@v4
@@ -91,10 +65,13 @@ jobs:
           if-no-files-found: ignore
 
   gui-regression:
+    needs: duplicate-guard
+    if: needs.duplicate-guard.outputs.execute == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         test: [audio_shutdown_test, menu_test, ui_smoke_test, release_ui_benchmark]
     steps:
@@ -113,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p test-output
-          timeout 1200s xvfb-run -a -s "-screen 0 3840x2160x24" godot --verbose --rendering-method gl_compatibility --path . --script "res://tests/$TEST.gd" 2>&1 | tee "test-output/$TEST.log"
+          timeout 1200s xvfb-run -a -s "-screen 0 3840x2160x24" godot --verbose --rendering-method gl_compatibility --path . --script "res://tests/$TEST.gd" > "test-output/$TEST.log" 2>&1 || { code=$?; tail -n 60 "test-output/$TEST.log"; exit "$code"; }
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed|Failed to load script' "test-output/$TEST.log"; then exit 1; fi
           grep -F 'PASS:' "test-output/$TEST.log"
           if [[ "$TEST" == audio_shutdown_test ]] && grep -E 'ObjectDB instances were leaked|resources still in use at exit' "test-output/$TEST.log"; then exit 1; fi

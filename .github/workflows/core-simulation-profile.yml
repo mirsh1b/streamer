@@ -1,12 +1,6 @@
 name: Core simulation profiling
+run-name: Core simulation / ${{ inputs.profile_days }} days / identity=${{ inputs.identity_checks }}
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/core-simulation-profile.yml'
-      - 'tests/core_year_profile.gd'
-      - 'tests/dm_busy_index_test.gd'
-      - 'tests/dm_combat_kernel_test.gd'
   workflow_dispatch:
     inputs:
       profile_days:
@@ -18,14 +12,32 @@ on:
         description: Audit private identity evidence at disk checkpoints
         type: boolean
         default: true
+      force_recheck:
+        description: Repeat a successful identical request explicitly
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
 
 concurrency:
-  # Keep the latest ordinary push waiting while the running validation finishes.
-  group: core-simulation-profile-${{ github.event_name == 'workflow_dispatch' && 'manual-calendar' || github.event_name == 'push' && github.run_attempt == 1 && !contains(github.event.head_commit.message || '', '[pin-') && !contains(github.event.head_commit.message || '', '[pin_') && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
+  group: nr-npc-world-simulation
+  queue: max
   cancel-in-progress: false
 
 jobs:
+  duplicate-guard:
+    uses: ./.github/workflows/simulation-dedup.yml
+    with:
+      workflow_file: core-simulation-profile.yml
+      artifact: core-calendar-profile
+      title: Core simulation / ${{ inputs.profile_days }} days / identity=${{ inputs.identity_checks }}
+      force_recheck: ${{ inputs.force_recheck }}
+
   equivalence:
+    needs: duplicate-guard
+    if: needs.duplicate-guard.outputs.execute == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -67,7 +79,7 @@ jobs:
           name: core-equivalence
           path: test-output/
   continuous-calendar:
-    # Full-year profiling is opt-in; fast equivalence checks remain automatic.
+    # Both equivalence and calendar profiling require an explicit request.
     if: github.event_name == 'workflow_dispatch'
     needs: equivalence
     runs-on: ubuntu-latest
@@ -95,9 +107,11 @@ jobs:
           set +e
           mode=""
           if [ "$IDENTITY" = true ]; then mode=identity; fi
-          timeout 1650s godot --headless --path . --script res://tests/core_year_profile.gd -- "" "$DAYS" 1500 "$mode" 2>&1 | tee test-output/calendar.log
-          status=${PIPESTATUS[0]}
+          timeout 1650s godot --headless --path . --script res://tests/core_year_profile.gd -- "" "$DAYS" 1500 "$mode" 2>&1 | tee test-output/calendar.log | awk '/PROFILE_RESULT|PROFILE_BREAKDOWN|IDENTITY_CHECKPOINT|PARTIAL:|PASS|SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed/ {print; fflush()}'
+          statuses=("${PIPESTATUS[@]}")
+          status=${statuses[0]}
           set -e
+          if [[ "${statuses[1]}" != 0 || "${statuses[2]}" != 0 ]]; then exit 1; fi
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/calendar.log; then exit 1; fi
           grep -F 'PROFILE_RESULT' test-output/calendar.log
           grep -F 'PROFILE_BREAKDOWN' test-output/calendar.log
@@ -113,7 +127,9 @@ jobs:
           else
             exit "$status"
           fi
-          grep -E 'PROFILE_RESULT|PROFILE_BREAKDOWN|IDENTITY_CHECKPOINT|PARTIAL:|PASS full continuous' test-output/calendar.log >> "$GITHUB_STEP_SUMMARY"
+          grep -E 'PROFILE_RESULT|PROFILE_BREAKDOWN|IDENTITY_CHECKPOINT|PARTIAL:|PASS full continuous' test-output/calendar.log | tail -n 30 >> "$GITHUB_STEP_SUMMARY"
+          # Partial runs must not be cached as successful complete profiles.
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
