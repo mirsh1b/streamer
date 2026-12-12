@@ -95,75 +95,95 @@ static func refresh(ui, contacts: Array) -> void:
 			var active: bool=i<=ui.party_ids.size()
 			dot.add_theme_stylebox_override("panel",skin(ORANGE if active else Color("#303640"),ORANGE if active else EDGE,0,0))
 
+# Compact, wrapping status strip: numbers remain independently refreshable.
+static func inline_stat(ui, parent: Control, title: String, key: String, tint: Color) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",7)
+	row.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	parent.add_child(row)
+	row.add_child(caption(ui,title,13,MUTED))
+	var number := caption(ui,"—",17,tint,true)
+	number.name=key
+	row.add_child(number)
+	return row
+
 static func header(ui, contacts: Array) -> void:
-	var titles := {"FRIENDS":"Друзья и сообщество","MESSAGES":"Диалоги FACEIT","INCOMING":"Входящие заявки","OUTGOING":"Исходящие заявки","INVITES":"Приглашения","COMMUNITY":"Сообщества","FILTERS":"Фильтры общения"}
-	var hero := surface(ui.page_container,Color("#1b2028"),Color("#454039"),14,11)
+	var ru: bool=ui.ui_language=="ru"
+	var titles := {"FRIENDS":"Друзья","MESSAGES":"Диалоги FACEIT","INCOMING":"Входящие заявки","OUTGOING":"Исходящие заявки","INVITES":"Приглашения","COMMUNITY":"Сообщества","FILTERS":"Фильтры общения"}
+	var english := {"FRIENDS":"Friends","MESSAGES":"FACEIT messages","INCOMING":"Incoming requests","OUTGOING":"Sent requests","INVITES":"Invitations","COMMUNITY":"Communities","FILTERS":"Communication filters"}
+	var hero := surface(ui.page_container,Color("#1a1e25"),Color("#303641"),14,9)
 	hero.name="SocialCommandCenter"
-	var frame := hero.get_parent() as PanelContainer
-	var hero_skin := skin(Color("#1b2028"),Color("#454039"),14,11)
-	hero_skin.border_width_left=3
-	hero_skin.border_color=Color("#a7643d")
-	frame.add_theme_stylebox_override("panel",hero_skin)
+	hero.add_theme_constant_override("separation",7)
 	var commands := flow(hero)
-	var heading := VBoxContainer.new()
+	var heading := caption(ui,str((titles if ru else english).get(ui.social_tab,"FACEIT")),25,INK,true)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	heading.add_theme_constant_override("separation",2)
+	heading.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	commands.add_child(heading)
-	heading.add_child(caption(ui,"FACEIT  /  СОЦИАЛЬНЫЙ ЦЕНТР",12,ORANGE,true))
-	heading.add_child(caption(ui,str(titles.get(ui.social_tab,"Друзья и сообщество")),29,INK,true))
-	var search: Button=ui._button("Найти игроков",Callable(ui,"_show_page").bind("LADDER"),true)
+	var search: Button=ui._button("Найти игроков" if ru else "Find players",Callable(ui,"_show_page").bind("LADDER"),true)
 	action(search,true,"LFG")
 	commands.add_child(search)
-	var back: Button=ui._button("К матчмейкингу",Callable(ui,"_faceit_open_play"),false)
+	var back: Button=ui._button("К матчмейкингу" if ru else "Matchmaking",Callable(ui,"_faceit_open_play"),false)
 	back.name="FaceitSocialBack"
 	back.disabled=ui.match_busy or ui.activity_busy
 	action(back,false,"FACEIT")
 	commands.add_child(back)
 	if ui.social_tab=="FRIENDS":
-		var link: Button=ui._button("Мой LINK",Callable(ui,"_set_social_tab").bind("LINK_DM"),false)
+		var link: Button=ui._button("Мой LINK" if ru else "My LINK",Callable(ui,"_set_social_tab").bind("LINK_DM"),false)
 		action(link,false,"LINK")
 		commands.add_child(link)
+	var help := Button.new()
+	help.text="Правила" if ru else "Rules"
+	help.toggle_mode=true
+	help.button_pressed=bool(ui.get_meta("FaceitSocialRulesExpanded",false))
+	action(help)
+	commands.add_child(help)
 	var stats := flow(hero)
-	metric(ui,stats,"ДРУЗЬЯ","SocialPresenceSummary",INK)
-	metric(ui,stats,"ДОСТУПНЫ","SocialOnlineCount",ONLINE)
-	var party := metric(ui,stats,"ГРУППА","SocialPartyCount",ORANGE)
+	stats.add_theme_constant_override("h_separation",24)
+	inline_stat(ui,stats,"Друзья" if ru else "Friends","SocialPresenceSummary",INK)
+	inline_stat(ui,stats,"Доступны" if ru else "Available","SocialOnlineCount",ONLINE)
+	var party := inline_stat(ui,stats,"Пати" if ru else "Party","SocialPartyCount",ORANGE)
 	var slots := HBoxContainer.new()
 	slots.name="SocialPartySlots"
-	slots.add_theme_constant_override("separation",4)
+	slots.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	slots.add_theme_constant_override("separation",3)
 	party.add_child(slots)
 	for i in range(5):
 		var slot := Panel.new()
-		slot.custom_minimum_size=Vector2(12,5)
+		slot.custom_minimum_size=Vector2(9,4)
 		slots.add_child(slot)
-	var account := surface(stats,Color("#232730"),EDGE,12,8)
-	(account.get_parent() as Control).custom_minimum_size.x=214
-	account.add_child(caption(ui,"ТВОЙ АККАУНТ",12,MUTED,true))
-	var user := HBoxContainer.new()
-	user.add_theme_constant_override("separation",8)
-	account.add_child(user)
-	user.add_child(Icons.avatar(Art.account_avatar(ui.career,"you"),36))
-	var identity := VBoxContainer.new()
-	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	identity.add_theme_constant_override("separation",1)
-	user.add_child(identity)
-	var nick := caption(ui,Accounts.nickname(ui.career),17,INK,true)
+	var account := HBoxContainer.new()
+	account.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	account.add_theme_constant_override("separation",7)
+	stats.add_child(account)
+	account.add_child(Icons.avatar(Art.account_avatar(ui.career,"you"),26))
+	var nick := caption(ui,Accounts.nickname(ui.career),14,INK,true)
+	nick.custom_minimum_size.x=96
 	nick.clip_text=true
 	nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	nick.tooltip_text=nick.text
-	identity.add_child(nick)
+	account.add_child(nick)
 	var elo := int(ui.career["elo"])
-	identity.add_child(caption(ui,"LVL %d  ·  %d ELO" % [Rules.level(elo),elo],13,ORANGE,true))
-	var mixed := Rules.mixed_party(ui.career,ui.party_ids)
-	var rules := caption(ui,"Пати: разница до 1000 ELO, если кто-то ниже 2000. Для группы 2000+ лимита нет." if not mixed else "Смешанная группа: применяется уменьшенный ELO за матч.",13,ORANGE if mixed else MUTED)
+	account.add_child(caption(ui,"LVL %d · %d ELO" % [Rules.level(elo),elo],13,ORANGE,true))
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation",4)
+	hero.add_child(info)
+	var rules := caption(ui,"Пати: разница до 1000 ELO, если кто-то ниже 2000. Для группы 2000+ лимита нет. Близкие друзья иногда могут играть с большей разницей рейтинга." if ru else "Party: maximum 1000 ELO difference if anyone is below 2000. No limit if everyone is 2000+. Close friends may sometimes play with a larger difference.",13,MUTED)
 	rules.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	rules.tooltip_text="Если хотя бы один участник ниже 2000 ELO, разница между самым низким и высоким рейтингом не более 1000. При 2000+ у всех — без лимита. Близкие друзья иногда могут играть с большей разницей рейтинга."
-	hero.add_child(rules)
+	info.add_child(rules)
 	if ui.social_tab=="FRIENDS":
-		var note := caption(ui,"Друзья привязаны к этому аккаунту FACEIT. При продаже аккаунта сохрани нужные контакты в LINK.",13,MUTED)
+		var note := caption(ui,"Друзья привязаны к этому аккаунту FACEIT. При продаже аккаунта сохрани нужные контакты в LINK." if ru else "Friends are tied to this FACEIT account. Save important contacts in LINK before selling the account.",13,MUTED)
 		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		hero.add_child(note)
+		info.add_child(note)
+	info.visible=help.button_pressed
+	help.toggled.connect(func(open: bool):
+		ui.set_meta("FaceitSocialRulesExpanded",open)
+		info.visible=open)
+	if Rules.mixed_party(ui.career,ui.party_ids):
+		var warning := caption(ui,"Смешанная группа: применяется уменьшенный ELO за матч." if ru else "Mixed party: reduced match ELO applies.",13,ORANGE)
+		warning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		hero.add_child(warning)
 	if not ui.social_notice.is_empty():
-		var notice := caption(ui,ui.social_notice,13,ONLINE,true)
+		var notice := caption(ui,ui.social_notice,12,ONLINE)
 		notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		hero.add_child(notice)
 	refresh(ui,contacts)
@@ -176,8 +196,10 @@ static func responsive_columns(workspace: BoxContainer, viewport: Control) -> vo
 	if workspace.vertical!=vertical: workspace.vertical=vertical
 
 static func contact_style(button: Button, selected: bool) -> void:
-	var normal := skin(Color("#372b26") if selected else Color("#20252d"),ORANGE if selected else EDGE,0,0)
-	if selected: normal.border_width_left=3
+	var normal := skin(Color("#302820") if selected else Color("#1b2028"),Color("#69452e") if selected else Color("#1b2028"),0,0)
+	if selected:
+		normal.border_width_left=3
+		normal.border_color=ORANGE
 	button.add_theme_stylebox_override("normal",normal)
 	button.add_theme_stylebox_override("hover",skin(Color("#30353f"),ORANGE,0,0))
 	button.add_theme_stylebox_override("pressed",skin(Color("#493329"),ORANGE,0,0))
@@ -185,15 +207,22 @@ static func contact_style(button: Button, selected: bool) -> void:
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 
 static func relation_meter(ui, parent: Control, name: String, value: int, tint: Color) -> void:
-	var metric_box := surface(parent,Color("#232730"),EDGE,9,7)
-	(metric_box.get_parent() as Control).custom_minimum_size.x=104
-	metric_box.add_child(caption(ui,name,12,MUTED))
-	metric_box.add_child(caption(ui,str(value)+" / 100",16,tint,true))
+	var item := VBoxContainer.new()
+	item.custom_minimum_size.x=126
+	item.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	item.add_theme_constant_override("separation",4)
+	parent.add_child(item)
+	var heading := HBoxContainer.new()
+	item.add_child(heading)
+	var label := caption(ui,name,12,MUTED)
+	label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	heading.add_child(label)
+	heading.add_child(caption(ui,str(value)+" / 100",13,tint,true))
 	var bar := ProgressBar.new()
 	bar.show_percentage=false
 	bar.max_value=100
 	bar.value=clampi(value,0,100)
-	bar.custom_minimum_size.y=6
+	bar.custom_minimum_size.y=4
 	bar.add_theme_stylebox_override("background",skin(Color("#353b45"),Color("#353b45"),0,0))
 	bar.add_theme_stylebox_override("fill",skin(tint,tint,0,0))
-	metric_box.add_child(bar)
+	item.add_child(bar)

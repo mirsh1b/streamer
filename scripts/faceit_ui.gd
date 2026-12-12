@@ -637,7 +637,9 @@ static func social(ui) -> void:
 		var tab: Button = ui._button(title, Callable(ui, "_set_social_tab").bind(key), ui.social_tab == key) if ui.faceit_workspace else _link_button(ui,title,Callable(ui,"_set_social_tab").bind(key),ui.social_tab==key,Color("#a890ff"))
 		tab.name = "SocialTab" + key
 		SocialDesign.action(tab,ui.social_tab==key,key)
-		tab.custom_minimum_size.y=34
+		tab.custom_minimum_size.y=32
+		if ui.social_tab!=key:
+			tab.add_theme_stylebox_override("normal",SocialDesign.skin(Color("#1b2028"),Color("#1b2028"),10,5))
 		tabs.add_child(tab)
 	if ui.social_tab=="LFG":
 		LinkSections.lfg(ui,ui.page_container)
@@ -801,8 +803,8 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 	var right: VBoxContainer = ui._card(workspace, "", "", 0)
 	right.name = "SocialContactDetails"
 	var link: bool = not ui.faceit_workspace
-	(left.get_parent().get_parent() as Control).size_flags_stretch_ratio = 0.58 if link else 0.68
-	(right.get_parent().get_parent() as Control).size_flags_stretch_ratio = 1.42 if link else 1.32
+	(left.get_parent().get_parent() as Control).size_flags_stretch_ratio = 0.58 if link else 0.53
+	(right.get_parent().get_parent() as Control).size_flags_stretch_ratio = 1.42 if link else 1.47
 	if link:
 		for column in [left,right]:
 			var frame: PanelContainer = column.get_parent().get_parent() as PanelContainer
@@ -816,7 +818,8 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 			var frame: PanelContainer=column.get_parent().get_parent() as PanelContainer
 			frame.add_theme_stylebox_override("panel",SocialDesign.skin(Color("#1b2028"),SocialDesign.EDGE,0,0))
 		left.add_theme_constant_override("separation",8)
-		left.get_child(0).add_theme_font_size_override("font_size",19)
+		left.get_child(0).add_theme_font_size_override("font_size",17)
+		right.add_theme_constant_override("separation",9)
 	var search := LineEdit.new()
 	search.name = "SocialSearch"
 	search.placeholder_text = ("Поиск собеседников" if ui.ui_language=="ru" else "Search conversations") if ui.social_tab=="MESSAGES" else ui._t("SEARCH FRIENDS")
@@ -869,14 +872,14 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 		list.hide()
 		var cards_scroll := ScrollContainer.new()
 		cards_scroll.name="LinkContactScroll" if link else "FaceitContactScroll"
-		cards_scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.42,160.0,380.0) if link else clampf(ui.page_scroll.size.y*0.48,220.0,450.0)
+		cards_scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.42,160.0,380.0) if link else clampf(ui.page_scroll.size.y*0.58,240.0,520.0)
 		cards_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		cards_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 		left.add_child(cards_scroll)
 		var cards := VBoxContainer.new()
 		cards.name="LinkContactCards" if link else "FaceitContactCards"
 		cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		cards.add_theme_constant_override("separation",6)
+		cards.add_theme_constant_override("separation",6 if link else 3)
 		cards_scroll.add_child(cards)
 	var known := false
 	for contact in contacts:
@@ -968,7 +971,10 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 			var card := LinkVisuals.contact_card(card_parent,Art.account_avatar(ui.career,str(contact["id"])),display_name,preview,"%d Elo · %s"%[int(contact["elo"]),presence_text(ui,str(contact["id"]),str(contact["status"]))],presence,false)
 			if ui.faceit_workspace:
 				SocialDesign.contact_style(card,false)
-				card.custom_minimum_size.y=maxf(76.0,card.get_child(0).get_combined_minimum_size().y+8.0)
+				var padding := card.get_child(0) as MarginContainer
+				padding.add_theme_constant_override("margin_top",4)
+				padding.add_theme_constant_override("margin_bottom",4)
+				card.custom_minimum_size.y=maxf(58.0,padding.get_combined_minimum_size().y)
 			card.name=("FaceitContact_%s" if ui.faceit_workspace else "LinkContact_%s")%str(contact["id"])
 			card.set_meta("contact_index",index)
 			card.tooltip_text=text
@@ -1066,7 +1072,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		chat.add_child(_link_divider())
 	var header := HBoxContainer.new()
 	details.add_child(header)
-	header.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,id),68) if link else LinkVisuals.avatar(Art.account_avatar(ui.career,id),60,presence_color(str(contact["status"]))))
+	header.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,id),68) if link else LinkVisuals.avatar(Art.account_avatar(ui.career,id),48,presence_color(str(contact["status"]))))
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(identity)
@@ -1193,6 +1199,8 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	details.add_child(relation)
 	relation.add_child(ui._label(ui._t(Dialogue.relationship(s,id)),13,GREEN,true))
 	var meters: Control=relation if link else SocialDesign.flow(relation)
+	if not link:
+		meters.add_theme_constant_override("h_separation",20)
 	for item in [["TRUST","trust"],["CHEMISTRY","chemistry"],["TENSION","tension"]]:
 		if link:
 			var meter := HBoxContainer.new()
@@ -1255,9 +1263,19 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 				if child is Control: child.visible=query.is_empty() or str(child.get_meta("LinkSearchText","")).contains(query))
 		load("res://scripts/link_sections.gd").remember_chat_scroll(ui,scroll,"faceit-dm:"+str(Accounts.active_id(ui.career))+":"+id)
 	if not link:
-		var log_panel := SocialDesign.surface(chat,Color("#141920"),SocialDesign.EDGE,10,8)
-		var history := RuntimeUI.bounded_list(log_panel,clampf(ui.page_scroll.size.y*0.28,150.0,280.0),"SocialChatHistory",true)
+		var log_panel := SocialDesign.surface(chat,Color("#151920"),Color("#252b34"),9,7)
+		var scroll := ScrollContainer.new()
+		scroll.name="SocialChatHistory"
+		scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.39,190.0,380.0)
+		scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		log_panel.add_child(scroll)
+		var history := VBoxContainer.new()
+		history.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		history.add_theme_constant_override("separation",7)
+		scroll.add_child(history)
 		_social_messages(ui,history,s,id,60)
+		load("res://scripts/link_sections.gd").remember_chat_scroll(ui,scroll,"faceit-social-dm:"+str(Accounts.active_id(ui.career))+":"+id)
 	var compose := HBoxContainer.new()
 	chat.add_child(compose)
 	var message := LineEdit.new()
@@ -1317,7 +1335,9 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		chat.move_child(compose,chat.get_child_count()-1)
 		quick.tooltip_text="Игровые реплики, не реальные цитаты." if ui.ui_language=="ru" else "Fictional replies, not real quotes."
 	else:
-		chat.add_child(ui._label("Ответы — игровые, не реальные цитаты. Можно написать даже занятому игроку." if ui.ui_language=="ru" else "Fictional replies, not real quotes. Busy players can still receive messages.",11,MUTED,false))
+		quick.tooltip_text="Ответы — игровые, не реальные цитаты. Можно написать даже занятому игроку." if ui.ui_language=="ru" else "Fictional replies, not real quotes. Busy players can still receive messages."
+		for suggestion in suggested.get_children():
+			suggestion.tooltip_text += "\n"+quick.tooltip_text
 	if ui.social_show_inquiry and Accounts.encountered(ui.career,id):
 		account_inquiry(ui,details,id,true)
 	RuntimeUI.stabilize_layout(panel)
@@ -1422,8 +1442,16 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 			var own: bool=msg.get("source","")=="PLAYER"
 			var bubble := PanelContainer.new()
 			bubble.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			bubble.add_theme_stylebox_override("panel",SocialDesign.skin(Color("#342b26") if own else Color("#232832"),Color("#674430") if own else SocialDesign.EDGE,9,7))
-			parent.add_child(bubble)
+			bubble.add_theme_stylebox_override("panel",SocialDesign.skin(Color("#342b26") if own else Color("#222731"),Color("#4c392c") if own else Color("#222731"),10,7))
+			var message_line := HBoxContainer.new()
+			message_line.add_theme_constant_override("separation",6)
+			parent.add_child(message_line)
+			var space := Control.new()
+			space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			space.size_flags_stretch_ratio=0.25
+			if own: message_line.add_child(space)
+			message_line.add_child(bubble)
+			if not own: message_line.add_child(space)
 			bubble.add_child(row)
 		else:
 			parent.add_child(row)
@@ -1448,7 +1476,7 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		row.add_child(body)
 		if observer!=null and not Dialogue.owner_read(s,id,msg): observer.watch(body,int(msg.get("serial",0)),row)
 		if msg.get("source","")=="PLAYER":
-			body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if not ui.faceit_workspace else HORIZONTAL_ALIGNMENT_RIGHT
+			body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			body.add_theme_color_override("font_color",Color("#d8fbf8") if not ui.faceit_workspace else GREEN)
 			# An unread outgoing message is normal delivery state, not a toast.
 			# Keep the thread compact; unread totals remain visible in the contact list.
