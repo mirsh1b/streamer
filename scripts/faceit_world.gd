@@ -363,6 +363,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 # V2 also catches later catalog additions such as Dora when an older save has
 # already completed the original one-time migration. Earned progress is untouched.
 static func _migrate_streamer_metadata(c: Dictionary) -> void:
+	_migrate_dota_metadata(c)
 	if bool(c.get("streamer_metadata_v2",false)):
 		return
 	for p in c.get("faceit_players",[]):
@@ -403,6 +404,30 @@ static func _migrate_streamer_metadata(c: Dictionary) -> void:
 				p.erase("life_rhythm_v2")
 	c["streamer_metadata_v1"]=true
 	c["streamer_metadata_v2"]=true
+
+# Versioned migration: update the profession of existing physical Dota
+# identities, not their CS role, rating, history, skills or account ownership.
+static func _migrate_dota_metadata(c: Dictionary) -> void:
+	if bool(c.get("dota_occupation_v1",false)): return
+	var people: Array = []
+	if c.get("faceit_players",[]) is Array:
+		people.append_array(c.get("faceit_players",[]))
+	var generations: Dictionary=c.get("npc_generations",{}) if c.get("npc_generations",{}) is Dictionary else {}
+	var retired: Variant=generations.get("retired",{})
+	if retired is Dictionary: people.append_array(retired.values())
+	for p in people:
+		if not p is Dictionary or bool(p.get("is_alias",false)): continue
+		var source:=Streamers.roster_profile(str(p.get("id","")))
+		if not str(source.get("occupation","")) in ["DOTA_PRO","DOTA_STREAMER"]: continue
+		p["npc_occupation"]=source["occupation"]
+		p["npc_occupation_label_ru"]=source["occupation_label_ru"]
+		p["npc_occupation_label_en"]=source["occupation_label_en"]
+		p["performer_schedule_profile"]=source["schedule_profile"]
+		var reference: Variant=p.get("reference_stats",{})
+		if reference is Dictionary and not reference.is_empty():
+			for key in ["occupation","occupation_label_ru","occupation_label_en","schedule_profile"]:
+				reference[key]=source[key]
+	c["dota_occupation_v1"]=true
 
 static func _repair_initial_roles(c: Dictionary) -> void:
 	if not bool(c.get("reference_roles_v3",false)):

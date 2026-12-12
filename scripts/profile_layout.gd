@@ -1,5 +1,6 @@
 extends RefCounted
 const Audience = preload("res://scripts/streamer_audience_reference.gd")
+const OccupationActivity = preload("res://scripts/npc_activity.gd")
 
 const ProfileHUD=preload("res://scripts/faceit_profile_hud.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
@@ -757,6 +758,13 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	identity.add_child(details)
 	var nickname := ProfileName.add(ui,details,p,str(p["name"]),34 if ui.get_viewport_rect().size.y>=820.0 else 29,WHITE,185.0,"ProfileNickname",not pro)
 	emphasize(nickname)
+	if pro or load("res://scripts/link_faceit_connections.gd").person_fields_visible(ui.career,p):
+		var occupation:=OccupationActivity.dota_occupation_label(p,ui.ui_language=="ru")
+		if not occupation.is_empty():
+			var job:=label(ui,details,occupation,13,Color("#d0a2ff"),true)
+			job.name="ProfileDotaOccupation"
+			job.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			job.tooltip_text="Профессия вне CS2" if ui.ui_language=="ru" else "Career outside CS2"
 	var audience := Audience.caption(id,ui.ui_language=="ru")
 	if not audience.is_empty():
 		var audience_label := label(ui,details,audience,13,Audience.tint(id),true)

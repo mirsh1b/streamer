@@ -7980,9 +7980,9 @@ const DATA = [
 	  "source_faceit_handle": "hoshibatis3a",
 	  "preserve_seed_elo": true,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.85,
@@ -8046,30 +8046,50 @@ const DATA = [
 	      "ru": [
 	        "Здарова, есть свободное окно после прака?",
 	        "Привет, одну карту успею."
+	      ],
+	      "en": [
+	        "Hey, ready for a couple of maps?",
+	        "Hi, any room for an entry?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Дай флеш, первый контакт возьму.",
 	        "Не торопись, сыграем клатч от времени."
+	      ],
+	      "en": [
+	        "I'll take the first duel, trade me.",
+	        "Reset the round; we can still win it."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, если все готовы сейчас.",
 	        "Залетаю, до следующего прака есть время."
+	      ],
+	      "en": [
+	        "Sure, let's start before practice.",
+	        "I'm in for a map or two."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня тренировка в Доте, пас.",
 	        "Не успею серию, давай в другой день."
+	      ],
+	      "en": [
+	        "Dota practice comes first today.",
+	        "Not tonight, need a proper break."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас командный прак.",
 	        "Разбираем игры, напишу позже."
+	      ],
+	      "en": [
+	        "In a team session now.",
+	        "Reviewing the last series."
 	      ]
 	    }
 	  }
@@ -8087,11 +8107,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 1.03,
@@ -8155,30 +8175,50 @@ const DATA = [
 	      "ru": [
 	        "Йо, есть стак на пару карт?",
 	        "Привет, что по маппулу?"
+	      ],
+	      "en": [
+	        "What's up, got a five-stack?",
+	        "Hey, which map are we playing?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Давайте заберём пространство и разменяемся.",
 	        "Если дали инфу, можно ускориться."
+	      ],
+	      "en": [
+	        "Let's pressure them together.",
+	        "Don't give away a free opening kill."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, только без долгого ожидания.",
 	        "Принимаю, разомнусь пять минут."
+	      ],
+	      "en": [
+	        "Send the invite, I'm ready.",
+	        "I'll join if we start now."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня плотный график, не могу.",
 	        "Пас, завтра рано вставать на прак."
+	      ],
+	      "en": [
+	        "Busy with Dota today.",
+	        "I'll play another evening."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "На командной тренировке.",
 	        "Сейчас разбираем драфт, позже."
+	      ],
+	      "en": [
+	        "In a scrim right now.",
+	        "Finishing a team review."
 	      ]
 	    }
 	  }
@@ -8196,11 +8236,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.66,
@@ -8264,30 +8304,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, кто сегодня даёт флешки?",
 	        "Здорово, есть план на карту?"
+	      ],
+	      "en": [
+	        "Hi, need someone to take space?",
+	        "Hey, what is our setup?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Выйду первым, когда гранаты готовы.",
 	        "Лучше подождать размен, чем отдать себя."
+	      ],
+	      "en": [
+	        "I'll initiate; keep the trade close.",
+	        "Wait for their utility before we move."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, сыграем от команды.",
 	        "Принимаю, если успеем до прака."
+	      ],
+	      "en": [
+	        "Sure, one map before practice.",
+	        "I'm in, let's set up the roles."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня весь день командные дела.",
 	        "Пас, отдохну после серии."
+	      ],
+	      "en": [
+	        "Team schedule is full today.",
+	        "Let's find a better time."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "На разборе командных игр.",
 	        "Сейчас занят тренировкой в Доте."
+	      ],
+	      "en": [
+	        "Preparing with the team.",
+	        "On Dota practice duty."
 	      ]
 	    }
 	  }
@@ -8305,11 +8365,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.69,
@@ -8373,30 +8433,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, есть время на одну?",
 	        "Йо, я после разминки."
+	      ],
+	      "en": [
+	        "Hey, anyone grinding today?",
+	        "Hi, can we warm up first?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Попробую открыть угол, разменяйте.",
 	        "Давайте ещё раз отработаем этот выход."
+	      ],
+	      "en": [
+	        "Flash me in, I'll take contact.",
+	        "Let's fix the timing, not just rush."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, если быстро соберёмся.",
 	        "Залетаю, хочу потренировать пики."
+	      ],
+	      "en": [
+	        "I'm in if we start soon.",
+	        "Sure, after my warm-up."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня праки, не успею.",
 	        "Пас, надо восстановиться."
+	      ],
+	      "en": [
+	        "Need to finish main practice first.",
+	        "Taking a break today."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас играю тренировочную серию в Доте.",
 	        "Разбираю ошибку, потом отвечу."
+	      ],
+	      "en": [
+	        "In a Dota session.",
+	        "Working on my mechanics."
 	      ]
 	    }
 	  }
@@ -8414,11 +8494,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспорт и медиа — Dota 2",
-	  "occupation_label_en": "Dota 2 esports and media",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.76,
@@ -8482,30 +8562,50 @@ const DATA = [
 	      "ru": [
 	        "Привет! Давайте хорошую игру сыграем.",
 	        "Здорово, кто с нами сегодня?"
+	      ],
+	      "en": [
+	        "Hey friends, got room for one?",
+	        "Hi, what map sounds fun?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Давайте не расстраиваться, ещё много раундов.",
 	        "Я подстрахую, выходите вместе."
+	      ],
+	      "en": [
+	        "Let's play together and keep it simple.",
+	        "Nice try, we'll adjust next round."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Конечно, зови друзей.",
 	        "Го, будет интересно."
+	      ],
+	      "en": [
+	        "Sure, happy to join.",
+	        "Invite me for a relaxed stack."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня занят, но спасибо за инвайт.",
 	        "Давай в другой день, без спешки."
+	      ],
+	      "en": [
+	        "Other plans today, next time.",
+	        "I'm taking the evening off."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас занят проектом по Доте.",
 	        "Вернусь после эфира."
+	      ],
+	      "en": [
+	        "Recording something now.",
+	        "Busy with Dota content."
 	      ]
 	    }
 	  }
@@ -8523,11 +8623,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспорт и медиа — Dota 2",
-	  "occupation_label_en": "Dota 2 esports and media",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.53,
@@ -8591,30 +8691,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, кто у нас отвечает за коллы?",
 	        "Здорово, давай согласуем роли."
+	      ],
+	      "en": [
+	        "Hi, who's making the calls?",
+	        "Hey, let's agree on the roles."
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Сначала экономика, потом решение.",
 	        "Не пикаем по одному, дождёмся информации."
+	      ],
+	      "en": [
+	        "Save utility for the retake.",
+	        "Give short info and we'll adapt."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, если все согласны с планом.",
 	        "Принимаю, есть время на одну серию."
+	      ],
+	      "en": [
+	        "Sure, let's play with a clear plan.",
+	        "I'm in for a coordinated game."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня разбор командных игр, пас.",
 	        "Давай перенесём, сейчас нет окна."
+	      ],
+	      "en": [
+	        "Dota team commitments today.",
+	        "Let's play when we're all free."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "На стратегическом разборе.",
 	        "Сейчас занят подготовкой команды."
+	      ],
+	      "en": [
+	        "Reviewing team strategy.",
+	        "Busy with the next session."
 	      ]
 	    }
 	  }
@@ -8632,11 +8752,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.59,
@@ -8700,30 +8820,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, я на саппорте.",
 	        "Здорово, какие гранаты нужны?"
+	      ],
+	      "en": [
+	        "Hey, need a support player?",
+	        "Hi, what map are you queuing?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Скажи тайминг, дам флеш.",
 	        "Я закрою угол, не спешите."
+	      ],
+	      "en": [
+	        "I'll flash for your contact.",
+	        "Hold the crossfire; don't overextend."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, могу сыграть одну.",
 	        "Принимаю, если есть готовый стак."
+	      ],
+	      "en": [
+	        "Sure, send the invite.",
+	        "I have time before the team session."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня в Доте плотный день.",
 	        "Пас, уже договорился о тренировке."
+	      ],
+	      "en": [
+	        "Not free today, got practice.",
+	        "Let's move it to tomorrow."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "На праке, позже на связи.",
 	        "Сейчас разбираю карту с командой."
+	      ],
+	      "en": [
+	        "In a team practice block.",
+	        "Reviewing utility setups."
 	      ]
 	    }
 	  }
@@ -8741,11 +8881,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.66,
@@ -8809,30 +8949,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, какую карту играем?",
 	        "Йо, есть место под рифлера?"
+	      ],
+	      "en": [
+	        "Hi, want to try a different map?",
+	        "Hey, who's covering mid?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Можно поменять темп в следующем раунде.",
 	        "Я подстроюсь под вашу позицию."
+	      ],
+	      "en": [
+	        "We can switch sides and adapt.",
+	        "Trade first, then take the space."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, есть окно между играми.",
 	        "Залетаю, сначала разогреюсь."
+	      ],
+	      "en": [
+	        "Sure, let's queue a map.",
+	        "I'm in if the stack is ready."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня праки до вечера.",
 	        "Пас, потом попробуем."
+	      ],
+	      "en": [
+	        "Main practice today, sorry.",
+	        "I'll be free another day."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас тренируюсь в Доте.",
 	        "На разборе, вернусь позже."
+	      ],
+	      "en": [
+	        "Studying the match.",
+	        "Playing a Dota scrim."
 	      ]
 	    }
 	  }
@@ -8850,11 +9010,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.8,
@@ -8918,30 +9078,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, что по плану на карту?",
 	        "Йо, готов проверить новый выход?"
+	      ],
+	      "en": [
+	        "Hey, what's the plan for this map?",
+	        "Ready to try a new execute?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Если они повторяют раунд, меняем темп.",
 	        "Я займу пространство, держите размен."
+	      ],
+	      "en": [
+	        "If they repeat the setup, change tempo.",
+	        "I'll take space; cover the trade."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, есть время до тренировки.",
 	        "Принимаю, сыграем с нормальной инфой."
+	      ],
+	      "en": [
+	        "Sure, time before practice.",
+	        "I'm in if we share useful info."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня плотный график в Доте.",
 	        "Пас, перенесём на свободный день."
+	      ],
+	      "en": [
+	        "Dota schedule is packed today.",
+	        "Pass, let's find a free day."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас на командной тренировке.",
 	        "Разбираю драфт, отвечу позже."
+	      ],
+	      "en": [
+	        "In team practice now.",
+	        "Reviewing a draft."
 	      ]
 	    }
 	  }
@@ -8959,11 +9139,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.72,
@@ -9027,30 +9207,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, есть катка после прака?",
 	        "Йо, что по серверу?"
+	      ],
+	      "en": [
+	        "Hey, got time after scrims?",
+	        "Hi, which server?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Дай инфу, попробую забрать первый контакт.",
 	        "Не будем повторять один и тот же пик."
+	      ],
+	      "en": [
+	        "Give me info, I'll take the first duel.",
+	        "Let's not repeat the same peek."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, быстро соберёмся.",
 	        "Залетаю, пока есть окно."
+	      ],
+	      "en": [
+	        "Sure, assemble the stack quickly.",
+	        "I'm in while I've got a gap."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня занят командой.",
 	        "Пас, надо закончить тренировку."
+	      ],
+	      "en": [
+	        "Team duties today.",
+	        "Pass, need to finish practice."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас играю прак.",
 	        "На разборе ошибок, позже."
+	      ],
+	      "en": [
+	        "In a scrim now.",
+	        "Reviewing mistakes, later."
 	      ]
 	    }
 	  }
@@ -9068,11 +9268,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.64,
@@ -9136,30 +9336,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, есть окно между праками?",
 	        "Здорово, кто будет первым выходить?"
+	      ],
+	      "en": [
+	        "Hey, need a utility player?",
+	        "Hi, who's taking the first contact?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Дай тайминг флешки, подстроюсь.",
 	        "Не жми без инфы, я прикрою отход."
+	      ],
+	      "en": [
+	        "I'll set up the flash and follow you.",
+	        "Save a smoke for the late round."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, только распределим гранаты.",
 	        "Залетаю на одну карту до прака."
+	      ],
+	      "en": [
+	        "Sure, I'll fill support.",
+	        "Invite me if we can start before practice."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня разбор драфтов, не успею.",
 	        "Пас, команде нужен полный день."
+	      ],
+	      "en": [
+	        "Team work today, can't join.",
+	        "Let's play when the schedule opens."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас командный сбор.",
 	        "На разборе реплеев, позже."
+	      ],
+	      "en": [
+	        "Reviewing support timings.",
+	        "In Dota scrims now."
 	      ]
 	    }
 	  }
@@ -9177,11 +9397,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.72,
@@ -9245,30 +9465,50 @@ const DATA = [
 	      "ru": [
 	        "Йо, есть время на одну?",
 	        "Привет, какой сервер?"
+	      ],
+	      "en": [
+	        "Yo, room for an entry?",
+	        "Hi, are we grinding ranked?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Выхожу первым под флеш, трейд рядом.",
 	        "Если не пошло, меняем выход, не повторяем."
+	      ],
+	      "en": [
+	        "Give me a flash and follow the trade.",
+	        "Let's take space instead of waiting."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, разминку уже сделал.",
 	        "Залетаю, если сразу стартуем."
+	      ],
+	      "en": [
+	        "I'm in, let's start fast.",
+	        "Sure, after my aim warm-up."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня плотные праки, пас.",
 	        "Надо отдохнуть перед серией."
+	      ],
+	      "en": [
+	        "Main practice first today.",
+	        "Not free for a whole map."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Играю скрим по Доте.",
 	        "Разбираю линию, отвечу позже."
+	      ],
+	      "en": [
+	        "In team practice.",
+	        "Preparing for the next series."
 	      ]
 	    }
 	  }
@@ -9286,11 +9526,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.58,
@@ -9354,30 +9594,50 @@ const DATA = [
 	      "ru": [
 	        "Привет. Карта какая?",
 	        "Здорово, есть место под авика?"
+	      ],
+	      "en": [
+	        "Hi, do you have an AWP slot?",
+	        "Hey, what's the map pool?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Угол держу, не мешайте перекрёстке.",
 	        "Сохраняем авик, если раунд уже не вытянуть."
+	      ],
+	      "en": [
+	        "I'll hold the angle; don't expose it.",
+	        "Wait for information before the repeek."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Готов, одна карта до тренировки.",
 	        "Залетаю, если роли распределены."
+	      ],
+	      "en": [
+	        "Sure, time for one map.",
+	        "I'm in if we can warm up first."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Пас, сегодня длинный командный день.",
 	        "Не буду играть без разминки, завтра."
+	      ],
+	      "en": [
+	        "Busy with team practice today.",
+	        "I'll skip and recover."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "На праке, позже.",
 	        "Сейчас разбираем экономику в Доте."
+	      ],
+	      "en": [
+	        "Reviewing my positioning.",
+	        "In a Dota practice session."
 	      ]
 	    }
 	  }
@@ -9395,11 +9655,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.69,
@@ -9463,30 +9723,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, кто коллит сегодня?",
 	        "Йо, что по маппулу?"
+	      ],
+	      "en": [
+	        "Hey, got a serious stack?",
+	        "Hi, let's check the veto."
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Заберу мид, дайте короткую инфу.",
 	        "Считайте их ротацию, не спешите на плент."
+	      ],
+	      "en": [
+	        "They're rotating early; use the gap.",
+	        "Keep the economy together and adapt."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, окно до следующего прака.",
 	        "Принимаю, если играем собранно."
+	      ],
+	      "en": [
+	        "Sure, let's play a focused series.",
+	        "Invite me if the team is ready."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня по Доте квалификация, не могу.",
 	        "Пас, перенесём на свободный день."
+	      ],
+	      "en": [
+	        "Dota schedule today, sorry.",
+	        "Not enough time for a full game."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Командный разбор, потом отвечу.",
 	        "Сейчас занят драфтом."
+	      ],
+	      "en": [
+	        "In a team session.",
+	        "Reviewing the last match."
 	      ]
 	    }
 	  }
@@ -9504,11 +9784,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.72,
@@ -9572,30 +9852,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, кого не хватает в составе?",
 	        "Здорово, могу подстроиться под роль."
+	      ],
+	      "en": [
+	        "Hey, what role do you need?",
+	        "Hi, room for a flexible rifle?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Если надо, сменю позицию на второй половине.",
 	        "Сначала найдём рабочую связку, потом ускоримся."
+	      ],
+	      "en": [
+	        "I'll fill the gap on this side.",
+	        "Switch positions if the setup fails."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, готов закрыть свободную роль.",
 	        "Принимаю, если состав уже собран."
+	      ],
+	      "en": [
+	        "Sure, I'll adapt to the stack.",
+	        "I'm in for a couple of maps."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня дела по Доте, перенесём.",
 	        "Пас, лучше сыграть полноценную серию позже."
+	      ],
+	      "en": [
+	        "Other commitments today.",
+	        "Let's play on a free evening."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "На обсуждении формата лиги.",
 	        "Разбираю командные моменты, позже."
+	      ],
+	      "en": [
+	        "Working on another session.",
+	        "Busy reviewing a game."
 	      ]
 	    }
 	  }
@@ -9613,11 +9913,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.7,
@@ -9681,30 +9981,50 @@ const DATA = [
 	      "ru": [
 	        "Здарова, кто на первом контакте?",
 	        "Привет, есть место в паре?"
+	      ],
+	      "en": [
+	        "Hi, need flashes and trades?",
+	        "Hey, can I play support?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Подкину флеш, сразу выходи.",
 	        "Не отрывайся далеко, разменяем друг друга."
+	      ],
+	      "en": [
+	        "I'll set up the entry and cover the retreat.",
+	        "Don't split the team without information."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, прикрою на твоей позиции.",
 	        "Залетаю, если играем вместе."
+	      ],
+	      "en": [
+	        "Sure, let's play together.",
+	        "I'm in if we agree on the setup."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня стрим по Доте, не успею.",
 	        "Пас, нужен отдых после сессии."
+	      ],
+	      "en": [
+	        "Busy today, let's reschedule.",
+	        "Need some rest first."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "На разборе саппортов.",
 	        "Сейчас в эфире, позже."
+	      ],
+	      "en": [
+	        "Preparing a stream.",
+	        "Reviewing a team session."
 	      ]
 	    }
 	  }
@@ -9722,11 +10042,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.69,
@@ -9790,30 +10110,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, мужики, что по катке?",
 	        "Здорово, без суеты соберёмся."
+	      ],
+	      "en": [
+	        "Hey, let's put together a proper stack.",
+	        "Hi, who's calling tonight?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Давайте простой раунд с понятным планом.",
 	        "Не разваливаемся после одного проигрыша."
+	      ],
+	      "en": [
+	        "Keep the buy coordinated, no solo pushes.",
+	        "We can win this by playing the map."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, сыграем в удовольствие и по делу.",
 	        "Принимаю, если не до утра."
+	      ],
+	      "en": [
+	        "Sure, let's play a calm series.",
+	        "Invite me when everyone's ready."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня выходной от рейтинга.",
 	        "Пас, сначала закончу эфир."
+	      ],
+	      "en": [
+	        "Not tonight, other plans.",
+	        "Let's find time on the weekend."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас занят Дотой.",
 	        "Отвечу после стрима."
+	      ],
+	      "en": [
+	        "Busy with Dota content.",
+	        "Reviewing a match."
 	      ]
 	    }
 	  }
@@ -9831,11 +10171,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.91,
@@ -9899,30 +10239,50 @@ const DATA = [
 	      "ru": [
 	        "Йо, собирается стак?",
 	        "Привет, сколько времени есть?"
+	      ],
+	      "en": [
+	        "Hey, any quick ranked games?",
+	        "Hi, need a rifler?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Возьму ранний контроль, потом перестроимся.",
 	        "Не зацикливаемся на одной точке."
+	      ],
+	      "en": [
+	        "I'll take the duel if you can trade.",
+	        "Let's change the timing on the next round."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, можно серию, если не занят эфир.",
 	        "Залетаю, разогреюсь в лобби."
+	      ],
+	      "en": [
+	        "Sure, send the invite.",
+	        "I'm in for a competitive map."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня Дота, давай после.",
 	        "Пас, не хочу играть на усталости."
+	      ],
+	      "en": [
+	        "Streaming another game today.",
+	        "Pass, need to finish this session."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "На стриме, напишу потом.",
 	        "Закончу катку в Доте и отвечу."
+	      ],
+	      "en": [
+	        "Live on another game.",
+	        "Working on content now."
 	      ]
 	    }
 	  }
@@ -9940,11 +10300,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 1.01,
@@ -10008,30 +10368,50 @@ const DATA = [
 	      "ru": [
 	        "Йо, что по движу?",
 	        "Привет, катка быстрая есть?"
+	      ],
+	      "en": [
+	        "Yo, anything going on?",
+	        "Hey, got a quick game?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Дай флеш, попробую быстрый контакт.",
 	        "Поменяем темп, они уже читают выход."
+	      ],
+	      "en": [
+	        "Flash me in for fast contact.",
+	        "Change tempo; they've read our execute."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, залетаю на рейтинг.",
 	        "Принимаю, если стартуем сейчас."
+	      ],
+	      "en": [
+	        "Sure, I'm in for ranked.",
+	        "Invite me if we're starting now."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня другой формат стрима.",
 	        "Пас, до следующего эфира."
+	      ],
+	      "en": [
+	        "Different stream format today.",
+	        "Pass until the next stream."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "В эфире, потом личку посмотрю.",
 	        "Сейчас на Дота-сессии."
+	      ],
+	      "en": [
+	        "Live now, messages later.",
+	        "In a Dota session."
 	      ]
 	    }
 	  }
@@ -10049,11 +10429,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 professional",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.67,
@@ -10117,30 +10497,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, какой план на карту?",
 	        "Здорово, давай сначала роли обсудим."
+	      ],
+	      "en": [
+	        "Hey, what's the map plan?",
+	        "Hi, let's discuss roles first."
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Проверим другой вариант раунда, не форсим.",
 	        "Инфа важнее лишнего пика, держим позиции."
+	      ],
+	      "en": [
+	        "Try another round setup; don't force it.",
+	        "Information matters more than a risky peek."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, если есть время сыграть по плану.",
 	        "Принимаю, попробуем новую связку."
+	      ],
+	      "en": [
+	        "Sure, if we can play to a plan.",
+	        "I'm in; let's try a new setup."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня командный разбор по Доте.",
 	        "Пас, надо закончить подготовку."
+	      ],
+	      "en": [
+	        "Dota team review today.",
+	        "Pass, need to finish preparation."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас разбираю стратегию.",
 	        "На праке, вернусь позже."
+	      ],
+	      "en": [
+	        "Reviewing strategy.",
+	        "In scrims, back later."
 	      ]
 	    }
 	  }
@@ -10158,11 +10558,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.72,
@@ -10226,30 +10626,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, есть окно после прака?",
 	        "Йо, какой маппул сегодня?"
+	      ],
+	      "en": [
+	        "Hey, need an aggressive rifler?",
+	        "Hi, which map are we on?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Дай флеш, заберу первый контакт.",
 	        "Если прочитали выход, меняем темп."
+	      ],
+	      "en": [
+	        "I'll take contact; be ready to trade.",
+	        "Let's switch the pace on the next round."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, пока есть свободный час.",
 	        "Залетаю, если все готовы."
+	      ],
+	      "en": [
+	        "Sure, one map before practice.",
+	        "Invite me after a quick warm-up."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня плотные праки, пас.",
 	        "Перенесём до свободного вечера."
+	      ],
+	      "en": [
+	        "Team practice comes first today.",
+	        "Pass, need to finish my session."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас разбираем матч по Доте.",
 	        "На командной тренировке, позже."
+	      ],
+	      "en": [
+	        "In a Dota scrim.",
+	        "Preparing for the next match."
 	      ]
 	    }
 	  }
@@ -10267,11 +10687,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.68,
@@ -10335,30 +10755,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, AWP в составе свободна?",
 	        "Здорово, сначала разогреюсь."
+	      ],
+	      "en": [
+	        "Hi, got a sniper slot?",
+	        "Hey, time for an aim warm-up?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Держу дальнюю линию, не открывайтесь.",
 	        "После выстрела сменю позицию."
+	      ],
+	      "en": [
+	        "I'll hold the long angle.",
+	        "Don't repeek without a flash."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Принимаю, если хватит на полную карту.",
 	        "Го, только разминка две минуты."
+	      ],
+	      "en": [
+	        "Sure, if we can start now.",
+	        "I'm in for one map before scrims."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня разбор драфтов.",
 	        "Пас, нужно восстановиться перед праком."
+	      ],
+	      "en": [
+	        "Main practice today, can't join.",
+	        "Taking the evening to recover."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "На индивидуальной тренировке.",
 	        "Сейчас занят Дотой, отвечу позже."
+	      ],
+	      "en": [
+	        "Working on precision.",
+	        "In a team session."
 	      ]
 	    }
 	  }
@@ -10376,11 +10816,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.62,
@@ -10444,30 +10884,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, кто играет вторым номером?",
 	        "Здорово, есть интересная раскидка."
+	      ],
+	      "en": [
+	        "Hey, shall we try a different setup?",
+	        "Hi, need a utility player?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Я дам флеш на выход, не спеши.",
 	        "Сохраним дым для перетяжки."
+	      ],
+	      "en": [
+	        "I'll set up a flash from another angle.",
+	        "Let's get creative with the retake."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, попробуем новую связку.",
 	        "Принимаю, сыграем от гранат."
+	      ],
+	      "en": [
+	        "Sure, if everyone's ready.",
+	        "I'm in to practice our utility."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня командный график забит.",
 	        "Пас, ещё нужно разобрать позиции."
+	      ],
+	      "en": [
+	        "Dota practice today.",
+	        "Let's reschedule for a free day."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас на тренировке саппортов.",
 	        "Смотрю повтор, чуть позже."
+	      ],
+	      "en": [
+	        "Reviewing team ideas.",
+	        "In a practice session."
 	      ]
 	    }
 	  }
@@ -10485,11 +10945,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.83,
@@ -10553,30 +11013,50 @@ const DATA = [
 	      "ru": [
 	        "Здарова, кто в пятёрке?",
 	        "Привет, есть время на пару карт."
+	      ],
+	      "en": [
+	        "Hey, who's up for an old-school stack?",
+	        "Hi, got a rifle slot?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Давайте не терять оружие по одному.",
 	        "Разменяемся и спокойно заберём точку."
+	      ],
+	      "en": [
+	        "Play the trade, no need to rush.",
+	        "Keep it simple and use the crossfire."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, если стак уже собран.",
 	        "Принимаю, сыграем без суеты."
+	      ],
+	      "en": [
+	        "Sure, happy to play a map.",
+	        "Invite me once everyone's here."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня эфир, перенесём.",
 	        "Пас, не хочется обрывать серию."
+	      ],
+	      "en": [
+	        "Other plans today, maybe later.",
+	        "I'll take a break tonight."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "На студии, потом на связи.",
 	        "Сейчас занят трансляцией."
+	      ],
+	      "en": [
+	        "Recording a Dota segment.",
+	        "Busy with an event."
 	      ]
 	    }
 	  }
@@ -10594,11 +11074,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.73,
@@ -10662,30 +11142,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, роли уже распределили?",
 	        "Здорово, сначала договоримся о коллах."
+	      ],
+	      "en": [
+	        "Hi, who's leading the team?",
+	        "Hey, let's agree on a plan."
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Посчитайте закуп, не форсируем вслепую.",
 	        "Оставим ресурс на следующий раунд."
+	      ],
+	      "en": [
+	        "Keep track of their economy.",
+	        "Use our utility together, not one by one."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Готов, если сыграем по общему плану.",
 	        "Принимаю, распределим позиции."
+	      ],
+	      "en": [
+	        "Sure, let's play a structured game.",
+	        "I'm in when the stack is assembled."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня занят разбором Доты.",
 	        "Давай в другой день, время ограничено."
+	      ],
+	      "en": [
+	        "Busy with coaching today.",
+	        "Let's find another evening."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Смотрю командные повторы.",
 	        "На обсуждении стратегии, позже."
+	      ],
+	      "en": [
+	        "Reviewing a draft.",
+	        "Preparing a team discussion."
 	      ]
 	    }
 	  }
@@ -10703,11 +11203,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.79,
@@ -10771,30 +11271,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, есть место под рифлера?",
 	        "Здорово, какую карту играем?"
+	      ],
+	      "en": [
+	        "Hey, got room for a rifle?",
+	        "Hi, want to play a few maps?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Подожду инфу и сыграю на размен.",
 	        "Не отдаём преимущество, держим углы."
+	      ],
+	      "en": [
+	        "I'll cover the gap and trade.",
+	        "Let's adjust our positioning next round."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Готов, если есть время закончить карту.",
 	        "Го, зайду после разминки."
+	      ],
+	      "en": [
+	        "Sure, send the invite.",
+	        "I'm in for a focused session."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня нужен отдых от игр.",
 	        "Перенесём, у меня другие планы."
+	      ],
+	      "en": [
+	        "Other commitments today.",
+	        "Taking a proper break now."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас тренирую механику.",
 	        "На разборе, напишу позже."
+	      ],
+	      "en": [
+	        "Reviewing my game.",
+	        "Busy with Dota practice."
 	      ]
 	    }
 	  }
@@ -10812,11 +11332,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.98,
@@ -10880,30 +11400,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, погнали на рейтинг?",
 	        "Йо, сколько нас в лобби?"
+	      ],
+	      "en": [
+	        "Hey, anyone grinding ranked?",
+	        "Yo, room for an entry?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Заберу пространство, идите на трейд.",
 	        "Не давайте им бесплатно занять мид."
+	      ],
+	      "en": [
+	        "I'll take the opening fight with a flash.",
+	        "Let's trade instead of giving away picks."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, если быстро соберёмся.",
 	        "Я готов, кидай инвайт."
+	      ],
+	      "en": [
+	        "Sure, let's queue now.",
+	        "I'm in after warm-up."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня стрим другого формата.",
 	        "Пас, уже отыграл достаточно."
+	      ],
+	      "en": [
+	        "Dota session today, can't join.",
+	        "I'll play later when I'm fresh."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас в эфире Дота.",
 	        "Заканчиваю сессию, позже."
+	      ],
+	      "en": [
+	        "In a game right now.",
+	        "Finishing a practice block."
 	      ]
 	    }
 	  }
@@ -10921,11 +11461,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.72,
@@ -10989,30 +11529,50 @@ const DATA = [
 	      "ru": [
 	        "Привет! Как настроение у команды?",
 	        "Здорово, играем вместе?"
+	      ],
+	      "en": [
+	        "Hey, let's get a team together.",
+	        "Hi, anyone need a captain?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Спокойно, сыграем следующий раунд сообща.",
 	        "Выберем план, который всем удобен."
+	      ],
+	      "en": [
+	        "Keep the comms clear and support each other.",
+	        "Reset, we still have a plan."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, командная игра — самое то.",
 	        "Принимаю, если никто не спешит."
+	      ],
+	      "en": [
+	        "Sure, happy to join the stack.",
+	        "I'm in for a coordinated map."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня другие командные дела.",
 	        "Давай завтра, всем нужен отдых."
+	      ],
+	      "en": [
+	        "Other team duties today.",
+	        "Let's plan a better time."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас обсуждаю состав.",
 	        "На встрече, позже отвечу."
+	      ],
+	      "en": [
+	        "Working on a Dota project.",
+	        "In a team discussion."
 	      ]
 	    }
 	  }
@@ -11030,11 +11590,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.76,
@@ -11098,30 +11658,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, проверим новую идею?",
 	        "Здорово, есть интересная карта?"
+	      ],
+	      "en": [
+	        "Hey, want to try a new idea?",
+	        "Hi, got an interesting map?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Попробую другой тайминг, прикрой.",
 	        "Не повторяемся, поменяем маршрут."
+	      ],
+	      "en": [
+	        "I'll try a different timing; cover me.",
+	        "Change the route, don't repeat ourselves."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, хочу проверить пару выходов.",
 	        "Принимаю, если готовы экспериментировать."
+	      ],
+	      "en": [
+	        "Sure, I want to test a few executes.",
+	        "I'm in if you're up for experiments."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня другие планы, перенесём.",
 	        "Пас, сначала закончу свою тренировку."
+	      ],
+	      "en": [
+	        "Other plans today, let's reschedule.",
+	        "Pass, need to finish practice."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас изучаю новые варианты.",
 	        "Занят разбором игры, позже."
+	      ],
+	      "en": [
+	        "Exploring new setups.",
+	        "Reviewing a game, later."
 	      ]
 	    }
 	  }
@@ -11139,11 +11719,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.7,
@@ -11207,30 +11787,50 @@ const DATA = [
 	      "ru": [
 	        "Привет, нужен снайпер?",
 	        "Здорово, какой план на пистолетку?"
+	      ],
+	      "en": [
+	        "Hi, need a sniper?",
+	        "Hey, what's the pistol-round plan?"
 	      ]
 	    },
 	    "PLAY": {
 	      "ru": [
 	        "Держу угол, не раскрывай позицию.",
 	        "Сначала информация, потом решающий пик."
+	      ],
+	      "en": [
+	        "I'll hold the angle; don't reveal it.",
+	        "Information first, then the decisive peek."
 	      ]
 	    },
 	    "PARTY_ACCEPT": {
 	      "ru": [
 	        "Го, есть время на одну карту.",
 	        "Принимаю, если начнём сейчас."
+	      ],
+	      "en": [
+	        "Sure, time for one map.",
+	        "I'm in if we start now."
 	      ]
 	    },
 	    "PARTY_DECLINE": {
 	      "ru": [
 	        "Сегодня плотный график Доты.",
 	        "Пас, нужно подготовиться к праку."
+	      ],
+	      "en": [
+	        "Dota schedule is packed today.",
+	        "Pass, need to prepare for scrims."
 	      ]
 	    },
 	    "BUSY": {
 	      "ru": [
 	        "Сейчас командная сессия.",
 	        "Разбираю игру, отвечу позже."
+	      ],
+	      "en": [
+	        "In a team session.",
+	        "Reviewing a match, later."
 	      ]
 	    }
 	  }
@@ -11248,11 +11848,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.82,
@@ -11377,11 +11977,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.72,
@@ -11506,11 +12106,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.62,
@@ -11635,11 +12235,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.55,
@@ -11764,11 +12364,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.73,
@@ -11893,11 +12493,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.63,
@@ -12022,11 +12622,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_FLEX",
 	  "life_preferences": {
 	    "FACEIT": 0.76,
@@ -12151,11 +12751,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.78,
@@ -12280,11 +12880,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.61,
@@ -12409,11 +13009,11 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
-	  "occupation_label_ru": "Киберспортсмен Dota 2",
-	  "occupation_label_en": "Dota 2 esports personality",
+	  "occupation": "DOTA_PRO",
+	  "occupation_label_ru": "Профессиональный игрок в Доту",
+	  "occupation_label_en": "Professional Dota 2 player",
 	  "schedule_profile": "DOTA_PRO",
 	  "life_preferences": {
 	    "FACEIT": 0.7,
@@ -12538,9 +13138,9 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
+	  "occupation": "DOTA_STREAMER",
 	  "occupation_label_ru": "Стример Dota 2",
 	  "occupation_label_en": "Dota 2 streamer",
 	  "schedule_profile": "DOTA_FLEX",
@@ -12667,9 +13267,9 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
+	  "occupation": "DOTA_STREAMER",
 	  "occupation_label_ru": "Стример Dota 2",
 	  "occupation_label_en": "Dota 2 streamer",
 	  "schedule_profile": "DOTA_FLEX",
@@ -12796,9 +13396,9 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
+	  "occupation": "DOTA_STREAMER",
 	  "occupation_label_ru": "Стример Dota 2",
 	  "occupation_label_en": "Dota 2 streamer",
 	  "schedule_profile": "DOTA_FLEX",
@@ -12925,9 +13525,9 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
+	  "occupation": "DOTA_STREAMER",
 	  "occupation_label_ru": "Стример Dota 2",
 	  "occupation_label_en": "Dota 2 streamer",
 	  "schedule_profile": "DOTA_FLEX",
@@ -13054,9 +13654,9 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
+	  "occupation": "DOTA_STREAMER",
 	  "occupation_label_ru": "Стример Dota 2",
 	  "occupation_label_en": "Dota 2 streamer",
 	  "schedule_profile": "DOTA_FLEX",
@@ -13183,9 +13783,9 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
+	  "occupation": "DOTA_STREAMER",
 	  "occupation_label_ru": "Стример Dota 2",
 	  "occupation_label_en": "Dota 2 streamer",
 	  "schedule_profile": "DOTA_FLEX",
@@ -13312,9 +13912,9 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
+	  "occupation": "DOTA_STREAMER",
 	  "occupation_label_ru": "Стример Dota 2",
 	  "occupation_label_en": "Dota 2 streamer",
 	  "schedule_profile": "DOTA_FLEX",
@@ -13441,9 +14041,9 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
+	  "occupation": "DOTA_STREAMER",
 	  "occupation_label_ru": "Стример Dota 2",
 	  "occupation_label_en": "Dota 2 streamer",
 	  "schedule_profile": "DOTA_FLEX",
@@ -13570,9 +14170,9 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
+	  "occupation": "DOTA_STREAMER",
 	  "occupation_label_ru": "Стример Dota 2",
 	  "occupation_label_en": "Dota 2 streamer",
 	  "schedule_profile": "DOTA_FLEX",
@@ -13699,9 +14299,9 @@ const DATA = [
 	  "source": "",
 	  "source_elo": 0,
 	  "reference_status": "FICTION",
-	  "preserve_seed_elo": true,
+	  "preserve_seed_elo": false,
 	  "media_pack_v1": true,
-	  "occupation": "PERFORMER",
+	  "occupation": "DOTA_STREAMER",
 	  "occupation_label_ru": "Стример Dota 2",
 	  "occupation_label_en": "Dota 2 streamer",
 	  "schedule_profile": "DOTA_FLEX",

@@ -157,6 +157,23 @@ static func personal_day_off(p: Dictionary,day: int) -> bool:
 	var chance := int({"T1":3,"T2":3,"T3":4,"GRINDER":4,"TALENT":4,"SEMI_PRO":5,"STREAMER":5,"STUDENT":8,"CASUAL":12,"VETERAN":14}.get(kind,8))
 	return life_roll(p,day,"real-life-day-off")<chance
 
+# A profession is not a Counter-Strike combat role or a skill bonus.
+# The same physical person retains this career background across accounts.
+static func dota_occupation(p: Dictionary) -> String:
+	var kind := str(p.get("npc_occupation",""))
+	if kind in ["DOTA_PRO","DOTA_STREAMER"]: return kind
+	# Compatibility for old saves and transient snapshots.
+	if kind=="PERFORMER" and str(p.get("performer_schedule_profile","")) in ["DOTA_PRO","DOTA_FLEX"]:
+		return "DOTA_STREAMER" if str(p.get("npc_occupation_label_ru","")).begins_with("Стример") else "DOTA_PRO"
+	return ""
+
+static func dota_occupation_label(p: Dictionary,ru: bool) -> String:
+	if bool(p.get("is_alias",false)) or str(p.get("id","")).begins_with("npc_alt_"): return ""
+	match dota_occupation(p):
+		"DOTA_PRO": return "Профессиональный игрок в Доту" if ru else "Professional Dota 2 player"
+		"DOTA_STREAMER": return "Стример Dota 2" if ru else "Dota 2 streamer"
+	return ""
+
 # Performers have identity-seeded production schedules. These are fictional
 # calendar commitments, not claims about a public person's private itinerary.
 static func _performer_work_window(p: Dictionary,day: int) -> Vector2i:
@@ -204,6 +221,11 @@ static func _performer_work_window(p: Dictionary,day: int) -> Vector2i:
 # Commuting is included in the appointment, not treated as an all-day lock.
 static func work_window(p: Dictionary,day: int) -> Vector2i:
 	if Athlete.is_athlete(p): return Vector2i.ZERO
+	if not dota_occupation(p).is_empty():
+		# A legitimately earned CS club contract takes priority over the old
+		# Dota occupation. Do not invent simultaneous full-time jobs.
+		if not str(p.get("career_life",{}).get("club","")).is_empty(): return Vector2i.ZERO
+		return _performer_work_window(p,day)
 	if str(p.get("npc_occupation",""))=="PERFORMER": return _performer_work_window(p,day)
 	if weekend(day): return Vector2i.ZERO
 	var kind:=category(p,true)
@@ -723,6 +745,10 @@ static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, 
 	for block in _pending_blocks(c,p,day,ignore_team_reservation):
 		var span: Vector2i=block["span"]
 		if background or (minute>=span.x and minute<span.y): return str(block["kind"])
+	# Work must also constrain background/unrestricted ranked searches.
+	# Already committed real sessions above retain their original priority.
+	if day>=1 and not dota_occupation(p).is_empty():
+		return work_status(p,day,minute)
 	return ""
 
 static func commitment_for(c: Dictionary, id: String, day: int, minute: int = 0, background: bool = false) -> String:
@@ -744,6 +770,18 @@ static func training_plan_minute(p: Dictionary,day: int) -> int:
 	if Athlete.is_athlete(p) or p.has("retired_day") or bool(p.get("retired",false)) or Injuries.blocked(p,day) or personal_day_off(p,day) or marathon(p,day): return -1
 	var kind:=category(p)
 	if not _training_eligible(p,day,kind): return -1
+	if not dota_occupation(p).is_empty():
+		var work:=work_window(p,day)
+		if work!=Vector2i.ZERO:
+			# Find one ordinary practice slot around Dota work. The existing
+			# sleep, fatigue, injury and actual reservation gates still apply.
+			var duration:=LifeTime.TRAIN_MINUTES
+			var before:=work.x-duration-15
+			var after:=work.y+15
+			var wake:=sleep_window(p,day).y
+			if before>=maxi(480,wake) and before+duration<=work.x: return before
+			if after>=wake and after+duration<=1260: return after
+			return -1
 	var personal:=category(p,true)
 	if not weekend(day):
 		if personal=="STUDENT": return 930

@@ -8,6 +8,7 @@ const Names = preload("res://scripts/npc_nicknames.gd")
 const Personality = preload("res://scripts/npc_chat_personality.gd")
 const Personas = preload("res://scripts/link_profile_personas.gd")
 const Expansion = preload("res://scripts/roster_expansion.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
 
 func _initialize() -> void:
 	assert(Expansion.DATA.size()==Expansion.COUNT,"Expansion COUNT must match append-only DATA entries")
@@ -253,6 +254,31 @@ func _initialize() -> void:
 		assert(Personality.media_goal("npc_alt_"+id.trim_prefix("npc_")+"_1").is_empty())
 		minted+=int(p["elo"])
 	assert(media_count==171,"Expected 171 fictional media-pack NPCs; separately sourced NPCs remain in the appended roster")
+	# Dota professions are independent of the five ordinary CS roles.
+	var dota_pro:=0
+	var dota_streamer:=0
+	for slot in range(Streamers.seed_slot("npc_900422"),Streamers.seed_slot("npc_900471")+1):
+		var person: Dictionary=media_legacy["faceit_players"][slot]
+		var source:=Streamers.roster_profile(str(person["id"]))
+		assert(person["npc_occupation"]==source["occupation"])
+		assert(person["preferred_role"] in Attributes.ROLES)
+		assert(not Activity.dota_occupation_label(person,true).is_empty())
+		if source["occupation"]=="DOTA_PRO": dota_pro+=1
+		else:
+			assert(source["occupation"]=="DOTA_STREAMER")
+			dota_streamer+=1
+		for topic in ["HELLO","PLAY","PARTY_ACCEPT","PARTY_DECLINE","BUSY"]:
+			assert(source["media_dialogue"][topic]["ru"].size()==2 and source["media_dialogue"][topic]["en"].size()==2)
+	assert(dota_pro==40 and dota_streamer==10)
+	var old_person: Dictionary=media_legacy["faceit_players"][Streamers.seed_slot("npc_900422")]
+	var old_elo:=int(old_person["elo"])
+	var old_stats: Dictionary=old_person["development"].duplicate(true)
+	old_person["npc_occupation"]="PERFORMER"
+	old_person["npc_occupation_label_ru"]="Киберспортсмен Dota 2"
+	media_legacy.erase("dota_occupation_v1")
+	World._migrate_dota_metadata(media_legacy)
+	assert(old_person["npc_occupation"]=="DOTA_PRO" and old_person["npc_occupation_label_ru"]=="Профессиональный игрок в Доту")
+	assert(old_person["elo"]==old_elo and old_person["development"]==old_stats)
 	assert(int(media_legacy["faceit_accounts"]["minted_elo"])==old_minted+minted)
 	var media_once: Array=media_legacy["faceit_players"].duplicate(true)
 	World.ensure_world(media_legacy)

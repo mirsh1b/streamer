@@ -2,6 +2,7 @@ extends RefCounted
 const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const DisclosureMemory = preload("res://scripts/identity_disclosure_memory.gd")
 const LinkIdentity = preload("res://scripts/identity_link.gd")
+const OccupationActivity = preload("res://scripts/npc_activity.gd")
 
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -1026,8 +1027,17 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	age_value.mouse_filter=Control.MOUSE_FILTER_PASS
 	var role:=str(person.get("role",""))
 	if not role in RoleUI.ROLES: role=str(person.get("preferred_role",""))
-	var role_value:=_identity_metric(facts,"РОЛЬ",RoleUI.title(role,language=="ru") if role in RoleUI.ROLES else "—",RoleUI.ink(role))
+	var occupation:=OccupationActivity.dota_occupation_label(person,language=="ru")
+	var role_value:=_identity_metric(facts,("РОЛЬ CS2" if language=="ru" else "CS2 ROLE") if not occupation.is_empty() else "РОЛЬ",RoleUI.title(role,language=="ru") if role in RoleUI.ROLES else "—",RoleUI.ink(role))
 	role_value.name="LinkPublicRole"
+	if not occupation.is_empty():
+		var job_card:=_identity_card(hero,Color("#bc91f5"))
+		var career_caption:="ПРОФЕССИЯ" if club.is_empty() else "КАРЬЕРА ВНЕ CS2"
+		if language!="ru": career_caption="OCCUPATION" if club.is_empty() else "CAREER OUTSIDE CS2"
+		label(job_card,career_caption,11,MUTED)
+		var job:=label(job_card,occupation,18,Color("#d0a2ff"),true)
+		job.name="LinkPublicOccupation"
+		job.tooltip_text="Отдельно от игровой роли и рейтинга CS2." if language=="ru" else "Separate from CS2 role and rating."
 	_identity_highlights(ui,hero,id)
 	_disclosure_card(ui,parent,id,nickname)
 	var remembered_disclosures := DisclosureMemory.history(ui.career,"you",id)
