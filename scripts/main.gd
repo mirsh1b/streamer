@@ -3,6 +3,7 @@ const Motion = preload("res://scripts/ui_motion.gd")
 const DMProgress = preload("res://scripts/dm_progress.gd")
 const MorningSkipSpeed = preload("res://scripts/morning_skip_speed.gd")
 const LiveCenter = preload("res://scripts/faceit_live_center.gd")
+const FaceitTeamName = preload("res://scripts/faceit_team_name.gd")
 const ProfileLiveMatch = preload("res://scripts/profile_live_match.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
@@ -2855,14 +2856,7 @@ func _match_panel(parent: Control, heading: String = "") -> VBoxContainer:
 func _match_team_name(side: int) -> String:
 	var lobby: Dictionary = room_result.get("lobby", {})
 	var team: Array = lobby.get("ours" if side == 0 else "theirs", [])
-	if team.is_empty(): return "YOUR TEAM" if side == 0 else "OPPONENT"
-	var leader: Dictionary = team[0]
-	for member in team:
-		var rating := int(member.get("elo",member.get("elo_before",0)))
-		var leader_rating := int(leader.get("elo",leader.get("elo_before",0)))
-		if rating>leader_rating or (rating==leader_rating and str(member.get("name",""))<str(leader.get("name",""))):
-			leader=member
-	return "team_"+str(leader.get("name","player"))
+	return FaceitTeamName.label(team,"Твоя команда" if side==0 else "Соперники")
 
 
 func _match_metric(value: String, width: float, color: Color, strong: bool = false) -> Label:

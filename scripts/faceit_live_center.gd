@@ -8,6 +8,7 @@ const RankedGrief=preload("res://scripts/ranked_grief.gd")
 
 const RoundChart = preload("res://scripts/faceit_live_chart.gd")
 const Cards = preload("res://scripts/faceit_live_card.gd")
+const TeamName = preload("res://scripts/faceit_team_name.gd")
 const Portal = preload("res://scripts/faceit_portal.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
@@ -360,7 +361,8 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	var score := row(main,10)
 	for side in range(2):
 		var side_key := "ours" if side==0 else "theirs"
-		var lead: Dictionary=lobby[side_key][0]
+		var members: Array=lobby.get(side_key,[])
+		var lead := TeamName.leader(members)
 		if side==1:
 			var score_frame := PanelContainer.new()
 			score_frame.add_theme_stylebox_override("panel",Studio.surface(ORANGE if not final else MUTED,Color("#1e2026"),true))
@@ -371,10 +373,10 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 			score_text.autowrap_mode=TextServer.AUTOWRAP_OFF
 			score_text.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		var team_group := row(score,8)
-		if side==0: team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead["id"])),Vector2(52,52)))
+		if side==0 and not lead.is_empty(): team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead.get("id",""))),Vector2(52,52)))
 		var team := row(team_group,4,false)
-		if side==1: team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead["id"])),Vector2(52,52)))
-		var name_label := text(ui,team,"team_"+str(lead["name"]),20,Cards.side_tint(our_ct,side),true)
+		if side==1 and not lead.is_empty(): team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead.get("id",""))),Vector2(52,52)))
+		var name_label := text(ui,team,TeamName.label(members),20,Cards.side_tint(our_ct,side),true)
 		name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT if side==1 else HORIZONTAL_ALIGNMENT_LEFT
@@ -493,7 +495,7 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 	card.add_theme_constant_override("separation",8)
 	var tint := Cards.side_tint(our_ct,side)
 	var heading := row(card,8)
-	var team_name := text(ui,heading,"team_"+str(lobby["ours" if side==0 else "theirs"][0]["name"]),20,tint,true)
+	var team_name := text(ui,heading,TeamName.label(lobby.get("ours" if side==0 else "theirs",[])),20,tint,true)
 	team_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var team_is_ct := our_ct if side==0 else not our_ct
 	var side_caption := loc(ui,"CT · ЗАЩИТА","CT · DEFENSE") if team_is_ct else loc(ui,"T · АТАКА","T · ATTACK")

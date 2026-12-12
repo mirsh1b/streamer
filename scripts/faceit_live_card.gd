@@ -5,6 +5,7 @@ const BLUE := Color("#69c8e8")
 const WHITE := Color("#eef1f5")
 const MUTED := Color("#a3abb6")
 const MatchDate = preload("res://scripts/match_datetime.gd")
+const TeamName = preload("res://scripts/faceit_team_name.gd")
 
 static func revision(game: Dictionary) -> Array:
 	return [str(game.get("id","")),int(game.get("rounds",0)),bool(game.get("finished",false))]
@@ -45,8 +46,8 @@ static func side_tint(our_ct: bool, side: int) -> Color:
 
 static func style(button: Button, game: Dictionary, result: Dictionary, map_texture: Texture2D, selected: bool, ru: bool, our_ct: bool = false) -> void:
 	var lobby: Dictionary=game["lobby"]
-	var a := str(lobby["ours"][0]["name"])
-	var b := str(lobby["theirs"][0]["name"])
+	var a := TeamName.nickname(lobby.get("ours",[]))
+	var b := TeamName.nickname(lobby.get("theirs",[]))
 	var final := bool(game.get("finished",false))
 	var score := "%d : %d"%[int(result["our_score"]),int(result["enemy_score"])]
 	var map_name := str(lobby["map"])
@@ -127,13 +128,19 @@ static func refresh_score(button: Button, game: Dictionary, result: Dictionary, 
 	var meta := button.find_child("LiveCardMeta",true,false) as Label
 	var our_name := button.find_child("LiveCardTeamOurs",true,false) as Label
 	var enemy_name := button.find_child("LiveCardTeamTheirs",true,false) as Label
-	if our_name!=null: our_name.add_theme_color_override("font_color",side_tint(our_ct,0))
-	if enemy_name!=null: enemy_name.add_theme_color_override("font_color",side_tint(our_ct,1))
+	var a := TeamName.nickname(lobby.get("ours",[]))
+	var b := TeamName.nickname(lobby.get("theirs",[]))
+	if our_name!=null:
+		if our_name.text!=a: our_name.text=a
+		our_name.add_theme_color_override("font_color",side_tint(our_ct,0))
+	if enemy_name!=null:
+		if enemy_name.text!=b: enemy_name.text=b
+		enemy_name.add_theme_color_override("font_color",side_tint(our_ct,1))
 	status.text=("ИТОГ" if ru else "FINAL") if final else "● LIVE"
 	status.add_theme_color_override("font_color",MUTED if final else ORANGE)
 	numbers.text=score
 	var start_text:=MatchDate.compact(lobby.get("match_start",-1))
 	meta.text="%d ELO · %s %d"%[avg,"Раундов" if ru else "Rounds",int(game.get("rounds",0))]+("  ·  "+start_text if not start_text.is_empty() else "")
 	meta.tooltip_text=MatchDate.label(lobby.get("match_start",-1),ru) if not start_text.is_empty() else ""
-	button.tooltip_text="%s · %s\n%s %s %s\n%d ELO"%[("ЗАВЕРШЁН" if ru else "FINAL") if final else "LIVE",str(lobby["map"]),str(lobby["ours"][0]["name"]),score,str(lobby["theirs"][0]["name"]),avg]
+	button.tooltip_text="%s · %s\n%s %s %s\n%d ELO"%[("ЗАВЕРШЁН" if ru else "FINAL") if final else "LIVE",str(lobby["map"]),a,score,b,avg]
 	button.set_meta("live_round_revision",revision(game))
