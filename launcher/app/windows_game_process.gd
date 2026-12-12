@@ -39,6 +39,7 @@ try {
     $arguments=%s
     $processName=[IO.Path]::GetFileNameWithoutExtension($exe)
     $legacyHealth=Join-Path $env:APPDATA 'Godot/app_userdata/NEXT ROUND/logs/startup-health.txt'
+    $currentHealth=Join-Path $env:APPDATA 'Godot/app_userdata/From FACEIT to Legend/logs/startup-health.txt'
     $exclusive=@(Get-Process -Name $processName -ErrorAction SilentlyContinue).Count -eq 0
     $env:NR_GAME_STARTUP_REPORT=$health
     $since=[DateTime]::UtcNow
@@ -63,6 +64,7 @@ try {
                 $active=@(Get-Process -Name $processName -ErrorAction SilentlyContinue)
                 if ($active.Count -eq 1 -and $active[0].Id -eq $p.Id) {
                     if ((FreshText $log $since).Contains('MENU READY:')) { $source='game-log' }
+                    elseif ((FreshText $currentHealth $since).Contains('Stage: Menu ready')) { $source='current-health' }
                     elseif ((FreshText $legacyHealth $since).Contains('Stage: Menu ready')) { $source='legacy-health' }
                 }
             }

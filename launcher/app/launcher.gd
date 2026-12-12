@@ -959,8 +959,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		show_tab(0)
 		get_viewport().set_input_as_handled()
 
+# Old installed revisions still use NEXT ROUND. The new release carries
+# an explicit fixed directory identifier, never an arbitrary path.
 func game_data_path() -> String:
-	return OS.get_user_data_dir().get_base_dir().path_join("NEXT ROUND")
+	var name := "From FACEIT to Legend" if local.get("save_data_dir")=="ftl-v1" else "NEXT ROUND"
+	return OS.get_user_data_dir().get_base_dir().path_join(name)
+
+func _other_game_data_path() -> String:
+	var name := "NEXT ROUND" if game_data_path().get_file()=="From FACEIT to Legend" else "From FACEIT to Legend"
+	return OS.get_user_data_dir().get_base_dir().path_join(name)
 
 func backup_path() -> String:
 	return ProjectSettings.globalize_path("user://career-backups")
@@ -985,7 +992,18 @@ func backup_career(reason: String) -> bool:
 		status.text="Карьера не скопирована · операция отменена"
 		return false
 	log_download("Резервная копия: "+JSON.stringify(result))
-	status.text="Сохранения не найдены" if int(result.get("count",0))==0 else "Резервная копия проверена · файлов: %d"%int(result["count"])
+	var total := int(result.get("count",0))
+	# Back up both generations before rollback/update, in separate catalogs.
+	# This avoids losing progress made with either directory layout.
+	var other := _other_game_data_path()
+	if DirAccess.dir_exists_absolute(other):
+		var other_result: Variant=await run_disk(Callable(Maintenance,"snapshot").bind(other,backup_path().path_join("other-"+other.get_file()),str(local.get("commit","")),reason))
+		if not other_result is Dictionary or not other_result.get("ok",false):
+			status.text="Не удалось защитить вторую папку карьер · операция отменена"
+			return false
+		total+=int(other_result.get("count",0))
+		log_download("Резервная копия второй папки: "+JSON.stringify(other_result))
+	status.text="Сохранения не найдены" if total==0 else "Резервная копия проверена · файлов: %d"%total
 	return true
 
 func manual_backup() -> void:

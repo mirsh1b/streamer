@@ -552,6 +552,7 @@ jobs:
               digest = hashlib.file_digest(f, "sha256").hexdigest()
           manifest = {"commit": os.environ["GITHUB_SHA"], "run": int(os.environ["GITHUB_RUN_NUMBER"]), "build_number": int(os.environ["GITHUB_RUN_NUMBER"]), "build_run_id": int(os.environ["GITHUB_RUN_ID"]), "built_at": os.environ["NR_BUILT_AT"], "channel": "patch", "standalone": True, "files": {"NextRound.exe": {"size": exe.stat().st_size, "sha256": digest}}}
           native = json.loads(pathlib.Path("generated/native_runtime/manifest.json").read_text(encoding="utf-8"))
+          manifest["save_data_dir"] = "ftl-v1"
           manifest["native_cuda"] = native.get("cuda_experimental") is True
           if not manifest["native_cuda"] or not pathlib.Path("generated/native_runtime/round_cpu.bin").is_file():
               raise SystemExit("Unified release requires CUDA and verified CPU fallback")

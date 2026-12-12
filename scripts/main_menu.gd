@@ -65,6 +65,8 @@ var menu_boot_complete := false
 var menu_boot_notice: PanelContainer
 var menu_boot_label: Label
 var menu_shell: ScrollContainer
+const CareerDirectoryMigration = preload("res://scripts/career_directory_migration.gd")
+var directory_migration_worker: Thread
 var menu_boot_pending := true
 var menu_boot_failed := false
 var display_options: OptionButton
@@ -136,6 +138,24 @@ func _finish_menu_boot() -> void:
 	await get_tree().process_frame
 	if _menu_closing: return
 	_begin_startup_capture()
+	menu_boot_stage = "Перенос сохранений в новую папку"
+	menu_boot_label.text="Проверка старых карьер…\nПри первом запуске перенос может занять время. Исходные файлы сохраняются."
+	directory_migration_worker=Thread.new()
+	if directory_migration_worker.start(Callable(CareerDirectoryMigration,"migrate_current"))!=OK:
+		directory_migration_worker=null
+		_menu_boot_error("Не удалось начать перенос сохранений")
+		return
+	while directory_migration_worker.is_alive(): await get_tree().process_frame
+	var migration: Dictionary=directory_migration_worker.wait_to_finish()
+	directory_migration_worker=null
+	if _menu_closing: return
+	if not bool(migration.get("ok",false)):
+		_menu_boot_error(str(migration.get("error","Не удалось перенести сохранения")))
+		return
+	if int(migration.get("copied",0))>0:
+		print("CAREER DIRECTORY MIGRATION: ",JSON.stringify(migration))
+	if int(migration.get("conflicts",0))>0:
+		status="Старые конфликтующие карьеры сохранены в recovered-careers. Новые слоты не перезаписаны."
 	menu_boot_stage = "Загрузка настроек интерфейса"
 	var prefs := InterfaceUI.load_preferences(preferences_path)
 	ui_language = "ru"
@@ -189,6 +209,9 @@ func _finish_menu_boot() -> void:
 
 func _menu_boot_watchdog() -> void:
 	await get_tree().create_timer(15.0).timeout
+	# Large verified save copies may take longer than ordinary menu boot.
+	while directory_migration_worker!=null and not _menu_closing and not menu_boot_failed:
+		await get_tree().create_timer(1.0).timeout
 	if not _menu_closing and not menu_boot_complete and not menu_boot_failed:
 		_menu_boot_error(menu_boot_stage)
 
@@ -873,6 +896,9 @@ func _hide_loading() -> void:
 
 
 func _exit_tree() -> void:
+	if directory_migration_worker!=null and directory_migration_worker.is_started():
+		directory_migration_worker.wait_to_finish()
+		directory_migration_worker=null
 	# Do not free a live Thread or its private career if the application closes.
 	if generation_task != null:
 		generation_task.request_cancel()

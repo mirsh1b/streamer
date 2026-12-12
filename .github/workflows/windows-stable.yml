@@ -174,6 +174,8 @@ jobs:
           manifest = {"commit": sha, "notes": legacy_notes(news), "news": news, "channel": "windows-smoke-tested",
                       "files": {name: info(dest / name) for name in ("NextRound.exe", "NextRound.pck")}}
           # Preserve the actual bundled compute backend; old exports remain CPU-only.
+          if original.get("save_data_dir") == "ftl-v1":
+              manifest["save_data_dir"] = "ftl-v1"
           manifest["native_cuda"] = original.get("native_cuda") is True
           if manifest["native_cuda"]:
               manifest["native_cuda_arch"] = original.get("native_cuda_arch", "")

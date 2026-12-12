@@ -5,8 +5,8 @@ config_version=5
 [application]
 config/name="From FACEIT to Legend"
 config/use_custom_user_dir=true
-config/custom_user_dir_name="godot/app_userdata/NEXT ROUND"
-config/custom_user_dir_name.windows="Godot/app_userdata/NEXT ROUND"
+config/custom_user_dir_name="godot/app_userdata/From FACEIT to Legend"
+config/custom_user_dir_name.windows="Godot/app_userdata/From FACEIT to Legend"
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/show_image=false

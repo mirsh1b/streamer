@@ -11,9 +11,9 @@ static func save_files(source: String) -> Dictionary:
 	root.include_hidden=true
 	var names: Array[String] = []
 	var legacy := RegEx.new()
-	legacy.compile("^next_round_career\\.json($|\\.(bak|tmp|pre_[A-Za-z0-9_]+\\.bak)(\\.tmp)?$)")
+	legacy.compile("^next_round_career\\.json($|\\.(bak|tmp|migration-older-tmp|pre_[A-Za-z0-9_]+\\.bak)(\\.tmp)?$)")
 	var slot := RegEx.new()
-	slot.compile("^career_[1-9][0-9]*\\.json($|\\.(bak|tmp|pre_[A-Za-z0-9_]+\\.bak)(\\.tmp)?$)")
+	slot.compile("^career_[1-9][0-9]*\\.json($|\\.(bak|tmp|migration-older-tmp|pre_[A-Za-z0-9_]+\\.bak)(\\.tmp)?$)")
 	for name in root.get_files():
 		if legacy.search(name)==null: continue
 		if root.is_link(name): return {"error":"Сохранение является ссылкой"}

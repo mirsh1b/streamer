@@ -84,6 +84,10 @@ func _recovery_source(path: String) -> Dictionary:
 	if not prefer_temp:
 		var pending := _read(path+".tmp")
 		if not pending.is_empty(): return {"path":path+".tmp","data":pending}
+	# Older pending writes copied during directory migration retain their original priority.
+	if not FileAccess.file_exists(path+".migration-older-tmp.retired"):
+		var migrated_pending := _read(path+".migration-older-tmp")
+		if not migrated_pending.is_empty(): return {"path":path+".migration-older-tmp","data":migrated_pending}
 	var backup := _read(path+".bak")
 	return {} if backup.is_empty() else {"path":path+".bak","data":backup}
 
@@ -454,6 +458,7 @@ func _write_disk(absolute: String, career: Dictionary, frozen_archive: Dictionar
 		# over an intact primary after a failed Windows replacement.
 		return false
 	_verified_primary_digests[absolute] = FileAccess.get_sha256(absolute)
+	_retire_imported_pending(absolute)
 	if not streamed.is_empty():
 		streamed["path"]=absolute
 		streamed["file_digest"]=_verified_primary_digests[absolute]
@@ -807,7 +812,7 @@ func migrate_legacy() -> void:
 	var marker := slot_directory.path_join(".legacy_imported")
 	if FileAccess.file_exists(marker):
 		return
-	if not FileAccess.file_exists(legacy_path) and not FileAccess.file_exists(legacy_path+".bak") and not FileAccess.file_exists(legacy_path+".tmp"): return
+	if not _has_unimported_legacy(): return
 	# Occupied slot 1 cannot import legacy data. Avoid decoding the obsolete world.
 	var target := slot_path(1)
 	for suffix in ["", ".tmp", ".bak"]:
@@ -824,7 +829,7 @@ func migrate_legacy() -> void:
 
 func _slot_signature(path: String) -> String:
 	var parts := PackedStringArray()
-	for suffix in ["", ".bak", ".tmp"]:
+	for suffix in ["", ".bak", ".tmp", ".migration-older-tmp"]:
 		var file_path: String = path + str(suffix)
 		if not FileAccess.file_exists(file_path):
 			parts.append("-")
@@ -851,7 +856,7 @@ func _scan_slot_summary(slot: int,path: String,disk_only: bool=false,read_only: 
 			return {"signature":_slot_signature(path),"info":{"slot":slot,"occupied":true,"damaged":true},"source":source,"combat_history_version":0}
 		source = path
 		signature = _slot_signature(path)
-	var exists := FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak") or FileAccess.file_exists(path + ".tmp")
+	var exists := FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak") or FileAccess.file_exists(path + ".tmp") or FileAccess.file_exists(path+".migration-older-tmp")
 	var info := {"slot":slot,"occupied":exists,"damaged":exists}
 	if not parsed.is_empty():
 		var modified := FileAccess.get_modified_time(source) if not source.is_empty() else 0
@@ -878,17 +883,17 @@ func browser_slot_info(slot: int) -> Dictionary:
 		if bool(cached["info"].get("occupied",false)) or slot!=1 or not _has_unimported_legacy():
 			return cached["info"].duplicate()
 	var modified := -1
-	for suffix in ["",".tmp",".bak"]:
+	for suffix in ["",".tmp",".bak",".migration-older-tmp"]:
 		if FileAccess.file_exists(path+suffix):
 			modified = maxi(modified,FileAccess.get_modified_time(path+suffix))
 	if modified<0 and slot==1 and _has_unimported_legacy():
-		for suffix in ["",".tmp",".bak"]:
+		for suffix in ["",".tmp",".bak",".migration-older-tmp"]:
 			if FileAccess.file_exists(legacy_path+suffix):
 				modified = maxi(modified,FileAccess.get_modified_time(legacy_path+suffix))
 	return {"slot":slot,"occupied":modified>=0,"damaged":false,"unverified":modified>=0,"modified":modified,"name":"Слот %02d"%slot,"elo":0,"day":0,"matches":0,"player_portrait":0}
 
 func _has_unimported_legacy() -> bool:
-	return not FileAccess.file_exists(slot_directory.path_join(".legacy_imported")) and (FileAccess.file_exists(legacy_path) or FileAccess.file_exists(legacy_path+".tmp") or FileAccess.file_exists(legacy_path+".bak"))
+	return not FileAccess.file_exists(slot_directory.path_join(".legacy_imported")) and (FileAccess.file_exists(legacy_path) or FileAccess.file_exists(legacy_path+".tmp") or FileAccess.file_exists(legacy_path+".bak") or FileAccess.file_exists(legacy_path+".migration-older-tmp"))
 
 func browser_latest_slot() -> int:
 	var latest := 0
@@ -1115,7 +1120,7 @@ func repair_slot(slot: int) -> bool:
 		if source==original+".tmp": previous=original+".previous."+str(Time.get_ticks_usec())
 		if not _copy_verified(original,previous,FileAccess.get_sha256(original)): return false
 	# A second crash must recover this same newest checkpoint, not an older one.
-	if source==original+".tmp":
+	if source==original+".tmp" or source==original+".migration-older-tmp":
 		var backup_stage := original+".bak.tmp"
 		if not _copy_verified(recovery,backup_stage,digest): return false
 		if DirAccess.rename_absolute(backup_stage,original+".bak")!=OK: return false
@@ -1124,12 +1129,20 @@ func repair_slot(slot: int) -> bool:
 	if DirAccess.rename_absolute(stage,original)!=OK: return false
 	if source==original+".tmp": DirAccess.remove_absolute(source)
 	_verified_primary_digests[original]=digest
+	_retire_imported_pending(original)
 	_verified_backup_digests.erase(original)
 	if _stream_checkpoint_cache.get("path","")==original: _stream_checkpoint_cache={}
 	_slot_summary_cache.erase(path)
 	_record_save_result(path,true)
 	print("SAVE RECOVERY: slot ",slot," restored; source retained at ",recovery)
 	return true
+
+func _retire_imported_pending(path: String) -> void:
+	var imported := path+".migration-older-tmp"
+	var retired := imported+".retired"
+	if FileAccess.file_exists(imported) and not FileAccess.file_exists(retired):
+		if DirAccess.rename_absolute(imported,retired)!=OK:
+			push_warning("Не удалось переместить старую копию в архив: "+imported)
 
 func _copy_verified(source: String, target: String, digest: String) -> bool:
 	if digest.is_empty(): return false
