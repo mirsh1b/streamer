@@ -195,8 +195,8 @@ func _rebuild(page: int, animate: bool) -> void:
 	metrics.add_theme_constant_override("v_separation",8)
 	_results.add_child(metrics)
 	_metric(metrics,"ЗАНЯТИЙ",str(selected.size()),BLUE)
-	_metric(metrics,"УЧТЁННОЕ ВРЕМЯ",duration(total_minutes) if known>0 else "—",CYAN)
-	_metric(metrics,"ДАТ НАЧАЛА",str(dates.size()),GREEN)
+	_metric(metrics,"СУММА ДЛИТЕЛЬНОСТЕЙ",duration(total_minutes) if known>0 else "—",CYAN)
+	_metric(metrics,"ДНЕЙ С ЗАПИСЯМИ",str(dates.size()),GREEN)
 	_metric(metrics,"БЕЗ ТОЧНОГО ВРЕМЕНИ",str(selected.size()-known),MUTED)
 	if selected.is_empty():
 		var empty := panel(_results,PANEL,EDGE)
@@ -211,47 +211,88 @@ func _rebuild(page: int, animate: bool) -> void:
 	_host.set_meta("calendar_history_page",pager.page)
 	pager.previous.pressed.connect(func(): _host.set_meta("calendar_history_page",pager.page))
 	pager.next.pressed.connect(func(): _host.set_meta("calendar_history_page",pager.page))
-	if animate and Motion.enabled(_host): Motion.reveal(_results,0.12,0.9)
-
+	if animate and Motion.enabled(_host): Motion.reveal(_results,0# Day groups use a wrapping card strip. A single activity remains readable
+# on narrow windows; busy dates can use several columns on a wide monitor.
 func _render(rows: VBoxContainer, first: int,last: int, selected: Array[Dictionary]) -> void:
 	var current := ""
+	var strip: HFlowContainer
 	for i in range(first,last):
 		var row := selected[i]
 		var a: Dictionary=row["a"]
-		var b: Dictionary=row["b"]
 		var date := str(a.get("date","Дата начала неизвестна"))
 		if date!=current:
 			current=date
-			rows.add_child(label(date,15,BLUE,true))
-		var color := tint(str(row["kind"]))
-		var body := panel(rows,PANEL,EDGE.lerp(color,0.24),9,true)
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation",12)
-		body.add_child(line)
-		var time := VBoxContainer.new()
-		time.custom_minimum_size.x=108
-		time.add_theme_constant_override("separation",2)
-		line.add_child(time)
-		time.add_child(label(str(a.get("clock","—"))+"  →  "+str(b.get("clock","—")),15,INK,true))
-		if not b.is_empty() and (a.is_empty() or a["date"]!=b["date"]):
-			time.add_child(label("до "+str(b["date"]),11,MUTED))
-		time.add_child(label(duration(int(row["minutes"])),12,CYAN))
-		if not str(row["map"]).is_empty():
-			var art := Art.view(Art.map_art(str(row["map"])),Vector2(94,57))
-			art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			art.clip_contents=true
-			line.add_child(art)
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		info.add_theme_constant_override("separation",3)
-		line.add_child(info)
-		info.add_child(flexible(label(caption(str(row["kind"])),17,color,true)))
-		var detail := str(row["detail"])
-		if detail.ends_with(" min"): detail=detail.trim_suffix(" min")+" мин"
-		if not detail.is_empty(): info.add_child(flexible(label(detail,13,MUTED)))
-		if a.is_empty() or b.is_empty(): info.add_child(flexible(label("Время не сохранено полностью",12,MUTED)))
-		if not str(row["score"]).is_empty():
-			var score := label(str(row["score"]),22,row["score_color"],true)
-			score.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-			line.add_child(score)
-		(body.get_parent() as Control).tooltip_text="%s\n%s → %s"%[caption(str(row["kind"])),row["raw_start"],row["raw_end"]]
+			var heading := HBoxContainer.new()
+			rows.add_child(heading)
+			heading.add_child(label(date,16,BLUE,true))
+			var separator := HSeparator.new()
+			separator.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			separator.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+			heading.add_child(separator)
+			strip=HFlowContainer.new()
+			strip.add_theme_constant_override("h_separation",8)
+			strip.add_theme_constant_override("v_separation",8)
+			rows.add_child(strip)
+		_activity_card(strip,row)
+
+func _activity_card(parent: Control, row: Dictionary) -> void:
+	var a: Dictionary=row["a"]
+	var b: Dictionary=row["b"]
+	var kind := str(row["kind"])
+	var color := tint(kind)
+	var body := panel(parent,PANEL,EDGE.lerp(color,0.3),10,true)
+	var frame := body.get_parent() as Control
+	frame.custom_minimum_size.x=360
+	frame.tooltip_text="%s\n%s → %s"%[caption(kind),row["raw_start"],row["raw_end"]]
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation",10)
+	body.add_child(line)
+	if not str(row["map"]).is_empty():
+		var art := Art.view(Art.map_art(str(row["map"])),Vector2(112,66))
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.clip_contents=true
+		line.add_child(art)
+	else:
+		var badge := PanelContainer.new()
+		badge.custom_minimum_size=Vector2(48,48)
+		badge.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		badge.add_theme_stylebox_override("panel",surface(DEEP.lerp(color,0.09),EDGE.lerp(color,0.4),6))
+		line.add_child(badge)
+		var glyph := "Zz" if kind in ["SLEEP","END DAY / SLEEP"] else ("Ⅱ" if kind=="REST" else ("DM" if kind.begins_with("DM") or kind=="CYBERSHOKE" else ("1×1" if kind=="AIM_DUEL" else ("ТР" if kind=="TRAINING" else "•"))))
+		var icon := label(glyph,18,color,true)
+		icon.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		icon.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		badge.add_child(icon)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	info.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	info.add_theme_constant_override("separation",4)
+	line.add_child(info)
+	info.add_child(flexible(label(caption(kind),16,color,true)))
+	var detail := str(row["detail"])
+	if detail.ends_with(" min"): detail=detail.trim_suffix(" min")+" мин"
+	if not detail.is_empty(): info.add_child(flexible(label(detail,13,MUTED)))
+	if not str(row["score"]).is_empty():
+		var result := VBoxContainer.new()
+		result.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		result.add_theme_constant_override("separation",2)
+		line.add_child(result)
+		var score_color: Color=row["score_color"]
+		var score := label(str(row["score"]),23,score_color,true)
+		score.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		result.add_child(score)
+		var state := label("ПОБЕДА" if score_color==GREEN else ("ПОРАЖЕНИЕ" if score_color==RED else "НИЧЬЯ"),10,score_color,true)
+		state.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		result.add_child(state)
+	var time_row := HFlowContainer.new()
+	time_row.add_theme_constant_override("h_separation",10)
+	time_row.add_theme_constant_override("v_separation",3)
+	body.add_child(time_row)
+	time_row.add_child(label(str(a.get("clock","—"))+"  →  "+str(b.get("clock","—")),14,INK,true))
+	var elapsed := label(duration(int(row["minutes"])),13,CYAN,true)
+	elapsed.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	elapsed.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	time_row.add_child(elapsed)
+	if not b.is_empty() and (a.is_empty() or a["date"]!=b["date"]):
+		body.add_child(label("Окончание: "+str(b["date"]),12,MUTED))
+	if int(row["minutes"])<0: body.add_child(flexible(label("Точная длительность неизвестна",12,MUTED)))
