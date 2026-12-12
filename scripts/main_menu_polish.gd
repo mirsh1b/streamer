@@ -183,9 +183,9 @@ func _build_settings() -> void:
 
 func _build_slots() -> void:
 	_page_heading("02 / СОХРАНЕНИЯ","Выбери свою карьеру","Каждый слот — отдельный игрок, свой рейтинг и история матчей.")
-	var latest := SaveManager.latest_slot()
+	var latest := SaveManager.browser_latest_slot()
 	for slot in range(1,SaveManager.SLOT_COUNT+1):
-		var info := SaveManager.slot_info(slot)
+		var info := SaveManager.browser_slot_info(slot)
 		var card := _panel(content,126)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation",20)

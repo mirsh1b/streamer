@@ -610,13 +610,13 @@ func _slot_signature(path: String) -> String:
 
 # Decode and, if necessary, migrate one owned slot. No UI, cache mutations or
 # scene-tree access on the worker. Source/backup validation is unchanged.
-func _scan_slot_summary(slot: int,path: String,disk_only: bool=false) -> Dictionary:
+func _scan_slot_summary(slot: int,path: String,disk_only: bool=false,read_only: bool=false) -> Dictionary:
 	var signature := _slot_signature(path)
 	var selected := _recovery_source(path)
 	var parsed: Dictionary=selected.get("data",{})
 	var source: String=selected.get("path","")
 	selected.clear()
-	if not parsed.is_empty() and int(parsed.get("combat_history_recovery_v1", 0)) < int(CombatHistoryRecovery.VERSION):
+	if not read_only and not parsed.is_empty() and int(parsed.get("combat_history_recovery_v1", 0)) < int(CombatHistoryRecovery.VERSION):
 		parsed = _migrate_combat_history_save(path,parsed,source,"",disk_only)
 		if parsed.is_empty():
 			return {"signature":_slot_signature(path),"info":{"slot":slot,"occupied":true,"damaged":true},"source":source,"combat_history_version":0}
@@ -635,22 +635,56 @@ func _scan_slot_summaries(jobs: Array) -> Dictionary:
 	var result := {}
 	for job in jobs:
 		var path: String=job["path"]
-		result[path]=_scan_slot_summary(int(job["slot"]),path,true)
+		result[path]=_scan_slot_summary(int(job["slot"]),path,true,bool(job.get("read_only",false)))
 	return result
+
+# Cheap menu-only information. Never decode or migrate a world just to draw navigation.
+# Unverified files stay occupied and cannot be mistaken for an empty slot.
+func browser_slot_info(slot: int) -> Dictionary:
+	var path := slot_path(slot)
+	if path.is_empty(): return {}
+	var signature := _slot_signature(path)
+	var cached: Dictionary = _slot_summary_cache.get(path,{})
+	if cached.get("signature","")==signature and cached.get("info") is Dictionary:
+		if bool(cached["info"].get("occupied",false)) or slot!=1 or not _has_unimported_legacy():
+			return cached["info"].duplicate()
+	var modified := -1
+	for suffix in ["",".tmp",".bak"]:
+		if FileAccess.file_exists(path+suffix):
+			modified = maxi(modified,FileAccess.get_modified_time(path+suffix))
+	if modified<0 and slot==1 and _has_unimported_legacy():
+		for suffix in ["",".tmp",".bak"]:
+			if FileAccess.file_exists(legacy_path+suffix):
+				modified = maxi(modified,FileAccess.get_modified_time(legacy_path+suffix))
+	return {"slot":slot,"occupied":modified>=0,"damaged":false,"unverified":modified>=0,"modified":modified,"name":"Слот %02d"%slot,"elo":0,"day":0,"matches":0,"player_portrait":0}
+
+func _has_unimported_legacy() -> bool:
+	return not FileAccess.file_exists(slot_directory.path_join(".legacy_imported")) and (FileAccess.file_exists(legacy_path) or FileAccess.file_exists(legacy_path+".tmp") or FileAccess.file_exists(legacy_path+".bak"))
+
+func browser_latest_slot() -> int:
+	var latest := 0
+	var modified := -1
+	for slot in range(1,SLOT_COUNT+1):
+		var info := browser_slot_info(slot)
+		if bool(info.get("occupied",false)) and not bool(info.get("damaged",false)) and int(info.get("modified",-1))>modified:
+			latest = slot
+			modified = int(info["modified"])
+	return latest
 
 func slot_scan_running() -> bool:
 	return _slot_scan_thread.is_started()
 
 # Only the menu calls this, while career controls are disabled. Keep exactly
 # one low-priority disk owner; release each decoded world before the next slot.
-func prime_slot_summaries() -> void:
+func prime_slot_summaries(only_slot: int=0, read_only: bool=false) -> void:
 	await flush_queued_saves()
 	var jobs: Array=[]
 	for slot in range(1,SLOT_COUNT+1):
+		if only_slot>0 and slot!=only_slot: continue
 		var path:=slot_path(slot)
 		var cached: Dictionary=_slot_summary_cache.get(path,{})
 		if cached.get("signature","")!=_slot_signature(path) or not cached.get("info") is Dictionary:
-			jobs.append({"slot":slot,"path":path})
+			jobs.append({"slot":slot,"path":path,"read_only":read_only})
 	if jobs.is_empty(): return
 	var error:=_slot_scan_thread.start(Callable(self,"_scan_slot_summaries").bind(jobs),Thread.PRIORITY_LOW)
 	if error!=OK: return # Existing synchronous slot_info fallback.

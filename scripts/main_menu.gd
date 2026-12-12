@@ -156,10 +156,9 @@ func _finish_menu_boot() -> void:
 		_menu_boot_error("Модуль сохранений недоступен. Подробности: user://logs/startup-health.txt")
 		return
 	saves.call("leave_slot")
-	# The menu has already drawn; keep rendering while large slots are read and repaired.
-	await saves.call("prime_slot_summaries")
-	if menu_boot_failed or not is_inside_tree(): return
-	saves.call("migrate_legacy")
+	# Drawing the main menu must never depend on decoding or rewriting careers.
+	# Selected slots are validated on demand, with an explicit loading screen.
+	settings_values = Settings.load_settings(settings_path)
 	menu_boot_pending = false
 	if current_view == "HOME":
 		_show_view("HOME")
@@ -167,7 +166,6 @@ func _finish_menu_boot() -> void:
 		_menu_boot_error("После проверки сохранений нет доступной кнопки карьеры")
 		return
 	menu_boot_stage = "Применение настроек экрана"
-	settings_values = Settings.load_settings(settings_path)
 	_apply_boot_display.call_deferred()
 	menu_boot_complete = true
 	menu_boot_stage = "Ready"
@@ -181,11 +179,6 @@ func _finish_menu_boot() -> void:
 
 func _menu_boot_watchdog() -> void:
 	await get_tree().create_timer(15.0).timeout
-	# A healthy disk worker may take longer on a multi-year career. It does not
-	# block the renderer and is not a startup script failure.
-	var saves := get_node_or_null("/root/SaveManager")
-	while not menu_boot_complete and not menu_boot_failed and is_instance_valid(saves) and bool(saves.call("slot_scan_running")):
-		await get_tree().create_timer(1.0).timeout
 	if not menu_boot_complete and not menu_boot_failed:
 		_menu_boot_error(menu_boot_stage)
 
@@ -330,7 +323,7 @@ func _build_shell() -> void:
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 8)
 	body.add_child(content)
-	var build_label := _label(BuildInfo.diagnostic(), 12, MUTED, true)
+	var build_label := _label("FROM FACEIT TO LEGEND  /  ЛОКАЛЬНАЯ КАРЬЕРА", 12, MUTED, true)
 	build_label.tooltip_text = ProjectSettings.globalize_path("res://")
 	frame.add_child(build_label)
 	print("FTL BUILD: ", BuildInfo.diagnostic(), " | project: ", ProjectSettings.globalize_path("res://"))
@@ -409,9 +402,9 @@ func _build_home() -> void:
 	var latest := 0
 	var vacant := 0
 	if not menu_boot_pending:
-		latest = SaveManager.latest_slot()
+		latest = SaveManager.browser_latest_slot()
 		for slot in range(1, SaveManager.SLOT_COUNT + 1):
-			if not bool(SaveManager.slot_info(slot).get("occupied", false)):
+			if not bool(SaveManager.browser_slot_info(slot).get("occupied", false)):
 				vacant = slot
 				break
 	var gap := Control.new()
@@ -420,7 +413,7 @@ func _build_home() -> void:
 	if menu_boot_pending:
 		copy.add_child(_label("Загрузка списка сохранений… / Reading save slots…",15,MUTED,true))
 	elif latest > 0:
-		var info := SaveManager.slot_info(latest)
+		var info := SaveManager.browser_slot_info(latest)
 		copy.add_child(_label("LAST PLAYED", 12, LIME))
 		copy.add_child(_label("%s  /  %d ELO  /  %s %d" % [info["name"], info["elo"], _t("DAY"), info["day"]], 16, TEXT, true))
 		var resume := _button("CONTINUE CAREER   →", _open_slot.bind(latest), true)
@@ -465,7 +458,7 @@ func _build_home() -> void:
 func _build_slots() -> void:
 	_header("02 / СОХРАНЕНИЯ", "Выбери карьеру.", "Три независимые карьеры. У каждого слота свой прогресс, статистика и мир FACEIT.")
 	for slot in range(1, SaveManager.SLOT_COUNT + 1):
-		var info := SaveManager.slot_info(slot)
+		var info := SaveManager.browser_slot_info(slot)
 		var card := _panel(content, 110)
 		var row := HFlowContainer.new()
 		row.add_theme_constant_override("h_separation", 14)
@@ -903,10 +896,24 @@ func _create_from_input() -> void:
 func _open_slot(slot: int) -> void:
 	if transitioning or not menu_boot_complete:
 		return
+	# A click immediately opens the loading screen; only this slot is decoded.
+	transitioning = true
+	_show_loading("", false)
+	_update_loading({"stage":"enter"})
+	loading_stage.text = "Проверка выбранного сохранения…"
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if slot==1 and SaveManager._has_unimported_legacy():
+		SaveManager.migrate_legacy()
+	await SaveManager.prime_slot_summaries(slot,true)
+	if not is_inside_tree(): return
 	if not SaveManager.open_slot(slot):
-		status = "Не удалось загрузить этот слот."
+		transitioning = false
+		_hide_loading()
+		status = "Не удалось загрузить этот слот. Исходные файлы сохранены."
 		_show_view("SLOTS")
 		return
+	transitioning = false
 	status = ""
 	_enter_game()
 

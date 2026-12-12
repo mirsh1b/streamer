@@ -145,9 +145,9 @@ func _build_home() -> void:
 	var latest := 0
 	var occupied := 0
 	if not menu_boot_pending:
-		latest=SaveManager.latest_slot()
+		latest=SaveManager.browser_latest_slot()
 		for slot in range(1,SaveManager.SLOT_COUNT+1):
-			if bool(SaveManager.slot_info(slot).get("occupied",false)): occupied+=1
+			if bool(SaveManager.browser_slot_info(slot).get("occupied",false)): occupied+=1
 	if latest>0:
 		var resume := _home_action("Продолжить карьеру   →","Continue career   →",_open_slot.bind(latest),true)
 		resume.name="HomeContinueCareer"
@@ -191,7 +191,7 @@ func _build_home() -> void:
 	if menu_boot_pending:
 		recent.add_child(_home_text("Читаем сохранения…","Reading saves…",19,BRAND_WHITE,true))
 	elif latest>0:
-		var info := SaveManager.slot_info(latest)
+		var info := SaveManager.browser_slot_info(latest)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation",14)
 		recent.add_child(row)

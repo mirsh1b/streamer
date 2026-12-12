@@ -257,7 +257,7 @@ func _build_about() -> void:
 	privacy.add_child(_label(_local("Сохранения остаются на твоём ПК.","Saves stay on your PC."),17,MENU_INK,true))
 	var build_column := _column(sections,310)
 	var version := _panel(build_column)
-	_section(version,_local("Версия игры","Game version"),BuildInfo.diagnostic())
+	_section(version,_local("Версия игры","Game version"),BuildInfo.ID)
 
 func _build_home() -> void:
 	# Full-screen launch page matching the approved 1600x900 concept.
@@ -320,9 +320,9 @@ func _build_home() -> void:
 	var latest := 0
 	var vacant := 0
 	if not menu_boot_pending:
-		latest = SaveManager.latest_slot()
+		latest = SaveManager.browser_latest_slot()
 		for slot in range(1, SaveManager.SLOT_COUNT + 1):
-			var info: Dictionary = SaveManager.slot_info(slot)
+			var info: Dictionary = SaveManager.browser_slot_info(slot)
 			if not bool(info.get("occupied", false)) and not bool(info.get("damaged", false)) and vacant == 0:
 				vacant = slot
 
@@ -364,9 +364,7 @@ func _build_home() -> void:
 	about_button.disabled = menu_boot_pending
 	left.add_child(about_button)
 
-	var engine_version_info: Dictionary = Engine.get_version_info()
-	var engine_version_label := "%d.%d" % [int(engine_version_info.get("major", 0)), int(engine_version_info.get("minor", 0))]
-	var footer := _home_label("FROM FACEIT TO LEGEND  ·  ЛОКАЛЬНАЯ КАРЬЕРА  ·  GODOT " + engine_version_label, 12, Color("#71869a"), true)
+	var footer := _home_label("FROM FACEIT TO LEGEND  ·  ЛОКАЛЬНАЯ КАРЬЕРА", 12, Color("#71869a"), true)
 	footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(footer)
 
@@ -411,13 +409,14 @@ func _build_home() -> void:
 
 func _build_slots() -> void:
 	_page_heading(_local("02 / СОХРАНЕНИЯ", "02 / SAVES"), _local("Выбери свою карьеру", "Choose your career"), _local("Каждый слот — отдельный игрок, свой рейтинг и история матчей.", "Each slot has its own player, rating and match history."))
-	var latest := SaveManager.latest_slot()
+	var latest := SaveManager.browser_latest_slot()
 	var used := 0
 	var cards := _flow(content)
 	for slot in range(1, SaveManager.SLOT_COUNT + 1):
-		var info := SaveManager.slot_info(slot)
+		var info := SaveManager.browser_slot_info(slot)
 		var occupied := bool(info.get("occupied", false))
 		var damaged := bool(info.get("damaged", false))
+		var unverified := bool(info.get("unverified",false))
 		if occupied:
 			used += 1
 		var card := _panel(cards)
@@ -426,7 +425,10 @@ func _build_slots() -> void:
 		surface.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card.add_child(_label(_local("СЛОТ %02d", "SLOT %02d") % slot, 15, MENU_ACCENT))
 		card.add_child(_label(_local("ПОВРЕЖДЁН", "DAMAGED") if damaged else (_local("ПОСЛЕДНЯЯ КАРЬЕРА", "LAST PLAYED") if occupied and latest == slot else (_local("ЗАНЯТ", "OCCUPIED") if occupied else _local("СВОБОДЕН", "AVAILABLE"))), 13, RED if damaged else MENU_MUTED, true))
-		if occupied and not damaged:
+		if unverified:
+			card.add_child(_label("СОХРАНЕНИЕ НАЙДЕНО",23,MENU_INK,true))
+			card.add_child(_label("Данные будут проверены при загрузке. Файлы карьеры не изменяются в меню.",16,MENU_MUTED,true))
+		elif occupied and not damaged:
 			var portrait := _button("", _pick_slot_portrait.bind(slot, int(info.get("player_portrait", 0))))
 			portrait.name = "MenuSlotPortrait%d" % slot
 			portrait.icon = Portraits.texture(int(info.get("player_portrait", 0)))
@@ -450,7 +452,7 @@ func _build_slots() -> void:
 		card.add_child(spacer)
 		if occupied:
 			if not damaged:
-				var resume := _button("LOAD   →", _open_slot.bind(slot), true)
+				var resume := _button("ПРОВЕРИТЬ И ЗАГРУЗИТЬ  →" if unverified else "LOAD   →", _open_slot.bind(slot), true)
 				resume.name = "MenuLoadSlot" + str(slot)
 				card.add_child(resume)
 			var erase := _button("DELETE", _delete_prompt.bind(slot))
