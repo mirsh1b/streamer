@@ -1083,7 +1083,9 @@ static func join_party_reason(c: Dictionary, members: Array,public_lfg: bool = f
 			high=maxi(high,int(p["elo"]))
 		# Public LFG never grants the rare mixed-rank old-friend exception.
 		if not SharedQueue.LFG.compatible_elo(low,high): return "PARTY ELO GAP TOO LARGE"
-	elif members.size() not in [2,3]:
+	elif members.size()==3:
+		return "FOUR STACK NOT ALLOWED"
+	elif members.size()!=2:
 		return "NO AVAILABLE NPC PARTY"
 	else:
 		for id in members:

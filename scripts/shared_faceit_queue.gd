@@ -181,8 +181,10 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	# remain queued until claimed; in ordinary play the clock is paused.
 	var human: Dictionary = s["human"]
 	var pending: Array = reservations if human.get("phase","")=="OFFER" else []
-	for id in busy:
-		if not id in pending: entries.erase(id)
+	var preparing := LFG.preparing(c,now)
+	for group in [busy,preparing]:
+		for id in group:
+			if not id in pending: entries.erase(id)
 	# Expired or malformed entries cannot survive reload / time jumps.
 	for id in entries.keys():
 		var row = entries[id]
@@ -218,7 +220,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 			await tree.process_frame
 			slice_started = Time.get_ticks_usec()
 		var id := str(person.get("id",""))
-		if id.is_empty() or busy.has(id): continue
+		if id.is_empty() or busy.has(id) or preparing.has(id): continue
 		if profile_enabled:
 			profile["population_checks"] = int(profile.get("population_checks",0))+1
 		var existing := entries.has(id)
@@ -275,7 +277,16 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 			return
 		else:
 			latest.assign(s)
-	LFG.refresh(c,entries_of(c),day,minute,tick)
+	# Joint intentions enter the same registry, with the ordinary search
+	# deadline. Run only after the cooperative snapshot is committed.
+	var committed := state(c)
+	var live_entries: Dictionary=committed["entries"]
+	for ids in LFG.ready_continuations(c,day,minute,busy,committed["cooldown"]):
+		for raw in ids:
+			var id:=Accounts.owner_id(str(raw))
+			if not live_entries.has(id): committed["joined"]=int(committed["joined"])+1
+			live_entries[id]={"since":now,"until":now+MAX_WAIT_MINUTES}
+	LFG.refresh(c,live_entries,day,minute,tick)
 	# Only publish observations for the queue refresh that actually committed.
 	for id in observations:
 		DarknetWork.observe(contracts[id],str(id),tick,str(observations[id]))

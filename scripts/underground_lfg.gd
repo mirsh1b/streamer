@@ -1,7 +1,8 @@
 extends RefCounted
 
-# Public LFG is a small, persistent layer over the existing owner queue.
-# It never creates ranked intent, adds queue entries, or overrides a schedule.
+# Public LFG is a persistent agreement layer over the existing owner queue.
+# New advertisements require real individual arrivals. A complete agreement
+# creates a voluntary joint request through SharedQueue after everyone is ready.
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Parties = preload("res://scripts/npc_parties.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
@@ -32,6 +33,41 @@ static func locked(c: Dictionary) -> Dictionary:
 		if not row is Dictionary or str(row.get("phase",""))=="PLAYING": continue
 		for id in row.get("members",[]): out[str(id)]=row
 	return out
+
+# A preparation is not a solo search. The normal arrival pass must not
+# draw another independent intent for a member who already agreed to a party.
+static func preparing(c: Dictionary,now: int) -> Dictionary:
+	var out: Dictionary={}
+	for row in c.get("underground_lfg",{}).get("groups",{}).values():
+		if not row is Dictionary or row.get("phase","")!="BREAK" or now>=int(row.get("until",0)): continue
+		for id in row.get("members",[]): out[str(id)]=true
+	return out
+
+# Read-only proposals for the shared queue. The coordinator admits the
+# entire group atomically or nobody. No artificial entries for busy players.
+static func ready_continuations(c: Dictionary,day: int,minute: int,busy: Dictionary,cooldown: Dictionary) -> Array:
+	var now: int=(day-1)*1440+minute
+	var ready: Array=[]
+	var seen: Dictionary={}
+	var aliases:=Accounts.aliases_by_owner(c)
+	for row in c.get("underground_lfg",{}).get("groups",{}).values():
+		if not row is Dictionary or row.get("phase","")!="BREAK" or now<int(row.get("ready_at",0)) or now>=int(row.get("until",0)): continue
+		var ids: Array=row.get("members",[])
+		if ids.size()<2 or ids.size()>target_size(row): continue
+		var people: Array=[]
+		var owners: Dictionary={}
+		for raw in ids:
+			var id:=str(raw)
+			var owner:=Accounts.owner_id(id)
+			if seen.has(owner) or owners.has(owner) or busy.has(owner) or int(cooldown.get(owner,0))>now: break
+			var p:=Accounts.owner(c,id)
+			if str(p.get("id",""))!=id or not _available(c,p,day,aliases) or not Activity.can_play(c,p,day,minute): break
+			owners[owner]=true
+			people.append(p)
+		if people.size()!=ids.size() or not _valid_group(people): continue
+		seen.merge(owners)
+		ready.append(ids.duplicate())
+	return ready
 
 static func _roll(key: String) -> float:
 	return float(posmod(key.hash(),10000))/10000.0
@@ -90,7 +126,26 @@ static func prune(c: Dictionary,entries: Dictionary,now: int) -> void:
 			_drop(s,str(key),now)
 			continue
 		if phase in ["OPEN","QUEUED"] and not members.all(func(id): return entries.has(id)):
-			_drop(s,str(key),now)
+			var remaining: Array=members.filter(func(id): return entries.has(id) and now<int(entries[id].get("until",0)))
+			# One declined offer or real departure should not destroy an
+			# otherwise intact trio. The remaining two make a fresh agreement.
+			if members.size()==3 and remaining.size()==2:
+				var excluded: Array=row.get("excluded",[])
+				for id in members:
+					if id in remaining: continue
+					if not id in excluded: excluded.append(id)
+					s["cooldown"][str(id)]=maxi(now+30,int(s["cooldown"].get(str(id),0)))
+				if members[0]!=remaining[0]:
+					row["pressure"]={}
+					row["captain_pressure"]={}
+				row["excluded"]=excluded
+				row["members"]=remaining
+				row["target"]=3
+				row["phase"]="BREAK"
+				row["ready_at"]=now+captain_delay(str(remaining[0]),now)
+				row["until"]=int(row["ready_at"])+Decisions.waiting_budget(str(remaining[0]))
+				row.erase("recruit_until")
+			else: _drop(s,str(key),now)
 
 static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick: int) -> void:
 	var now:=(day-1)*1440+minute
@@ -176,9 +231,12 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 			members.append(best)
 			row["until"]=mini(int(row["until"]),int(entries[best]["until"]))
 			if members.size()==target_size(row):
-				row["phase"]="QUEUED"
+				# All have consented. Stop collecting solo entries and start
+				# the shared search only after the captain's preparation.
+				row["phase"]="BREAK"
 				row.erase("recruit_until")
 				row["ready_at"]=now+captain_delay(str(members[0]),now)
+				row["until"]=int(row["ready_at"])+Decisions.waiting_budget(str(members[0]))
 			else:
 				var remaining_roles := ROLES.duplicate()
 				for member in members: remaining_roles.erase(str(by_id[member].get("preferred_role","RIFLER")))
@@ -382,10 +440,12 @@ static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary,b
 			roles.erase(str(p.get("preferred_role","RIFLER")))
 			row["ready_at"]=maxi(int(row["ready_at"]),int(Activity.ledger(p).get("until",now)))
 		if not roles.is_empty(): row["role"]=roles[posmod(match_key.hash(),roles.size())]
+		# Do not lock players through long obligations or all-night rests.
+		row["until"]=mini(now+120,int(row["ready_at"])+Decisions.waiting_budget(leader))
 
 # A human departure does not delete the NPCs' own agreement. Only retain a
 # real compatible NPC duo; they must independently return to the real queue.
-static func resume_npc_duo(c: Dictionary,ids: Array,played: int,pressure: Dictionary={},excluded: Array=[]) -> void:
+static func resume_npc_duo(c: Dictionary,ids: Array,played: int,pressure: Dictionary={},excluded: Array=[],already_agreed: bool=false) -> void:
 	if ids.size()!=2 or ids[0]==ids[1]: return
 	var s:=state(c)
 	var taken:=locked(c)
@@ -399,9 +459,18 @@ static func resume_npc_duo(c: Dictionary,ids: Array,played: int,pressure: Dictio
 	var aliases:=Accounts.aliases_by_owner(c)
 	if not _available(c,a,int(c.get("day",1)),aliases) or not _available(c,b,int(c.get("day",1)),aliases): return
 	if str(a.get("id",""))!=str(ids[0]) or str(b.get("id",""))!=str(ids[1]): return
+	# If a human leaves before a match or after declining, the remaining
+	# participants independently decide whether to keep their agreement.
+	# A post-match decision already taken by both must not be rerolled.
+	if not already_agreed:
+		for p in [a,b]:
+			var other: Dictionary=b if p==a else a
+			var bond:=Parties.bond(p,other)
+			var chance:=clampf(Decisions.continuation_chance(p,maxi(1,played),true)+(float(bond["trust"])-40.0)*0.004-float(bond["tension"])*0.005,0.0,0.96)
+			if _roll("%s/%s/%d/departure"%[str(p["id"]),str(other["id"]),now])>=chance: return
 	var ready:=maxi(now+captain_delay(str(ids[0]),now,true),maxi(int(Activity.ledger(a).get("until",now)),int(Activity.ledger(b).get("until",now))))
 	if ready>=now+120: return
-	s["groups"][str(ids[0])]={"members":ids.duplicate(),"target":2,"phase":"BREAK","role":"RIFLER","posted":now,"ready_at":ready,"until":now+120,"matches":played,"pressure":pressure.duplicate(true),"excluded":excluded.duplicate()}
+	s["groups"][str(ids[0])]={"members":ids.duplicate(),"target":2,"phase":"BREAK","role":"RIFLER","posted":now,"ready_at":ready,"until":mini(now+120,ready+Decisions.waiting_budget(str(ids[0]))),"matches":played,"pressure":pressure.duplicate(true),"excluded":excluded.duplicate()}
 
 # Candidates are real unreserved queue entrants, never generated on demand.
 static func recruitment_candidates(c: Dictionary,existing: Array) -> Array:

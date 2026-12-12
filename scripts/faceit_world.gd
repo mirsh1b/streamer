@@ -1149,12 +1149,14 @@ static func open_npc_parties(career: Dictionary) -> Array:
 	var live := {}
 	for id in live_ids(career): live[id]=true
 	var blocked := {}
+	var lfg_locked := LFG.locked(career)
+	for id in Queue.reserved(career): lfg_locked[Accounts.owner_id(str(id))]=true
 	# Resolve social state once for this synchronous query, not for each NPC.
 	for id in Rules.social(career)["blocked"]: blocked[id]=true
 	var candidates: Array = []
 	for p in career.get("faceit_players",[]):
 		var member := str(p["id"])
-		if not live.has(member) and not blocked.has(member) and not blocked.has(Accounts.owner_id(member)) and not Moderation.banned(career,member,day) and not potential_account_buyer(p) and Activity.can_play(career,p,day,minute):
+		if not live.has(member) and not lfg_locked.has(Accounts.owner_id(member)) and not blocked.has(member) and not blocked.has(Accounts.owner_id(member)) and not Moderation.banned(career,member,day) and not potential_account_buyer(p) and Activity.can_play(career,p,day,minute):
 			candidates.append(p)
 	return NPCParties.form(candidates,day,minute,career).map(func(group: Array) -> Array: return NPCParties.ids(group))
 

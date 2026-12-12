@@ -1156,7 +1156,12 @@ func _faceit_enter_site(resume_route: bool = true) -> void:
 func _exit_faceit_workspace() -> void:
 	if match_busy or activity_busy:
 		return
-	_npc_party_depart("Ты покинул группу NPC.")
+	if not npc_party_host.is_empty():
+		var was_running := clock_running
+		if not await _await_player_boundary(): return
+		_npc_party_depart("Ты покинул группу NPC.")
+		clock_running=was_running
+		SaveManager.stage_career(career)
 	if is_instance_valid(browser_shell): browser_shell.remember_faceit_view()
 	room_open = false
 	faceit_workspace = false
@@ -2055,8 +2060,9 @@ func _request_join_npc_party(id: String,public_lfg: bool = false,expected_member
 		faceit_tab="PLAY"
 		clock_running=true
 		clock_accumulator=0.0
-		SaveManager.stage_career(career)
+		var saved: bool=SaveManager.stage_career(career)
 		_show_page("FACEIT")
+		if not saved: page_container.add_child(_label("Не удалось сохранить изменения общения. Пока они только в памяти.",12,RED,true))
 		return
 	clock_running=was_running
 	_save_faceit_social()
@@ -2097,9 +2103,11 @@ func _npc_party_depart(message: String) -> void:
 	if remaining.size()==2: SharedQueue.LFG.resume_npc_duo(career,remaining,played,pressure,excluded)
 
 func _leave_npc_host_party() -> void:
-	if match_busy or activity_busy or planner_running: return
+	if match_busy or activity_busy or planner_running or npc_party_host.is_empty(): return
+	var was_running := clock_running
 	if not await _await_player_boundary(): return
 	_npc_party_depart("Ты покинул группу NPC.")
+	clock_running=was_running
 	_save_faceit_social()
 
 func _npc_party_plan_recruit(now: int) -> void:
@@ -2198,7 +2206,7 @@ func _npc_party_after_match(result: Dictionary) -> void:
 		if survivors.size()==2:
 			var remaining_pressure := pressure.duplicate()
 			remaining_pressure.erase("you")
-			SharedQueue.LFG.resume_npc_duo(career,survivors,played,remaining_pressure,excluded)
+			SharedQueue.LFG.resume_npc_duo(career,survivors,played,remaining_pressure,excluded,true)
 		return
 	if not captain_stays: _npc_party_event(leader,"Я заканчиваю серию, дальше без меня.",result)
 	if survivors.is_empty():
@@ -2443,7 +2451,9 @@ func _run_match(npc_started: bool=false) -> void:
 			clock_running=true
 			clock_accumulator=0.0
 		else:
+			_npc_party_event(leader,"Не получилось найти матч. Заканчиваю этот поиск.")
 			_npc_party_end("Капитан завершил поиск и распустил группу.")
+		SaveManager.stage_career(career)
 	_show_page(active_page)
 
 
@@ -2801,12 +2811,9 @@ func _decline_match(expired: bool = false) -> void:
 		var traits := NpcPartyDecisions.Personality.traits(leader)
 		var threshold := 1 if int(traits["patience"])<35 else 2 if int(traits["patience"])<75 else 3
 		if count>=threshold:
-			var remaining := party_ids.duplicate()
-			var played := int(npc_party_host.get("played",0))
 			_npc_party_event(leader,"Ты не принял матч. Продолжим без тебя.")
 			_npc_party_record_rejection(leader,"DECLINE")
-			_npc_party_end("Капитан исключил тебя после отклонения матча.")
-			if remaining.size()==2: SharedQueue.LFG.resume_npc_duo(career,remaining,played)
+			_npc_party_depart("Капитан исключил тебя после отклонения матча.")
 		else:
 			_npc_party_schedule(now+SharedQueue.DECLINE_COOLDOWN+SharedQueue.LFG.captain_delay(leader,now))
 			_npc_party_event(leader,"Не приняли матч. Подождём окончания блокировки.")
