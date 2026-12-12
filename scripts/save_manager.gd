@@ -35,6 +35,22 @@ var _slot_scan_thread := Thread.new()
 var _restore_normalize_thread := Thread.new()
 var _restore_active:=false
 var _restore_generation:=0
+var _load_progress_lock := Mutex.new()
+var _load_progress: Dictionary={}
+
+func _report_load(stage: String,done: int=0,total: int=0) -> void:
+	_load_progress_lock.lock()
+	_load_progress={"stage":stage,"done":done,"total":total}
+	_load_progress_lock.unlock()
+
+func load_progress() -> Dictionary:
+	_load_progress_lock.lock()
+	var value:=_load_progress.duplicate()
+	_load_progress_lock.unlock()
+	return value
+
+func restore_in_progress() -> bool:
+	return _restore_active
 var _autosave_thread := Thread.new()
 var _autosave_path := ""
 var _pending_social_snapshot: Dictionary = {}
@@ -58,10 +74,10 @@ var _backup_compaction_seen: Dictionary={}
 
 
 
-func _read(path: String) -> Dictionary:
+func _read(path: String,progress: Callable=Callable()) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
-	var parsed:=Codec.read_dictionary(path)
+	var parsed:=Codec.read_dictionary(path,false,progress)
 	return parsed if _readable(parsed) else {}
 
 
@@ -150,7 +166,7 @@ func load_career() -> Dictionary:
 	var context:=_prepare_career_restore()
 	if context.is_empty(): return {}
 	var restored:=_with_defaults(context["parsed"])
-	return _finish_career_restore(context,restored)
+	return _finish_career_restore(context,restored,save_path,false)
 
 func _normalize_owned_for_restore(schema: Script,parsed: Dictionary) -> Dictionary:
 	# SaveSchema normalization is pure detached-data work. No scene nodes,
@@ -165,58 +181,69 @@ func load_career_cooperative() -> Dictionary:
 	var generation:=_restore_generation
 	var original_path:=save_path
 	var original_slot:=active_slot
-	var context:=_prepare_career_restore()
-	if context.is_empty():
+	await flush_queued_saves()
+	ColdArchive.clear_cache()
+	_frozen_prehistory={}
+	var selected:=_prepared_load
+	_prepared_load={}
+	_report_load("handover")
+	# The entire privately owned restore (including backup checks, migrations,
+	# normalization and checkpoint writes) uses a single disk owner. The UI
+	# never joins a running worker, and the worker emits no Node signals.
+	var error:=_restore_normalize_thread.start(Callable(self,"_restore_owned").bind(original_path,original_slot,selected),Thread.PRIORITY_LOW)
+	if error!=OK:
 		_restore_active=false
+		_report_load("failed")
+		push_error("Cannot start career restore worker; original files retained.")
 		return {}
-	var schema:=_dependency(SCHEMA_PATH)
-	if schema==null:
-		_restore_active=false
-		return {}
-	var restored: Dictionary={}
-	# Preload the script on the main thread. The worker exclusively owns
-	# the parsed graph until joined; the loading screen remains responsive.
-	var error:=_restore_normalize_thread.start(Callable(self,"_normalize_owned_for_restore").bind(schema,context["parsed"]))
-	if error==OK:
-		while _restore_normalize_thread.is_alive(): await get_tree().process_frame
-		var value: Variant=_restore_normalize_thread.wait_to_finish()
-		if value is Dictionary: restored=value
-	else:
-		restored=_with_defaults(context["parsed"])
-	# A watchdog may return to the menu during normalization. Never let a
-	# cancelled restore publish migrations or checkpoints to a different slot.
-	if generation!=_restore_generation or original_path!=save_path or original_slot!=active_slot:
-		_restore_active=false
-		return {}
-	var finished:=_finish_career_restore(context,restored)
+	while _restore_normalize_thread.is_alive(): await get_tree().process_frame
+	var value: Variant=_restore_normalize_thread.wait_to_finish()
 	_restore_active=false
-	return finished
+	_report_load("done")
+	if generation!=_restore_generation or original_path!=save_path or original_slot!=active_slot:
+		leave_slot()
+		return {}
+	_slot_summary_cache.erase(original_path)
+	return value if value is Dictionary else {}
+
+func _restore_owned(path: String,slot: int,selected: Dictionary) -> Dictionary:
+	var context:=_prepare_owned_restore(path,slot,selected,true)
+	if context.is_empty(): return {}
+	_report_load("normalize")
+	var schema:=_dependency(SCHEMA_PATH)
+	if schema==null: return {}
+	var restored:=_normalize_owned_for_restore(schema,context["parsed"])
+	context.erase("parsed")
+	return _finish_career_restore(context,restored,path,true)
 
 func _prepare_career_restore() -> Dictionary:
-	var load_started := Time.get_ticks_msec()
 	_finish_autosave(true)
 	ColdArchive.clear_cache()
 	_frozen_prehistory={}
-	# Consume the selected, detached dictionary exactly once. Revalidate the
-	# file signature AND byte digest so a changed checkpoint is never reused.
-	var selected := _prepared_load
+	var selected:=_prepared_load
 	_prepared_load={}
+	return _prepare_owned_restore(save_path,active_slot,selected,false)
+
+func _prepare_owned_restore(path: String,slot: int,selected: Dictionary,disk_only: bool) -> Dictionary:
+	var load_started := Time.get_ticks_msec()
+	# Revalidate the detached checkpoint before consuming it.
 	var source_digest := ""
-	if not selected.is_empty() and selected.get("slot_path","")==save_path and selected.get("signature","")==_slot_signature(save_path):
+	if not selected.is_empty() and selected.get("slot_path","")==path and selected.get("signature","")==_slot_signature(path):
 		var expected := str(selected.get("digest",""))
 		var actual := FileAccess.get_sha256(str(selected.get("path","")))
 		if expected.length()==64 and expected==actual:
 			source_digest=actual
 			# The worker validated the exact primary and the handover checked
 			# its physical digest again. Do not parse it again on first save.
-			if str(selected.get("path",""))==save_path:
-				_verified_primary_digests[ProjectSettings.globalize_path(save_path)]=actual
+			if str(selected.get("path",""))==path:
+				_verified_primary_digests[ProjectSettings.globalize_path(path)]=actual
 		else:
 			selected.clear()
 	else:
 		selected.clear()
 	if selected.is_empty():
-		selected=_recovery_source(save_path)
+		selected=_prepare_primary_load(path) if disk_only else _recovery_source(path)
+		if disk_only: source_digest=str(selected.get("digest",""))
 	# Migrate only the selected career below; unrelated slots stay untouched.
 	var phase_started := _load_timing("checkpoint handover" if not source_digest.is_empty() else "read / decompress / JSON",load_started)
 	var parsed: Dictionary=selected.get("data",{})
@@ -227,32 +254,33 @@ func _prepare_career_restore() -> Dictionary:
 	var backup_source:=ProjectSettings.globalize_path(source) if not source.is_empty() else ""
 	if source_digest.is_empty() and not backup_source.is_empty(): source_digest=FileAccess.get_sha256(backup_source)
 	if parsed.is_empty():
-		if active_slot > 0 or FileAccess.file_exists(save_path) or FileAccess.file_exists(save_path + ".bak") or FileAccess.file_exists(save_path + ".tmp"):
-			push_warning("Selected career is unreadable: " + save_path)
+		if slot > 0 or FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak") or FileAccess.file_exists(path + ".tmp"):
+			push_warning("Selected career is unreadable: " + path)
 			return {}
 		# A standalone scene without any checkpoint is a new career, not
 		# corruption. The normal slot-based menu still requires a real slot.
 		var fresh := _new_career()
 		if fresh.is_empty(): return {}
 		return {"fresh":true,"parsed":fresh}
+	if disk_only: _report_load("backups")
 	# Keep a one-time pre-migration snapshot outside the rotating .bak.
 	# Use the same recovery order as _read_recoverable and preserve exact bytes.
 	var account_state: Variant = parsed.get("faceit_accounts", {})
 	var migrated := account_state is Dictionary and bool(account_state.get("account_schema_v5", false))
 	if not parsed.is_empty() and not migrated:
-		if not _backup_before_faceit_v5(save_path,backup_source,source_digest):
-			push_error("Cannot protect original career before FACEIT account migration: " + save_path)
+		if not _backup_before_faceit_v5(path,backup_source,source_digest):
+			push_error("Cannot protect original career before FACEIT account migration: " + path)
 			return {}
 	# Role audit also needs a durable snapshot for careers already on account v5.
 	if not parsed.is_empty() and not bool(parsed.get("reference_roles_v3",false)):
-		if not _backup_before_migration(save_path,".pre_roles_v3.bak",backup_source,source_digest):
-			push_error("Cannot protect original career before NPC role migration: " + save_path)
+		if not _backup_before_migration(path,".pre_roles_v3.bak",backup_source,source_digest):
+			push_error("Cannot protect original career before NPC role migration: " + path)
 			return {}
 	# Preserve the original career before the controller-neutral age migration.
 	var development: Variant=parsed.get("development",{})
 	if not parsed.is_empty() and (not development is Dictionary or int(development.get("age_model_version",0))<3):
-		if not _backup_before_migration(save_path,".pre_age_v3.bak",backup_source,source_digest):
-			push_error("Cannot protect original career before age model migration: "+save_path)
+		if not _backup_before_migration(path,".pre_age_v3.bak",backup_source,source_digest):
+			push_error("Cannot protect original career before age model migration: "+path)
 			return {}
 	# Keep one exact pre-expansion checkpoint before normalization can touch
 	# the saved NPC records. Old numbered backups are pruned only after load.
@@ -262,44 +290,45 @@ func _prepare_career_restore() -> Dictionary:
 		var total := int(roster.get_script_constant_map().get("TOTAL",0))
 		var players: Variant=parsed.get("faceit_players",[])
 		if total>0 and (not players is Array or players.size()!=total or not bool(parsed.get("population_schema_v4",false))):
-			if not _backup_before_roster(save_path,backup_source,source_digest):
-				push_error("Cannot protect original career before NPC catalog migration: "+save_path)
+			if not _backup_before_roster(path,backup_source,source_digest):
+				push_error("Cannot protect original career before NPC catalog migration: "+path)
 				return {}
 	# Keep a durable original before the one-time catalog removal on old saves.
 	if not bool(parsed.get("catalog_media_removed_v1",false)):
 		var existing_people: Variant=parsed.get("faceit_players",[])
 		var has_removed_media: bool=existing_people is Array and existing_people.any(func(row): return row is Dictionary and str(row.get("id",""))=="npc_900303")
-		if has_removed_media and not _backup_before_migration(save_path,".pre_catalog_media_removal_v1.bak",backup_source,source_digest):
-			push_error("Cannot protect original career before catalog removal: "+save_path)
+		if has_removed_media and not _backup_before_migration(path,".pre_catalog_media_removal_v1.bak",backup_source,source_digest):
+			push_error("Cannot protect original career before catalog removal: "+path)
 			return {}
 	# Preserve raw v5 identity evidence before normalization overwrites invalid
 	# fields or drops damaged records. No UID migration is performed here.
-	if not parsed.is_empty() and migrated and not _protect_identity_before_normalization(parsed,backup_source,source_digest):
+	if not parsed.is_empty() and migrated and not _protect_identity_before_normalization(parsed,backup_source,source_digest,path):
 		return {}
 	phase_started=_load_timing("protect migration backups / identity",phase_started)
 	var combat_pending := int(parsed.get("combat_history_recovery_v1",0)) < int(CombatHistoryRecovery.VERSION)
-	parsed = _migrate_combat_history_save(save_path, parsed, backup_source, source_digest)
+	if disk_only: _report_load("migrate")
+	parsed = _migrate_combat_history_save(path, parsed, backup_source, source_digest,disk_only)
 	if parsed.is_empty(): return {}
 	if combat_pending:
 		# The combat repair may have replaced the primary or promoted .tmp.
 		# Later migrations must still copy the exact original bytes, not a
 		# rewritten file under the old path/digest.
-		var original := _migration_original_source(save_path,backup_source,source_digest)
+		var original := _migration_original_source(path,backup_source,source_digest)
 		if original.is_empty():
-			push_error("Cannot locate protected original checkpoint after combat migration: "+save_path)
+			push_error("Cannot locate protected original checkpoint after combat migration: "+path)
 			return {}
 		backup_source=original
 	# One protected upgrade per career; never rewrite unopened slots or
 	# touch a checkpoint that failed validation. Read the old combat backup
 	# only when the current aggregate actually needs historical evidence.
 	var upgrade_pending := int(parsed.get("earned_world_upgrade_v1",0))<1
-	if upgrade_pending and not _backup_before_migration(save_path,".pre_earned_world_v1.bak",backup_source,source_digest):
-		push_error("Cannot protect original career before market and stats migration: "+save_path)
+	if upgrade_pending and not _backup_before_migration(path,".pre_earned_world_v1.bak",backup_source,source_digest):
+		push_error("Cannot protect original career before market and stats migration: "+path)
 		return {}
 	phase_started=_load_timing("combat history migration / upgrade backup",phase_started)
 	return {"parsed":parsed,"source":source,"source_digest":source_digest,"backup_source":backup_source,"upgrade_pending":upgrade_pending,"load_started":load_started,"phase_started":phase_started}
 
-func _finish_career_restore(context: Dictionary,restored: Dictionary) -> Dictionary:
+func _finish_career_restore(context: Dictionary,restored: Dictionary,path: String,disk_only: bool=false) -> Dictionary:
 	if restored.is_empty(): return {}
 	if bool(context.get("fresh",false)): return restored
 	var source: String=context["source"]
@@ -308,13 +337,14 @@ func _finish_career_restore(context: Dictionary,restored: Dictionary) -> Diction
 	var upgrade_pending: bool=context["upgrade_pending"]
 	var load_started: int=context["load_started"]
 	var phase_started: int=_load_timing("normalize career / NPC histories and relationships",int(context["phase_started"]))
+	if disk_only: _report_load("repair")
 	if upgrade_pending:
 		var stat_repair := _dependency("res://scripts/combat_stat_reconciliation.gd")
 		var supply := _dependency("res://scripts/skin_supply.gd")
 		if stat_repair==null or supply==null: return {}
 		var prior: Dictionary={}
 		if bool(stat_repair.call("needs_evidence",restored)):
-			prior=_read(save_path+".pre_combat_history_v1.bak")
+			prior=_read(path+".pre_combat_history_v1.bak")
 		stat_repair.call("reconcile",restored,prior)
 		prior.clear()
 		if restored.get("skin_market") is Dictionary: supply.call("ensure",restored["skin_market"])
@@ -335,41 +365,43 @@ func _finish_career_restore(context: Dictionary,restored: Dictionary) -> Diction
 	if index_repair==null: return {}
 	var missing: Dictionary=index_repair.call("plan",restored)
 	if not missing.is_empty():
-		if not _backup_before_migration(save_path,".pre_darknet_indexes_v1.bak",backup_source,source_digest):
-			push_error("Cannot protect original career before DARKNET index repair: "+save_path)
+		if not _backup_before_migration(path,".pre_darknet_indexes_v1.bak",backup_source,source_digest):
+			push_error("Cannot protect original career before DARKNET index repair: "+path)
 			return {}
 		index_repair.call("apply",restored)
 	var services=load("res://scripts/darknet_service.gd")
 	if services!=null and services.has_legacy_loan_profiles(restored):
-		if not _backup_before_migration(save_path,".pre_loan_profile_v2.bak",backup_source,source_digest):
-			push_error("Cannot protect original career before loan profile migration: "+save_path)
+		if not _backup_before_migration(path,".pre_loan_profile_v2.bak",backup_source,source_digest):
+			push_error("Cannot protect original career before loan profile migration: "+path)
 			return {}
 		services.repair_legacy_loan_profiles(restored)
 	if services!=null and services.has_removed_services(restored):
-		if not _backup_before_migration(save_path,".pre_boost_only.bak",backup_source,source_digest):
-			push_error("Cannot protect original career before DARKNET migration: "+save_path)
+		if not _backup_before_migration(path,".pre_boost_only.bak",backup_source,source_digest):
+			push_error("Cannot protect original career before DARKNET migration: "+path)
 			return {}
 		services.retire_removed_services(restored,int(restored.get("day",1)))
 	phase_started=_load_timing("market / stats / DARKNET migrations",phase_started)
+	if disk_only: _report_load("history")
 	_prepare_prehistory(restored)
 	phase_started=_load_timing("validate / freeze immutable prehistory",phase_started)
 	var recovery := _dependency("res://scripts/faceit_result_recovery.gd")
 	if recovery != null and bool(recovery.call("has_candidates",restored)):
-		if not _backup_before_migration(save_path,".pre_faceit_result_recovery_v1.bak",backup_source,source_digest):
+		if not _backup_before_migration(path,".pre_faceit_result_recovery_v1.bak",backup_source,source_digest):
 			push_warning("FACEIT result recovery skipped: original save could not be protected.")
 		elif int(recovery.call("apply",restored)) > 0:
-			if not save_career(restored):
+			if not _save_restored_checkpoint(path,restored,disk_only):
 				push_error("FACEIT result recovery could not be committed; original save retained.")
 				return {}
 			upgrade_pending=false
-	if upgrade_pending and not save_career(restored):
+	if upgrade_pending and not _save_restored_checkpoint(path,restored,disk_only):
 		push_error("Market and stats migration could not be committed; original save retained.")
 		return {}
 	# Do this even if the current catalog needs no migration. Never clean up
 	# while the career is unreadable, normalization failed or only a recovery
 	# source is available. The original source may still be needed above.
 	phase_started=_load_timing("result recovery / migration checkpoint",phase_started)
-	_compact_roster_backups_after_load(save_path,source,source_digest)
+	if disk_only: _report_load("retention")
+	_compact_roster_backups_after_load(path,source,source_digest)
 	_load_timing("roster backup retention",phase_started)
 	_load_timing("restore total (excluding menu read)",load_started)
 	return restored
@@ -377,6 +409,14 @@ func _finish_career_restore(context: Dictionary,restored: Dictionary) -> Diction
 
 # Roll back only matches carrying the known broken combat signatures. Keep an
 # exact, durable pre-migration checkpoint before touching any career slot.
+func _save_restored_checkpoint(path: String,restored: Dictionary,disk_only: bool) -> bool:
+	if not disk_only: return _write(path,restored)
+	_report_load("checkpoint")
+	var saved:=_write_disk(ProjectSettings.globalize_path(path),restored,_snapshot_archive(restored))
+	if saved: ColdArchive.apply_compaction(ColdArchive.live_state(restored),_cold_compaction_result)
+	_cold_compaction_result={}
+	return saved
+
 func _migrate_combat_history_save(path: String, parsed: Dictionary, source: String="", digest: String="", disk_only: bool=false) -> Dictionary:
 	if parsed.is_empty() or int(parsed.get("combat_history_recovery_v1", 0)) >= int(CombatHistoryRecovery.VERSION):
 		return parsed
@@ -396,7 +436,7 @@ func _migrate_combat_history_save(path: String, parsed: Dictionary, source: Stri
 	if not bool(report.get("changed", false)):
 		return parsed
 	# The startup scanner is the exclusive disk owner; never emit Node signals from it.
-	var saved := _write_disk(ProjectSettings.globalize_path(path),parsed) if disk_only else _write(path,parsed)
+	var saved := _save_restored_checkpoint(path,parsed,disk_only)
 	if not saved:
 		push_error("Combat history recovery could not be saved; original checkpoint retained: " + path)
 		return {}
@@ -434,12 +474,13 @@ func _migrate_all_combat_history_slots() -> void:
 		_slot_summary_cache[path]={"signature":_slot_signature(path),"info":info,"source":source,"combat_history_version":int(parsed.get("combat_history_recovery_v1",0))}
 
 
-func _protect_identity_before_normalization(parsed: Dictionary, source: String="", digest: String="") -> bool:
+func _protect_identity_before_normalization(parsed: Dictionary, source: String="", digest: String="",target: String="") -> bool:
+	if target.is_empty(): target=save_path
 	var identity_guard := _dependency("res://scripts/identity_save_guard.gd")
 	if identity_guard==null: return false
 	var suffix := str(identity_guard.get_script_constant_map()["BACKUP_SUFFIX"])
-	if not bool(identity_guard.call("protect",parsed,Callable(self,"_backup_before_migration").bind(save_path,suffix,source,digest))):
-		push_error("Cannot protect original career before identity normalization: "+save_path)
+	if not bool(identity_guard.call("protect",parsed,Callable(self,"_backup_before_migration").bind(target,suffix,source,digest))):
+		push_error("Cannot protect original career before identity normalization: "+target)
 		return false
 	return true
 
@@ -1054,6 +1095,19 @@ func valid_name(nickname: String) -> bool:
 
 func migrate_legacy() -> void:
 	_finish_autosave(true)
+	_import_legacy_owned(false)
+
+func migrate_legacy_cooperative() -> void:
+	await flush_queued_saves()
+	if _slot_scan_thread.is_started(): return
+	_report_load("legacy")
+	if _slot_scan_thread.start(Callable(self,"_import_legacy_owned").bind(true),Thread.PRIORITY_LOW)!=OK: return
+	while _slot_scan_thread.is_alive(): await get_tree().process_frame
+	_slot_scan_thread.wait_to_finish()
+	_report_load("done")
+	_slot_summary_cache.erase(slot_path(1))
+
+func _import_legacy_owned(disk_only: bool) -> void:
 	var marker := slot_directory.path_join(".legacy_imported")
 	if FileAccess.file_exists(marker):
 		return
@@ -1064,7 +1118,7 @@ func migrate_legacy() -> void:
 		if FileAccess.file_exists(target + suffix): return
 	var legacy := _read_recoverable(legacy_path)
 	if legacy.is_empty(): return
-	if not _write(slot_path(1), legacy):
+	if not _save_restored_checkpoint(slot_path(1),legacy,disk_only):
 		return
 	var file := FileAccess.open(marker, FileAccess.WRITE)
 	if file != null:
@@ -1232,47 +1286,55 @@ func slot_preview_is_expensive(slot: int) -> bool:
 # paths retain their existing priority, verification and repair behavior.
 func _prepare_primary_load(path: String) -> Dictionary:
 	var started := Time.get_ticks_msec()
-	if _temp_is_newer(path) or not FileAccess.file_exists(path): return {}
-	var signature := _slot_signature(path)
-	var absolute := ProjectSettings.globalize_path(path)
-	var digest := FileAccess.get_sha256(absolute)
-	if digest.length()!=64: return {}
-	var parsed := _read(path)
-	_load_timing("worker read / decompress / JSON",started)
-	if parsed.is_empty(): return {}
-	if signature!=_slot_signature(path) or _temp_is_newer(path) or FileAccess.get_sha256(absolute)!=digest: return {}
-	return {"slot_path":path,"path":path,"signature":signature,"digest":digest,"data":parsed}
+	var signature:=_slot_signature(path)
+	var candidates: Array[String]=[]
+	if _temp_is_newer(path): candidates.append(path+".tmp")
+	candidates.append(path)
+	if not candidates.has(path+".tmp"): candidates.append(path+".tmp")
+	if not FileAccess.file_exists(path+".migration-older-tmp.retired"): candidates.append(path+".migration-older-tmp")
+	candidates.append(path+".bak")
+	for candidate in candidates:
+		if not FileAccess.file_exists(candidate): continue
+		_report_load("verify" if candidate==path else "recovery")
+		var absolute:=ProjectSettings.globalize_path(candidate)
+		var digest:=FileAccess.get_sha256(absolute)
+		if digest.length()!=64: continue
+		var parsed:=_read(candidate,Callable(self,"_report_load"))
+		if parsed.is_empty(): continue
+		_report_load("verify")
+		if signature!=_slot_signature(path) or FileAccess.get_sha256(absolute)!=digest:
+			# Do not retain or publish a moving checkpoint.
+			return {}
+		_load_timing("worker read / decompress / JSON",started)
+		return {"slot_path":path,"path":candidate,"signature":signature,"digest":digest,"data":parsed}
+	return {}
 
 func open_slot_for_load(slot: int) -> bool:
-	# A cancelled loader must join its detached world before another one
-	# starts allocating memory or taking ownership of a different slot.
 	while _restore_active: await get_tree().process_frame
 	_prepared_load={}
 	await flush_queued_saves()
-	var path := slot_path(slot)
-	if path.is_empty(): return false
-	# Menu joins its preview first; this is also safe for another caller.
-	if _slot_scan_thread.is_started():
+	var path:=slot_path(slot)
+	if path.is_empty() or _slot_scan_thread.is_started(): return false
+	_report_load("verify")
+	var error:=_slot_scan_thread.start(Callable(self,"_prepare_primary_load").bind(path),Thread.PRIORITY_LOW)
+	if error!=OK:
+		_report_load("failed")
 		return false
-	var error := _slot_scan_thread.start(Callable(self,"_prepare_primary_load").bind(path))
-	if error!=OK: return open_slot(slot)
-	while _slot_scan_thread.is_alive():
-		await get_tree().process_frame
-	var result: Variant = _slot_scan_thread.wait_to_finish()
-	if not result is Dictionary or result.is_empty():
-		# Corrupt/missing primary or newer .tmp: use the established recovery
-		# path rather than accepting an unchecked/stale parsed dictionary.
-		return open_slot(slot)
-	var prepared: Dictionary = result
-	if prepared.get("signature","")!=_slot_signature(path) or _temp_is_newer(path):
-		prepared.clear()
-		return open_slot(slot)
+	while _slot_scan_thread.is_alive(): await get_tree().process_frame
+	var result: Variant=_slot_scan_thread.wait_to_finish()
+	_report_load("done")
+	if not result is Dictionary or result.is_empty(): return false
+	var prepared: Dictionary=result
+	if prepared.get("signature","")!=_slot_signature(path): return false
 	_frozen_prehistory={}
 	_stream_checkpoint_cache={}
 	active_slot=slot
 	save_path=path
 	_prepared_load=prepared
-	_write_launcher_profile(ProjectSettings.globalize_path(path),prepared["data"],true)
+	# A fallback stays untouched; the verified writer will promote/rotate it
+	# safely on the next actual checkpoint. Never label the damaged primary
+	# with the metadata from a different physical source.
+	if prepared["path"]==path: _write_launcher_profile(ProjectSettings.globalize_path(path),prepared["data"],true)
 	return true
 
 func slot_info(slot: int) -> Dictionary:
@@ -1436,6 +1498,9 @@ func delete_slot(slot: int) -> bool:
 
 func leave_slot() -> void:
 	_restore_generation+=1
+	# The exclusive restore worker still owns its captured path and caches.
+	# The join path performs the actual reset after cancellation.
+	if _restore_active: return
 	_prepared_load={}
 	_finish_autosave(true)
 	ColdArchive.clear_cache()

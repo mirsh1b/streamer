@@ -62,6 +62,9 @@ var loading_last: Dictionary = {}
 var loading_target := 0.0
 var loading_phase_started := 0
 var loading_phase_key := ""
+var loading_route_active := false
+var loading_route_step := 0
+var loading_route_detail := ""
 var startup_capture: Logger
 var startup_log_offset: int = 0
 var menu_boot_stage := "Starting main menu"
@@ -757,6 +760,9 @@ func _loading_text(ru: String, _en: String) -> String:
 
 func _show_loading(nickname: String, new_world: bool) -> void:
 	_hide_loading()
+	loading_route_active=not new_world
+	loading_route_step=0
+	loading_route_detail=""
 	loading_started = Time.get_ticks_msec()
 	loading_phase_started = loading_started
 	loading_phase_key = ""
@@ -855,6 +861,17 @@ func _loading_phase(key: String,title: String,detail: String,caption: String="В
 	if loading_percent.text!=caption: loading_percent.text=caption
 	if loading_stage.text!=title: loading_stage.text=title
 	if loading_counts.text!=detail: loading_counts.text=detail
+	if loading_route_active:
+		loading_route_detail=detail
+		var step:=0
+		if key=="compile": step=1
+		elif key=="scene": step=2
+		elif key.begins_with("startup_"): step=3+clampi(int(key.trim_prefix("startup_")),0,10)
+		loading_route_step=maxi(loading_route_step,step)
+		loading_bar.indeterminate=false
+		loading_bar.value=float(loading_route_step)*100.0/14.0
+		loading_target=loading_bar.value
+		loading_percent.text="%d%% этапов · %d/14"%[floori(loading_bar.value),loading_route_step]
 
 func _update_loading(data: Dictionary) -> void:
 	if not is_instance_valid(loading_overlay):
@@ -943,7 +960,7 @@ func _update_loading(data: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(loading_overlay): return
-	if not loading_bar.indeterminate:
+	if not loading_bar.indeterminate and not loading_route_active:
 		var gap := maxf(0.0,loading_target-loading_bar.value)
 		if gap>0.0:
 			# Bound movement even after a stalled frame; never invent progress.
@@ -953,7 +970,7 @@ func _process(delta: float) -> void:
 		if loading_percent.text!=caption: loading_percent.text=caption
 	var seconds := maxi(0, floori(float(Time.get_ticks_msec() - loading_started) / 1000.0))
 	var elapsed := "Прошло: %02d:%02d" % [floori(float(seconds) / 60.0), seconds % 60]
-	if loading_bar.indeterminate:
+	if loading_bar.indeterminate or (loading_route_active and loading_phase_key!="ready"):
 		var phase_seconds:=maxi(0,floori(float(Time.get_ticks_msec()-loading_phase_started)/1000.0))
 		var phase_time:="Текущий этап: %02d:%02d"%[floori(float(phase_seconds)/60.0),phase_seconds%60]
 		if is_instance_valid(loading_phase_elapsed):
@@ -962,6 +979,16 @@ func _process(delta: float) -> void:
 	elif is_instance_valid(loading_phase_elapsed):
 		if not loading_phase_elapsed.text.is_empty(): loading_phase_elapsed.text=""
 	if loading_elapsed.text!=elapsed: loading_elapsed.text=elapsed
+	if loading_route_active and loading_phase_key in ["slot_verify","slot_import","startup_0"]:
+		var progress:=SaveManager.load_progress()
+		var phase:=str(progress.get("stage",""))
+		var done:=int(progress.get("done",0))
+		var total:=int(progress.get("total",0))
+		var phases: Dictionary={"verify":"Проверка контрольной суммы","recovery":"Чтение резервной копии","decode":"Распаковка данных","sections":"Распаковка и чтение разделов","json":"Разбор JSON","handover":"Передача проверенного сохранения","backups":"Защита резервных копий","migrate":"Миграция истории матчей","normalize":"Восстановление данных и NPC","repair":"Восстановление статистики и индексов","history":"Проверка архива истории","checkpoint":"Запись проверенного сохранения","retention":"Проверка резервных копий","legacy":"Импорт старого сохранения"}
+		var detail:=str(phases.get(phase,loading_route_detail))
+		if total>0:
+			detail+=" · %d%% данных (%.1f / %.1f МБ)"%[mini(100,floori(float(done)*100.0/float(total))),float(done)/1048576.0,float(total)/1048576.0]
+		if loading_counts.text!=detail: loading_counts.text=detail
 	if generation_task!=null and is_instance_valid(loading_compute) and Time.get_ticks_msec()>=loading_sample_at:
 		loading_sample_at=Time.get_ticks_msec()+500
 		var stats := WorldTask.compute_metrics()
@@ -1082,7 +1109,8 @@ func _open_slot(slot: int) -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		if _menu_closing: return
-		SaveManager.migrate_legacy()
+		await SaveManager.migrate_legacy_cooperative()
+		if _menu_closing: return
 	_loading_phase("slot_verify","Чтение сохранения…","Распаковка и проверка файла в отдельном потоке. Повторно читать его при входе не нужно.")
 	var opened := await SaveManager.open_slot_for_load(slot)
 	if _menu_closing or not is_inside_tree():
@@ -1171,7 +1199,10 @@ func _finish_enter_game() -> void:
 		if step!=previous_step:
 			previous_step=step
 			deadline=Time.get_ticks_msec()+120000
-		elif Time.get_ticks_msec()>=deadline: break
+		elif Time.get_ticks_msec()>=deadline:
+			# An active verified disk transaction must join before abandoning its scene.
+			if SaveManager.restore_in_progress(): deadline=Time.get_ticks_msec()+120000
+			else: break
 		_show_career_startup_phase(step)
 		await tree.process_frame
 	if not is_instance_valid(candidate):
@@ -1236,7 +1267,7 @@ func _recent_script_error() -> String:
 
 func _show_career_startup_phase(step: int) -> void:
 	var titles:=["Чтение и восстановление сохранения…","Восстановление ролей…","Загрузка мира FACEIT…","Восстановление активных матчей…","Социальные связи и очереди…","Восстановление сезона FACEIT…","Профессиональные контракты…","Финансы и сообщения NPC…","Календарь турниров и история…","Подготовка интерфейса…","Построение главного экрана…"]
-	_loading_phase("startup_%d"%step,titles[step],"Стадии не равны по длительности. Общий процент и оставшееся время неизвестны.","Этап %d / %d"%[step+1,titles.size()])
+	_loading_phase("startup_%d"%step,titles[step],"Процент показывает завершённые этапы, а не оценку времени.","Этап %d / %d"%[step+1,titles.size()])
 
 # Keep the existing preflight's exact validation coverage. Yield between
 # resources so the user sees measured file counts, not a fictional ETA.
@@ -1364,6 +1395,9 @@ func prepare_close() -> bool:
 		if is_instance_valid(loading_stage): loading_stage.text = "Завершение проверки сохранения…"
 		while SaveManager.slot_scan_running():
 			await get_tree().process_frame
+	while SaveManager.restore_in_progress():
+		if is_instance_valid(loading_stage): loading_stage.text="Завершение восстановления сохранения…"
+		await get_tree().process_frame
 	await SaveManager.flush_queued_saves()
 	return true
 

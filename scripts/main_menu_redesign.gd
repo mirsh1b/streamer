@@ -729,7 +729,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 			row.add_child(text)
 			load_timeline_marks.append(mark)
 			load_timeline.append(text)
-		timeline.add_child(_label("Порядок операций, не процент времени.",11,LOAD_IDLE,true))
+		timeline.add_child(_label("Процент завершённых операций, не оценка времени.",11,LOAD_IDLE,true))
 	load_timeline_key=""
 	_update_load_timeline(loading_phase_key)
 	_update_stage_badges(str(loading_last.get("stage","population")))

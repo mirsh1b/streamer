@@ -38,10 +38,15 @@ static func read_text(path: String) -> String:
 # NRZ2 container. Parse complete sections instead of materializing a
 # world-sized UTF-32 String. No format change, no skipped fields.
 # Older NRZ2, NRZ1 and plain JSON always have the original fallback.
-static func read_dictionary(path: String,identity_only: bool=false) -> Dictionary:
-	var streamed:=_read_sectioned_dictionary(path,identity_only)
+static func read_dictionary(path: String,identity_only: bool=false,progress: Callable=Callable()) -> Dictionary:
+	var streamed:=_read_sectioned_dictionary(path,identity_only,progress)
 	if not streamed.is_empty(): return streamed
-	var serialized:=read_text(path)
+	if progress.is_valid(): progress.call("decode",0,0)
+	var raw:=_read_bytes(path,"",progress)
+	if raw.is_empty(): return {}
+	if progress.is_valid(): progress.call("json",0,0)
+	var serialized:=raw.get_string_from_utf8()
+	raw=PackedByteArray()
 	if serialized.is_empty(): return {}
 	var parser:=JSON.new()
 	if parser.parse(serialized)!=OK or not parser.data is Dictionary: return {}
@@ -78,7 +83,7 @@ static func _take_fragment(section: Dictionary,key: String,seen: Dictionary,resu
 	if not identity_only or key in ["player_name","elo"]: result[key]=section[key]
 	return true
 
-static func _read_sectioned_dictionary(path: String,identity_only: bool=false) -> Dictionary:
+static func _read_sectioned_dictionary(path: String,identity_only: bool=false,progress: Callable=Callable()) -> Dictionary:
 	var file:=FileAccess.open(path,FileAccess.READ)
 	if file==null: return {}
 	if file.get_length()<=HEADER_BYTES or file.get_buffer(4).get_string_from_ascii()!=CHUNK_MAGIC: return {}
@@ -108,6 +113,7 @@ static func _read_sectioned_dictionary(path: String,identity_only: bool=false) -
 		if stored>0: block=block.decompress(count,FileAccess.COMPRESSION_ZSTD)
 		if block.size()!=count or ctx.update(block)!=OK: return {}
 		remaining-=count
+		if progress.is_valid(): progress.call("sections",total-remaining,total)
 		if first:
 			first=false
 			# Recognize the existing streaming writer's isolated opening brace.
@@ -166,12 +172,12 @@ static func verify_digest(path: String, expected: String) -> bool:
 	file.close()
 	return FileAccess.get_sha256(path)==expected
 
-static func _read_bytes(path: String, expected: String = "") -> PackedByteArray:
+static func _read_bytes(path: String, expected: String = "",progress: Callable=Callable()) -> PackedByteArray:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null: return PackedByteArray()
 	var magic := file.get_buffer(4).get_string_from_ascii()
 	if magic==CHUNK_MAGIC:
-		var result := _read_chunked(file,expected,true)
+		var result := _read_chunked(file,expected,true,progress)
 		file.close()
 		return result.get("bytes",PackedByteArray())
 	if magic != MAGIC:
@@ -319,7 +325,7 @@ static func _write_chunked(path: String, raw: PackedByteArray, chunk_bytes: int 
 
 # Caller owns the file and has consumed the four-byte magic.
 # Verification hashes one frame at a time without allocating another world.
-static func _read_chunked(file: FileAccess, expected: String, collect: bool) -> Dictionary:
+static func _read_chunked(file: FileAccess, expected: String, collect: bool,progress: Callable=Callable()) -> Dictionary:
 	if file.get_length()<=HEADER_BYTES: return {}
 	var total := file.get_64()
 	var digest := file.get_buffer(64).get_string_from_ascii()
@@ -341,6 +347,7 @@ static func _read_chunked(file: FileAccess, expected: String, collect: bool) -> 
 		if block.size()!=count or ctx.update(block)!=OK: return {}
 		if collect: raw.append_array(block)
 		remaining-=count
+		if progress.is_valid(): progress.call("decode",total-remaining,total)
 	if file.get_position()!=file.get_length() or ctx.finish().hex_encode()!=digest: return {}
 	return {"bytes":raw}
 
