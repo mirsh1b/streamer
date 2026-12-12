@@ -2349,7 +2349,7 @@ func _build_match_offer_dialog(dialog: ConfirmationDialog,width: int) -> Diction
 	timer_bar.add_theme_stylebox_override("background",_offer_skin(Color("#2a211d"),Color("#2a211d"),0,3))
 	timer_bar.add_theme_stylebox_override("fill",_offer_skin(Color("#ff5500"),Color("#ff5500"),0,3))
 	layout.add_child(timer_bar)
-	layout.add_child(_label("Выбери карту и прими матч до окончания таймера.",13,MUTED,false))
+	layout.add_child(_label("Выбери карту, затем прими матч.",14,MUTED,false))
 
 	if pending_lobby.has("queue_accepted"):
 		var accepted := clampi(int(pending_lobby["queue_accepted"]),0,10)
@@ -2436,8 +2436,7 @@ func _offer_match(token: int) -> void:
 	add_child(accept_dialog)
 	_offer_action(accept_dialog.get_ok_button(),true)
 	_offer_action(accept_dialog.get_cancel_button(),false)
-	accept_dialog.reset_size()
-	accept_dialog.popup_centered()
+	accept_dialog.popup_centered(Vector2i(width,1))
 	MatchmakingDesign.play_match_found(self)
 	if animate_pages: MatchmakingDesign.animate_match_offer(frame)
 	for remaining in range(ACCEPT_SECONDS, 0, -1):
