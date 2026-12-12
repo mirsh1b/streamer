@@ -78,11 +78,22 @@ static func session_spans(c: Dictionary,id: String,day: int) -> Array:
 	var spans: Array=[]
 	var sessions: Array=p.get("sessions",[])
 	var indices: Array=[]
-	if p.has("by_person"): indices=p["by_person"].get(id,[])
-	else:
-		# Lazy compatibility for pre-update saves. The index is rebuilt on next day.
+	if not p.get("by_person") is Dictionary:
+		# Rebuild legacy membership once rather than scan every lineup for
+		# every presence query. Session completion flags remain live.
+		var membership: Dictionary={}
 		for i in range(sessions.size()):
-			if sessions[i]["teams"].any(func(t):return id in t["ids"]): indices.append(i)
+			var seen: Dictionary={}
+			for team in sessions[i]["teams"]:
+				for member in team["ids"]:
+					if seen.has(member): continue
+					seen[member]=true
+					if not membership.has(member): membership[member]=[]
+					membership[member].append(i)
+		if not p.is_read_only(): p["by_person"]=membership
+		indices=membership.get(id,[])
+	else:
+		indices=p["by_person"].get(id,[])
 	for index in indices:
 		if int(index)<0 or int(index)>=sessions.size(): continue
 		var session: Dictionary=sessions[int(index)]

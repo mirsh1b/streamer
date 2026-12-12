@@ -737,9 +737,10 @@ static func presence(c: Dictionary, id: String, party: Array = [], live: Variant
 		return "IN MATCH"
 	var human_status := SharedQueue.human_status(c,id)
 	if not human_status.is_empty(): return human_status
-	var reservation := Activity.commitment_for(c,id,day,minute)
-	if not reservation.is_empty(): return reservation
-	var status := Activity.public_status(c,id,day,minute)
+	var reservation := Activity.commitment(c,person,day,minute)
+	if not reservation.is_empty():
+		return "PLAYER BUSY" if reservation!="INJURED" and Accounts.owner_id(id)!=id else reservation
+	var status := Activity.public_status_for(c,id,person,day,minute,true)
 	# The activity schedule is authoritative; do not hide eligible players with a second random filter.
 	if status=="ONLINE":
 		if id in party: return "PARTY"

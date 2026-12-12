@@ -277,9 +277,10 @@ static func meal_window(p: Dictionary,day: int,evening: bool) -> Vector2i:
 	var duration:=15+15*personal_roll(p,"meal-length",2)
 	var origin:=LifeTime.stamp(day,0)
 	# At most a few recent intervals; walk until the meal no longer overlaps.
-	for pass_index in range(LifeTime.entries(p).size()+1):
+	var intervals := LifeTime.entries(p)
+	for pass_index in range(intervals.size()+1):
 		var shifted:=start
-		for row in LifeTime.entries(p):
+		for row in intervals:
 			if not row is Dictionary or str(row.get("kind",""))=="SLEEPING": continue
 			var left:=int(row.get("start",LifeTime.NONE))-origin
 			var right:=int(row.get("end",LifeTime.NONE))-origin
@@ -290,9 +291,13 @@ static func meal_window(p: Dictionary,day: int,evening: bool) -> Vector2i:
 
 static func flexible_busy(p: Dictionary,day: int,minute: int) -> bool:
 	if LifePhase.event_busy(p,day,minute) or _personal_errand(p,day,minute): return true
-	for evening in [false,true]:
-		var meal:=meal_window(p,day,evening)
-		if minute>=meal.x and minute<meal.y: return true
+	# Meals can shift later, never earlier than noon / 18:00.
+	if minute>=720:
+		var midday := meal_window(p,day,false)
+		if minute>=midday.x and minute<midday.y: return true
+	if minute>=1080:
+		var dinner := meal_window(p,day,true)
+		if minute>=dinner.x and minute<dinner.y: return true
 	return false
 
 static func personal_busy(p: Dictionary,day: int,minute: int) -> bool:
@@ -1123,7 +1128,11 @@ static func can_account(c: Dictionary, id: String, day: int, minute: int) -> boo
 	return can_play(c,Accounts.owner(c,id),day,minute)
 
 static func public_status(c: Dictionary, id: String, day: int, minute: int) -> String:
-	var result := routine_status(c,Accounts.owner(c,id),day,minute)
+	return public_status_for(c,id,Accounts.owner(c,id),day,minute)
+
+# The caller may already have checked the owner's current commitment.
+static func public_status_for(c: Dictionary,id: String,person: Dictionary,day: int,minute: int,commitment_clear: bool=false) -> String:
+	var result := routine_status(c,person,day,minute,false,false,false,commitment_clear)
 	if result not in ["INJURED","RETIRED","IN TOURNAMENT","TEAM MATCH DAY","PREPARING FOR TOURNAMENT","TEAM PRACTICE"] and dm_busy(c,Accounts.owner_id(id),day,minute):
 		return "DEATHMATCH"
 	return "PLAYER BUSY" if Accounts.owner_id(id)!=id and result in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","TEAM PRACTICE"] else result
