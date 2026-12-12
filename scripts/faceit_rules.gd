@@ -673,6 +673,14 @@ static func cancel_friend(c: Dictionary, id: String) -> bool:
 	s["friend_cooldown"][id] = int(c.get("day",1))+7
 	return true
 
+# A paid agreement already contains consent for the agreed account. Do
+# not grant friendship or bypass admission, availability or moderation.
+static func paid_partner(c: Dictionary,id: String) -> bool:
+	var contract: Dictionary=c.get("darknet_service",{}).get("active",{})
+	if contract.is_empty() or id.is_empty() or Accounts.active_id(c)!=str(contract.get("slot","")) or id!=str(contract.get("helper_account","")) or int(c.get("day",1))>int(contract.get("deadline",0)) or int(contract.get("ready_day",0))>0: return false
+	var service=load("res://scripts/darknet_service.gd")
+	return bool(service._partner_valid(c,contract))
+
 static func party_reason(c: Dictionary, id: String, incoming: bool = false) -> String:
 	if bool(Accounts.owner(c,id).get("faceit_no_account",false)):
 		return "NO FACEIT ACCOUNT"
@@ -683,13 +691,13 @@ static func party_reason(c: Dictionary, id: String, incoming: bool = false) -> S
 		return reservation
 	var s := social(c)
 	var p := contact_profile(c,id)
-	var contract: Dictionary=c.get("darknet_service",{}).get("active",{})
-	# A consented paid teammate stays inviteable across login/save, but is
-	# not silently added to the account's friends or given a rating exception.
-	var contracted: bool=not contract.is_empty() and Accounts.active_id(c)==str(contract.get("slot","")) and id==str(contract.get("helper_account","")) and int(c.get("day",1))<=int(contract.get("deadline",0)) and int(contract.get("ready_day",0))==0
+	# The paid agreement is not a permanent friend or a rating exception.
+	var contracted:=paid_partner(c,id)
 	var guest: bool = contracted or Dialogue.minute(c) < int(s["requeue_until"].get(id,0)) or (incoming and id in s["invites"] and int(s["requeue_offers"].get(id,-1)) == int(c.get("day",1)))
 	if id == "you" or p.is_empty() or _blocked(s,id) or (not id in s["friends"] and not guest):
 		return "NOT AN ACCEPTED FRIEND"
+	if contracted and (not party_rating_compatible(c,p) or absi(int(c.get("elo",650))-int(p.get("elo",650)))>350):
+		return "PARTY ELO GAP TOO LARGE"
 	if not party_rating_compatible(c,p) and not _current_team_mate(c,id) and not mixed_friend_day(c,s,id):
 		return "PARTY ELO GAP TOO LARGE"
 	var bond := Dialogue.bond(s,id)
@@ -1012,7 +1020,7 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 	s["party_cooldown"][id] = now + PARTY_COOLDOWN_MINUTES
 	var chance := _party_acceptance_chance(c,id,cold,public_lfg,party_members)
 	var roll := float(posmod(("%s/%s/%d/party" % [Accounts.active_id(c),id,now]).hash(),10000))/10000.0
-	var accepted: bool = online and not busy and roll < chance
+	var accepted: bool = online and not busy and (paid_partner(c,id) or roll < chance)
 	if emit_message:
 		Dialogue.emit(c,s,id,"ACCEPT" if accepted else "BUSY","PARTY")
 	if not accepted:

@@ -612,6 +612,9 @@ static func _can_offer_helper(c: Dictionary,id: String) -> bool:
 	var owner:=Accounts.owner_id(id)
 	var day:=int(c.get("day",1))
 	if not _helper_base_allowed(c,active,owner,day): return false
+	return _helper_available_now(c,id,owner,day)
+
+static func _helper_available_now(c: Dictionary,id: String,owner: String,day: int) -> bool:
 	var account:=helper_account(c,owner,id)
 	if account.is_empty() or Moderation.banned(c,id,day) or absi(int(account["elo"])-int(c.get("elo",650)))>Duo.MAX_GAP: return false
 	var rules=load("res://scripts/faceit_rules.gd")
@@ -623,24 +626,27 @@ static func _can_offer_helper(c: Dictionary,id: String) -> bool:
 static func helper_candidates(c: Dictionary,limit: int=8) -> Array:
 	var result: Array=[]
 	var active: Dictionary=state(c)["active"]
-	if active.is_empty() or not Policy.is_boost(active) or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty() or Accounts.active_id(c)!=str(active["slot"]) or helper_share(active)<=0 or progress(c).get("status")!="ACTIVE": return result
+	if active.is_empty() or not Policy.is_boost(active) or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty() or Accounts.active_id(c)!=str(active["slot"]) or helper_share(active)<=0 or not Accounts.signed_in(c) or Accounts.session_busy(c) or progress(c).get("status")!="ACTIVE": return result
 	var day:=int(c.get("day",1))
 	var elo:=int(c.get("elo",650))
 	var s:=state(c)
 	var links: Dictionary=Work.profile(s,"you").get("partners",{})
+	var shortlist: Array=[]
+	var wanted:=clampi(limit,0,16)
+	if wanted==0: return result
 	for p in c.get("faceit_players",[]):
 		var owner:=str(p.get("id",""))
 		if Balance.skill_elo(float(p.get("skill",34.0)))<int(active["target"]) or not _helper_base_allowed(c,active,owner,day): continue
-		var id:=helper_slot(c,owner,elo)
-		if id.is_empty() or not _can_offer_helper(c,id): continue
+		var score:=float(rating(s,owner))+Work.affinity(links,owner)+float(posmod(hash(str(active["id"])+"/"+str(day)+"/"+owner),21))
+		shortlist.append({"id":owner,"score":score})
+	shortlist.sort_custom(func(a,b):return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
+	for entry in shortlist:
+		var owner:=str(entry["id"])
+		var id:=helper_slot(c,owner,elo,int(active["target"]))
+		if id.is_empty() or not _helper_available_now(c,id,owner,day): continue
 		result.append(id)
-	result.sort_custom(func(a,b):
-		var aa:=Accounts.owner_id(str(a))
-		var bb:=Accounts.owner_id(str(b))
-		var ar:=float(rating(s,aa))+Work.affinity(links,aa)
-		var br:=float(rating(s,bb))+Work.affinity(links,bb)
-		return ar>br if ar!=br else str(a)<str(b))
-	return result.slice(0,clampi(limit,0,16))
+		if result.size()>=wanted: break
+	return result
 
 static func invite_helper(c: Dictionary,id: String) -> bool:
 	return add_helper(c,id)
@@ -675,6 +681,8 @@ static func release_helper(c: Dictionary) -> bool:
 	var active: Dictionary=state(c)["active"]
 	var owner:=str(active.get("helper",""))
 	if owner.is_empty() or int(active.get("completed_maps",0))!=0 or int(active.get("ready_day",0))>0 or Accounts.session_busy(c) or actual_busy(c,owner): return false
+	var loan:=loan_account(c,active,"you")
+	if loan.is_empty() or int(loan["data"].get("matches",0))!=int(active.get("start_matches",0)): return false
 	for field in ["helper","helper_account","helper_uid","helper_since"]: active.erase(field)
 	return true
 
@@ -793,7 +801,7 @@ static func progress(c: Dictionary) -> Dictionary:
 	var reached := Terms.distance(active)>0 and done>=Terms.distance(active)
 	var status := "ACTIVE"
 	if not Policy.is_boost(active): status="SERVICE_REMOVED"
-	elif Moderation.banned(c,"you") or Moderation.banned(c,str(active["client"])) or (not str(active.get("helper","")).is_empty() and Moderation.banned(c,str(active["helper"]))): status="BANNED"
+	elif Moderation.banned(c,"you") or Moderation.banned(c,str(active["client"])) or (not str(active.get("helper","")).is_empty() and (Moderation.banned(c,str(active["helper"])) or Moderation.banned(c,str(active.get("helper_account",active["helper"]))))): status="BANNED"
 	elif int(active.get("ready_day",0))>0: status="READY"
 	elif not _partner_valid(c,active) or player_tier(c)=="T1" or (not str(active.get("helper","")).is_empty() and (worker_tier(c,Trade.person(c,str(active["helper"])))=="T1" or bool(Trade.person(c,str(active["helper"])).get("faceit_no_account",false)))): status="INELIGIBLE"
 	elif int(c.get("day",1))>int(active["deadline"]): status="EXPIRED"
@@ -813,7 +821,7 @@ static func record_match(c: Dictionary,result: Dictionary) -> void:
 	if not Ledger.unique_loan(state(c),active,"you") or Ledger.already_settled(state(c),active,"you") or not Ledger.match_belongs_to_loan(result,active,"you"): return
 	if Moderation.banned(c,"you"): return
 	var helper:=str(active.get("helper_account",""))
-	if not helper.is_empty() and not Ledger.duo_match(result,helper): return
+	if not helper.is_empty() and (not _partner_valid(c,active) or Moderation.banned(c,helper) or not Ledger.duo_match(result,helper)): return
 	# Preserve existing loans, their original escrow and already played maps.
 	if not active.has("completed_maps"):
 		active["completed_maps"]=maxi(0,int(c.get("matches",0))-int(active.get("start_matches",0))-1)
@@ -1029,12 +1037,12 @@ static func risk(c: Dictionary,contract: Dictionary,executor: String,day: int) -
 
 # A high-skilled worker may already own a lower-rated alternative account.
 # Choose one real, unlocked account at assignment; no account is generated.
-static func helper_slot(c: Dictionary,owner: String,elo: int) -> String:
+static func helper_slot(c: Dictionary,owner: String,elo: int,target: int=-1) -> String:
 	var p:=Trade.person(c,owner)
 	if p.is_empty() or bool(p.get("faceit_no_account",false)): return ""
 	var parties=load("res://scripts/npc_parties.gd")
 	var best:=""
-	var gap:=Duo.MAX_GAP+1
+	var best_score:=1000000
 	var slots: Array=[owner]
 	for alias in Accounts.aliases_for(c,owner): slots.append(str(alias["id"]))
 	for slot in slots:
@@ -1042,9 +1050,10 @@ static func helper_slot(c: Dictionary,owner: String,elo: int) -> String:
 		if a.is_empty() or Moderation.banned(c,str(slot),int(c.get("day",1))): continue
 		var rating_elo:=int(a["elo"])
 		var distance:=absi(rating_elo-elo)
-		if distance<gap and bool(parties.rating_compatible(elo,rating_elo)):
+		var score:=distance if target<0 else distance+absi(rating_elo-target)
+		if distance<=Duo.MAX_GAP and score<best_score and bool(parties.rating_compatible(elo,rating_elo)):
 			best=str(slot)
-			gap=distance
+			best_score=score
 	return best
 
 static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,helper: String,day: int,agreed_price: int=-1) -> bool:
@@ -1052,7 +1061,7 @@ static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,help
 	var s:=state(c)
 	var p:=Trade.person(c,helper)
 	var lead:=Trade.person(c,executor)
-	if lead.is_empty() or Trade.busy(c,helper) or helper_slot(c,helper,int(offer["start"])).is_empty(): return false
+	if lead.is_empty() or Trade.busy(c,helper) or helper_slot(c,helper,int(offer["start"]),int(offer["target"])).is_empty(): return false
 	var share:=helper_share(offer,agreed_price)
 	if share<=0: return false
 	var parties=load("res://scripts/npc_parties.gd")
@@ -1141,7 +1150,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	if terms.is_empty(): return false
 	var negotiated:=int(terms["quote"])
 	if negotiated>cost: return false
-	var partner_slot:=helper_slot(c,helper,int(offer["start"])) if not helper.is_empty() else ""
+	var partner_slot:=helper_slot(c,helper,int(offer["start"]),int(offer["target"])) if not helper.is_empty() else ""
 	if not helper.is_empty() and (not helper_allowed(c,offer,executor,helper,day,negotiated) or partner_slot.is_empty() or not Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer))): return false
 	var refund:=cost-negotiated
 	var capacity_curve:=npc_capacity(c,person,day,28,Terms.distance(offer))
@@ -1199,7 +1208,7 @@ static func npc_progress(c: Dictionary,active: Dictionary,day: int) -> String:
 	if a.is_empty(): return "MISSING"
 	if not Policy.is_boost(active): return "SERVICE_REMOVED"
 	var helper:=str(active.get("helper",""))
-	if Moderation.banned(c,executor,day) or Moderation.banned(c,str(active["client"]),day) or (not helper.is_empty() and Moderation.banned(c,helper,day)): return "BANNED"
+	if Moderation.banned(c,executor,day) or Moderation.banned(c,str(active["client"]),day) or (not helper.is_empty() and (Moderation.banned(c,helper,day) or Moderation.banned(c,str(active.get("helper_account",helper)),day))): return "BANNED"
 	if int(active.get("ready_day",0))>0: return "READY"
 	if not _partner_valid(c,active) or (not helper.is_empty() and (worker_tier(c,Trade.person(c,helper))=="T1" or bool(Trade.person(c,helper).get("faceit_no_account",false)))): return "INELIGIBLE"
 	if worker_tier(c,Trade.person(c,executor))=="T1": return "INELIGIBLE"
@@ -1217,7 +1226,7 @@ static func record_npc_match(c: Dictionary,record: Dictionary,match_id: String,d
 	if not Ledger.unique_loan(state(c),active,executor) or Ledger.already_settled(state(c),active,executor) or not Ledger.match_belongs_to_loan(result,active,executor): return
 	if Moderation.banned(c,executor,day) or worker_tier(c,Trade.person(c,executor))=="T1": return
 	var helper:=str(active.get("helper",""))
-	if not helper.is_empty() and not Duo.played(result,str(record["id"]),str(active.get("helper_account",helper))): return
+	if not helper.is_empty() and (not _partner_valid(c,active) or Moderation.banned(c,str(active.get("helper_account",helper)),day) or not Duo.played(result,str(record["id"]),str(active.get("helper_account",helper)))): return
 	# Account statistics are recorded once by the common match settlement.
 	Terms.record(active,match_id,delta,int(record["elo"]),day)
 

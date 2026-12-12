@@ -567,6 +567,7 @@ func _service_action(kind: String, token: String = "") -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
 	var old_slot:=Accounts.active_id(c)
 	var old_uid:=Trade.slot_uid(c,"you",old_slot)
+	var old_helper:=str(Service.state(c)["active"].get("helper_account",""))
 	var saver := host.get_node_or_null("/root/SaveManager")
 	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"stage_career"))
 	notice="Договор оформлен." if ok else "Операция недоступна: проверь срок, цель, слот и статус аккаунта."
@@ -574,6 +575,9 @@ func _service_action(kind: String, token: String = "") -> void:
 	if kind=="update_claim": notice="Заявленный ELO обновлён." if ok else "Не удалось изменить ELO: проверь свободный слот, очередь и активную работу бустером."
 	if kind in ["bid","bid_flexible"]: notice="Заказ получен." if ok else "Заявка не прошла: конкуренция, тариф или ограничения аккаунта."
 	if kind=="release_duo": notice="Партнёрство завершено до начала матчей." if ok else "После начала работы доли договора изменить нельзя."
+	if kind=="release_duo" and ok and not old_helper.is_empty():
+		var rules=load("res://scripts/faceit_rules.gd")
+		if not str(rules.party_reason(c,old_helper)).is_empty(): host.party_ids.erase(old_helper)
 	if kind in ["invite_duo","duo"]:
 		notice="Напарник принял условия. Собери пати во вкладке парного буста." if ok else "Исполнитель отказался от этой выплаты или недоступен. Повторное предложение в тот же день не изменит решение."
 	if ok:
