@@ -90,6 +90,11 @@ static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1)
 	if card.is_empty(): return ""
 	var s := state(c)
 	var serial := maxi(0,int(s.get("serial",0)))+1
+	# Generated history owns IDs 1..N even after moving out of hot maps.
+	# Never recycle those IDs if an older checkpoint has a stale serial.
+	var prehistory: Variant=c.get("world_prehistory")
+	if prehistory is Dictionary and int(prehistory.get("version",0))==2 and prehistory.get("maps") is Array:
+		serial=maxi(serial,prehistory["maps"].size()+1)
 	if serial%MAX_UNREFERENCED==0 and not bool(c.get("_world_generation_active",false)): prune(c)
 	while s["maps"].has(str(serial)) or ColdArchive.has_id(s,str(serial)): serial += 1
 	var id := str(serial)

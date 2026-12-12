@@ -5,6 +5,8 @@ const CombatInputSnapshot = preload("res://scripts/match_input_snapshot.gd")
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 
 const Snapshot = preload("res://scripts/news_event_snapshot.gd")
+const ScoreRules = preload("res://scripts/match_score_rules.gd")
+const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 const AntiCheat=preload("res://scripts/faceit_anticheat.gd")
@@ -81,8 +83,8 @@ func _execute(index: int) -> void:
 # Compact completed wave results immediately. Never retain all full ledgers
 # for a multi-wave generation batch; only detailed callers request them.
 func _store_result(index: int,result: Dictionary) -> void:
-	if not _valid_result(result): return
 	var item: Dictionary=_jobs[index]
+	if not _valid_result(result) or not _matches_job(result,item): return
 	var output: Dictionary = result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"], "chemistry_evidence":result.get("chemistry_evidence",[]), "anticheat_evidence":result.get("anticheat_evidence",{}), "lobby":{"chemistry":result.get("lobby",{}).get("chemistry",{})}}
 	# Keep explicit solo-only lobbies distinct from unavailable party history.
 	if not _detailed:
@@ -204,18 +206,53 @@ func run_cooperative(jobs: Array, tree: SceneTree, detailed: bool = false) -> Ar
 		await Scheduler.run_cooperative(Callable(self,"_retry_missing"),_retry_indices.size(),_workers(),tree,Scheduler.WORLD,"Retry NPC matches")
 	return _collect(false)
 
+# A compact result is published only after the actual engine completed a
+# legal full map. Reject incomplete or mismatched worker/GPU results; the
+# existing missing-index path retries the original job, never a fake score.
 static func _valid_result(result: Dictionary) -> bool:
-	for key in ["won","map","our_score","enemy_score","elo_delta","scoreboard","rounds","engine_version","mvp"]:
-		if not result.has(key):
-			return false
-	if not result["scoreboard"] is Array or result["scoreboard"].size()!=10 or not result["rounds"] is Array or result["rounds"].is_empty():
-		return false
-	if int(result["our_score"])+int(result["enemy_score"])!=result["rounds"].size():
-		return false
+	for key in ["won","map","our_score","enemy_score","elo_delta","scoreboard","rounds","engine_version","mvp","mvp_index","overtime_rules_version","round_balance_model","rating_model_version"]:
+		if not result.has(key): return false
+	if not result["scoreboard"] is Array or result["scoreboard"].size()!=10 or not result["rounds"] is Array or result["rounds"].is_empty(): return false
+	if not RatingV2.valid_count(result["our_score"],1000000.0) or not RatingV2.valid_count(result["enemy_score"],1000000.0): return false
+	if not RatingV2.valid_count(result["overtime_rules_version"],float(ScoreRules.CURRENT)) or int(result["overtime_rules_version"])<ScoreRules.LEGACY: return false
+	if not RatingV2.valid_count(result["mvp_index"],9.0) or not result["won"] is bool or not result["mvp"] is String or str(result["mvp"]).is_empty(): return false
+	var delta: Variant=result["elo_delta"]
+	if not (delta is int or delta is float) or not is_finite(float(delta)) or float(delta)!=floorf(float(delta)): return false
+	var a:=int(result["our_score"])
+	var b:=int(result["enemy_score"])
+	var version:=int(result["overtime_rules_version"])
+	if a+b!=result["rounds"].size() or not ScoreRules.finished(a,b,version) or result["won"]!=(a>b): return false
+	var replay_a:=0
+	var replay_b:=0
+	for round_row in result["rounds"]:
+		if not round_row is Dictionary or ScoreRules.finished(replay_a,replay_b,version): return false
+		match round_row.get("winner"):
+			"YOU": replay_a+=1
+			"OPPONENT": replay_b+=1
+			_: return false
+		if round_row.get("our_score")!=replay_a or round_row.get("enemy_score")!=replay_b: return false
+	if replay_a!=a or replay_b!=b: return false
+	var ids: Dictionary={}
+	var sides: Array[int]=[0,0]
 	for row in result["scoreboard"]:
-		if not row is Dictionary:
-			return false
-		for field in ["id","team","role","kills","deaths","assists","damage","headshots","kas","multi","rating"]:
-			if not row.has(field):
-				return false
+		if not row is Dictionary or not row.get("id") is String or str(row["id"]).is_empty() or ids.has(row["id"]): return false
+		if not RatingV2.valid_count(row.get("team"),1.0) or not row.get("role") is String or not RatingV2.valid_number(row.get("rating")): return false
+		for field in ["kills","deaths","assists","damage","headshots","kas","multi"]:
+			if not RatingV2.valid_number(row.get(field)): return false
+		ids[row["id"]]=true
+		sides[int(row["team"])]+=1
+	return sides==[5,5]
+
+static func _matches_job(result: Dictionary,item: Dictionary) -> bool:
+	if result.get("map")!=item.get("map"): return false
+	var lobby: Dictionary=item.get("lobby",{})
+	var expected: Dictionary={}
+	for side in range(2):
+		var team: Array=lobby.get("ours" if side==0 else "theirs",[])
+		if team.size()!=5: return false
+		for person in team:
+			if not person is Dictionary or not person.get("id") is String or expected.has(person["id"]): return false
+			expected[person["id"]]=side
+	for row in result["scoreboard"]:
+		if expected.get(row["id"],-1)!=int(row["team"]): return false
 	return true

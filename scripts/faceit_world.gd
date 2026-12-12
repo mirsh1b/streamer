@@ -1629,6 +1629,13 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 		if not conflict.is_empty():
 			BackgroundIdentity.preserve(career,jobs[n],result,day,conflict)
 			continue
+		var job_lobby: Dictionary=jobs[n].get("lobby",{})
+		if job_lobby.has("match_start") and result.get("lobby") is Dictionary and not result["lobby"].has("match_start"): result["lobby"]["match_start"]=job_lobby["match_start"]
+		var started_at: Variant=job_lobby.get("match_start",result.get("lobby",{}).get("match_start",-1))
+		var match_id := MatchArchive.record(career,result,day)
+		if match_id.is_empty():
+			BackgroundIdentity.preserve(career,jobs[n],result,day,"ARCHIVE_RECORD_REJECTED")
+			continue
 		var a: Array = group.slice(0, 5)
 		var b: Array = group.slice(5, 10)
 		var won := bool(result["won"])
@@ -1643,10 +1650,6 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 			Life.party_match(career,{"ours":a,"theirs":b,"party_groups":group_parties[n]},won,rng,persons,day)
 		var report_rows := {}
 		var rounds := int(result["round_count"])
-		var job_lobby: Dictionary=jobs[n].get("lobby",{})
-		if job_lobby.has("match_start") and result.get("lobby") is Dictionary and not result["lobby"].has("match_start"): result["lobby"]["match_start"]=job_lobby["match_start"]
-		var started_at: Variant=job_lobby.get("match_start",result.get("lobby",{}).get("match_start",-1))
-		var match_id := MatchArchive.record(career,result,day)
 		var news_card := NewsSnapshot.match_card(result) if day>0 and result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
 		for row in result["scoreboard"]:
 			var entry: Dictionary = row.duplicate()
@@ -1835,6 +1838,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		by_id={}
 		for p in career["faceit_players"]:
 			by_id[p["id"]] = p
+	if not Batch._valid_result(result): return false
 	var delta := int(result["elo_delta"])
 	var teams := [[], []]
 	var records := {}
@@ -1852,10 +1856,12 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		records[owner] = record
 		teams[int(row["team"])].append(record)
 	if teams[0].size()!=5 or teams[1].size()!=5: return false
-	var deltas := Balance.npc_deltas(teams[0], teams[1], delta)
-	Generations.recycle_win(career,deltas,teams[0] if delta>0 else teams[1])
 	if actual_started_at>=0 and result.get("lobby") is Dictionary and not result["lobby"].has("match_start"): result["lobby"]["match_start"]=actual_started_at
 	var match_id := MatchArchive.record(career,result,day,end_minute if end_minute>=0 else int(career.get("calendar",{}).get("minute",-1)))
+	# No Elo recycling, progress or statistics without a real archived map.
+	if match_id.is_empty(): return false
+	var deltas := Balance.npc_deltas(teams[0], teams[1], delta)
+	Generations.recycle_win(career,deltas,teams[0] if delta>0 else teams[1])
 	var news_card := NewsSnapshot.match_card(result) if result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
 	var recorded_times:=MatchDate.stamps(career.get("profile_match_archive",{}).get("maps",{}).get(match_id,{}))
 	if not news_card.is_empty(): news_card.merge(recorded_times,true)

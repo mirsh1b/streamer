@@ -222,7 +222,8 @@ func reconcile_restored_rooms(career: Dictionary) -> void:
 			abandoned.append(game)
 			if not claimed_rooms.has(room_id): _forget_engine(room_id)
 	s["active"] = valid
-	s["recovery_rooms"] = abandoned.slice(maxi(0,abandoned.size()-20))
+	# Recovery evidence is not a recent-match UI list. Never discard it.
+	s["recovery_rooms"] = abandoned
 	var daily: Dictionary = s["daily_completed"]
 	for key in daily.keys():
 		if not daily[key] is Dictionary:
@@ -647,8 +648,11 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 					if not World.settle_live(career,match_engine.result,played_day,end_minute,settlement_index,int(game.get("started_at",Activity.LifeTime.NONE))):
 						# Preserve the room for diagnosis rather than count an unapplied result.
 						var recovery: Array = Schema.dictionary_rows(s.get("recovery_rooms",[]))
-						recovery.append(game)
-						s["recovery_rooms"] = recovery.slice(maxi(0,recovery.size()-20))
+						var rejected:=game.duplicate(true)
+						rejected["recovery_result"]=match_engine.result.duplicate(true)
+						rejected["recovery_reason"]="LIVE_SETTLEMENT_REJECTED"
+						recovery.append(rejected)
+						s["recovery_rooms"] = recovery
 						active.erase(game)
 						_forget_engine(str(game["id"]))
 						continue
