@@ -6653,16 +6653,28 @@ func _calendar_dashboard_bar(parent: Control, ink: Color) -> ProgressBar:
 func _calendar_dashboard_metric(parent: Control, key: String, caption: String, ink: Color = Color("#e8f1ff")) -> void:
 	var tile := _calendar_dashboard_card(parent,Color("#142235"),Color("#2a405a"),128)
 	_calendar_dashboard_text(tile,caption,12,Color("#a3b8d2"))
-	calendar_dashboard[key]=_calendar_dashboard_text(tile,"—",21,ink,true)
+	var value := _calendar_dashboard_text(tile,"—",21,ink,true)
+	if key!="state": value.autowrap_mode=TextServer.AUTOWRAP_OFF
+	calendar_dashboard[key]=value
 
 func _calendar_dashboard_condition(parent: Control, key: String, caption: String, ink: Color) -> ProgressBar:
 	var heading := HBoxContainer.new()
-	heading.add_theme_constant_override("separation",8)
+	heading.custom_minimum_size.y=44
+	heading.add_theme_constant_override("separation",12)
 	parent.add_child(heading)
 	var title := _calendar_dashboard_text(heading,caption,14,Color("#dbe8f8"),true)
-	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	calendar_dashboard[key]=_calendar_dashboard_text(heading,"—",18,ink,true)
-	var bar := _calendar_dashboard_bar(parent,ink)
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
+	title.custom_minimum_size.x=124
+	title.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var bar := _calendar_dashboard_bar(heading,ink)
+	bar.custom_minimum_size=Vector2(45,12)
+	bar.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var value := _calendar_dashboard_text(heading,"—",19,ink,true)
+	value.autowrap_mode=TextServer.AUTOWRAP_OFF
+	value.custom_minimum_size.x=44
+	value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	value.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	calendar_dashboard[key]=value
 	calendar_dashboard[key+"_bar"]=bar
 	return bar
 
@@ -6678,6 +6690,7 @@ func _calendar_dashboard_action(parent: Control, caption: String, callback: Call
 	button.add_theme_stylebox_override("normal",_calendar_dashboard_skin(fill,edge,10))
 	button.add_theme_stylebox_override("hover",_calendar_dashboard_skin(fill.lightened(0.15),accent if primary else Color("#87b8ef"),10))
 	button.add_theme_stylebox_override("pressed",_calendar_dashboard_skin(fill.darkened(0.2),edge,10))
+	button.add_theme_stylebox_override("hover_pressed",_calendar_dashboard_skin(fill.darkened(0.12),edge,10))
 	button.add_theme_stylebox_override("disabled",_calendar_dashboard_skin(Color("#172334"),Color("#2b3d51"),10))
 	var focus := _calendar_dashboard_skin(Color.TRANSPARENT,Color("#a6cfff"),0)
 	focus.draw_center=false
@@ -6705,29 +6718,41 @@ func _build_calendar_dashboard(parent: Control, s: Dictionary) -> void:
 	calendar_progress_label=_calendar_dashboard_text(date,"",13,Color("#a9c7e9"),true)
 	var energy := _calendar_dashboard_card(top,Color("#142b45"),Color("#3a79ad"),278)
 	_calendar_dashboard_text(energy,"ЭНЕРГИЯ" if ru else "ENERGY",13,Color("#9acaff"),true)
-	calendar_dashboard["energy"]=_calendar_dashboard_text(energy,"",28,Color("#eaf5ff"),true)
-	calendar_energy_bar=_calendar_dashboard_bar(energy,Color("#50b7f5"))
+	var energy_row := HBoxContainer.new()
+	energy_row.add_theme_constant_override("separation",16)
+	energy_row.custom_minimum_size.y=48
+	energy.add_child(energy_row)
+	var energy_value := _calendar_dashboard_text(energy_row,"",28,Color("#eaf5ff"),true)
+	energy_value.autowrap_mode=TextServer.AUTOWRAP_OFF
+	energy_value.custom_minimum_size.x=124
+	energy_value.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	calendar_dashboard["energy"]=energy_value
+	calendar_energy_bar=_calendar_dashboard_bar(energy_row,Color("#50b7f5"))
+	calendar_energy_bar.custom_minimum_size=Vector2(65,14)
+	calendar_energy_bar.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	var body := _calendar_dashboard_flow(root)
-	var physical := _calendar_dashboard_card(body,Color("#142235"),Color("#2d435f"),278)
+	var physical := _calendar_dashboard_card(body,Color("#142235"),Color("#2d435f"),320)
 	calendar_condition_label=_calendar_dashboard_text(physical,"ФОРМА И СОСТОЯНИЕ" if ru else "FORM & CONDITION",16,Color("#e8f1ff"),true)
 	calendar_condition_label.name="CalendarCondition"
 	_calendar_dashboard_condition(physical,"form","Форма" if ru else "Form",Color("#82c5ff"))
 	calendar_fatigue_bar=_calendar_dashboard_condition(physical,"fatigue","Усталость" if ru else "Fatigue",Color("#f27c83"))
 	_calendar_dashboard_condition(physical,"confidence","Уверенность" if ru else "Confidence",Color("#ac9af4"))
 	var recovery := VBoxContainer.new()
-	recovery.custom_minimum_size.x=278
+	recovery.custom_minimum_size.x=320
 	recovery.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	recovery.add_theme_constant_override("separation",9)
 	body.add_child(recovery)
 	var warning := _calendar_dashboard_card(recovery,Color("#252334"),Color("#75505a"))
-	calendar_dashboard["strain_panel"]=warning.get_parent()
+	var warning_panel := warning.get_parent() as PanelContainer
+	warning_panel.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	calendar_dashboard["strain_panel"]=warning_panel
 	_calendar_dashboard_text(warning,"НАКОПЛЕННАЯ НАГРУЗКА" if ru else "ACCUMULATED LOAD",13,Color("#c1cee0"),true)
 	calendar_strain_meter=RecoveryMeter.build(self,warning,Form.ensure(career),true)
 	calendar_strain_meter.name="CalendarStrain"
 	var strain_bar := calendar_strain_meter.get_node("StrainBar") as ProgressBar
 	strain_bar.custom_minimum_size.y=12
 	var strain_reading := calendar_strain_meter.get_node("StrainReading") as Label
-	strain_reading.add_theme_font_size_override("font_size",17)
+	strain_reading.add_theme_font_size_override("font_size",18)
 	var effects := _calendar_dashboard_flow(recovery)
 	_calendar_dashboard_metric(effects,"penalty","Штраф к OVR" if ru else "OVR penalty",Color("#f27c83"))
 	_calendar_dashboard_metric(effects,"floor","Минимум усталости" if ru else "Fatigue floor")
@@ -6786,7 +6811,9 @@ func _refresh_calendar_dashboard(s: Dictionary, settled_date: bool = true) -> vo
 		var ink := RecoveryMeter.tint(strain)
 		if panel.get_meta("calendar_strain_tint",Color.TRANSPARENT)!=ink:
 			panel.set_meta("calendar_strain_tint",ink)
-			panel.add_theme_stylebox_override("panel",_calendar_dashboard_skin(Color("#142235").lerp(ink,0.13),Color("#35465d").lerp(ink,0.65),12))
+			var skin := _calendar_dashboard_skin(Color("#142235").lerp(ink,0.13),Color("#35465d").lerp(ink,0.65),12)
+			skin.border_width_left=3
+			panel.add_theme_stylebox_override("panel",skin)
 
 func _build_calendar() -> void:
 	planner_day = clampi(planner_day,int(career["day"]),Calendar.Dates.month_bounds(int(career["day"])).y)
