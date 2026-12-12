@@ -2272,6 +2272,7 @@ func _offer_action(button: Button,primary: bool) -> void:
 
 func _build_match_offer_dialog(dialog: ConfirmationDialog,width: int) -> Dictionary:
 	dialog.name="FaceitMatchOffer"
+	var short_screen := get_viewport_rect().size.y<760.0
 	dialog.borderless=true
 	dialog.unresizable=true
 	dialog.title=_t("FACEIT · MATCH FOUND")
@@ -2291,7 +2292,7 @@ func _build_match_offer_dialog(dialog: ConfirmationDialog,width: int) -> Diction
 	frame.add_theme_stylebox_override("panel",body_style)
 	dialog.add_child(frame)
 	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation",12)
+	layout.add_theme_constant_override("separation",8 if short_screen else 12)
 	frame.add_child(layout)
 
 	var brand_row := HBoxContainer.new()
@@ -2321,7 +2322,9 @@ func _build_match_offer_dialog(dialog: ConfirmationDialog,width: int) -> Diction
 	intro.add_theme_constant_override("separation",4)
 	hero.add_child(intro)
 	intro.add_child(_label("ЦЕНТРАЛЬНАЯ ЕВРОПА",12,Color("#ff7733"),true))
-	intro.add_child(_label("МАТЧ НАЙДЕН",34 if width>=660 else 25,TEXT,true))
+	var headline := _label("МАТЧ НАЙДЕН",34 if width>=660 else 25,TEXT,true)
+	headline.add_theme_font_size_override("font_size",34 if width>=660 else 25)
+	intro.add_child(headline)
 	intro.add_child(_label("5V5  ·  "+MatchFormat.label(),14,MUTED,true))
 	var timer_card := PanelContainer.new()
 	timer_card.custom_minimum_size=Vector2(100 if width>=660 else 72,78)
@@ -2411,11 +2414,26 @@ func _build_match_offer_dialog(dialog: ConfirmationDialog,width: int) -> Diction
 	for index in range(FaceitRules.MAPS.size()):
 		var map_name: String=FaceitRules.MAPS[index]
 		var vote_card := MatchmakingDesign.map_card(voting,map_name,VisualAssets.map_art(map_name),choose.bind(index),true)
-		vote_card.custom_minimum_size=Vector2(92,176 if width>=800 else 138)
+		vote_card.custom_minimum_size=Vector2(92,128 if short_screen else (176 if width>=800 else 138))
 		vote_cards.append(vote_card)
 	choose.call(vote_map.selected)
 	_offer_divider(layout)
 	return {"frame":frame,"countdown":countdown,"timer_bar":timer_bar}
+
+# ConfirmationDialog expands to its real minimum after layout. Recenter
+# after that expansion, rather than centering the temporary 1px height.
+func _show_match_offer_dialog(dialog: ConfirmationDialog,width: int) -> void:
+	var yes := dialog.get_ok_button()
+	var no := dialog.get_cancel_button()
+	_offer_action(yes,true)
+	_offer_action(no,false)
+	yes.custom_minimum_size.x=240
+	no.custom_minimum_size.x=136
+	dialog.popup_centered(Vector2i(width,1))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(dialog) or not dialog.visible: return
+	dialog.move_to_center()
 
 func _offer_match(token: int) -> void:
 	SharedQueue.reserve_human(career,pending_lobby,false)
@@ -2434,9 +2452,7 @@ func _offer_match(token: int) -> void:
 	accept_dialog.canceled.connect(func():
 		if token==queue_generation: _decline_match())
 	add_child(accept_dialog)
-	_offer_action(accept_dialog.get_ok_button(),true)
-	_offer_action(accept_dialog.get_cancel_button(),false)
-	accept_dialog.popup_centered(Vector2i(width,1))
+	_show_match_offer_dialog(accept_dialog,width)
 	MatchmakingDesign.play_match_found(self)
 	if animate_pages: MatchmakingDesign.animate_match_offer(frame)
 	for remaining in range(ACCEPT_SECONDS, 0, -1):
