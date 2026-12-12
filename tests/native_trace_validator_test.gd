@@ -8,16 +8,18 @@ func _initialize() -> void:
 		PackedFloat64Array([1,2,1,-1,-1,2,2,5,-1,-1,0,0,-1,1,5,0,6,1,41,-1,1,1,5,-1,8,0,0,4,-1,-1,-1,0,0,-1]),
 		PackedFloat64Array([0,1,1,-1,-1,3,3,2,-1,-1,0,0,-1]),
 		PackedFloat64Array([0,3,0,-1,-1,-1,7,-1,-1,-1,0,0,-1]),
-		PackedFloat64Array([1,2,1,-1,-1,10,2,5,-1,-1,0,0,-1,4,-1,-1,-1,0,0,-1]),
-		PackedFloat64Array([1,2,1,-1,-1,11,2,5,-1,-1,0,0,-1,4,-1,-1,-1,0,0,-1]),
+		PackedFloat64Array([1,2,1,-1,-1,8,2,5,-1,-1,0,0,-1,4,-1,-1,-1,0,0,-1]),
+		PackedFloat64Array([1,2,1,-1,-1,9,2,5,-1,-1,0,0,-1,4,-1,-1,-1,0,0,-1]),
 		PackedFloat64Array([0,3,0,-1,-1,-1,8,6,1,-1,16,19,-1,7,-1,-1,-1,0,0,-1])]
-	var too_late := PackedFloat64Array([1,2,1,-1,-1,12,2,5,-1,-1,0,0,-1,4,-1,-1,-1,0,0,-1])
-	assert(not Bridge._valid(too_late))
-	assert(ClassDB.class_call_static(&"NRNativeRoundV1",&"validate_trace",too_late)==0)
+	# The current lethal-duel rules cap the planting step at 9.
+	for late in [10,11,12]:
+		var too_late := PackedFloat64Array([1,2,1,-1,-1,late,2,5,-1,-1,0,0,-1,4,-1,-1,-1,0,0,-1])
+		assert(not Bridge._valid(too_late))
+		assert(ClassDB.class_call_static(&"NRNativeRoundV1",&"validate_trace",too_late)==0)
 	var bad_return_fire := PackedFloat64Array([0,3,0,-1,-1,-1,9,6,1,-1,16,0,-1])
 	assert(not Bridge._valid(bad_return_fire))
 	assert(ClassDB.class_call_static(&"NRNativeRoundV1",&"validate_trace",bad_return_fire)==0)
-	var checked := 2
+	var checked := 4
 	for trace in traces:
 		assert(Bridge._valid(trace))
 		assert(ClassDB.class_call_static(&"NRNativeRoundV1",&"validate_trace",trace)==1)

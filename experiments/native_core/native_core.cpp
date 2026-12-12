@@ -4,7 +4,6 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
-#include <string>
 #include <string_view>
 #include <initializer_list>
 #include "cpu_dispatch.inc"
@@ -48,6 +47,25 @@ uint32_t append_decimal(uint32_t h,uint32_t value){
     return append_hash(h,std::string_view(at,static_cast<size_t>(end-at)));
 }
 uint32_t day_prefix(uint32_t h,int day){return append_decimal(h*33u+'/',static_cast<uint32_t>(day))*33u+'/';}
+// DJB2 continuation for a fixed suffix is affine modulo 2^32:
+// append(h,s) == h * 33^s.size() + append(0,s).
+// Compute immutable salts once, not once per candidate in a ranked batch.
+struct HashSuffix {
+    uint32_t scale=1,offset=0;
+    constexpr uint32_t apply(uint32_t h) const {return h*scale+offset;}
+    constexpr HashSuffix then(HashSuffix next) const {
+        return {scale*next.scale,offset*next.scale+next.offset};
+    }
+};
+constexpr HashSuffix suffix(std::string_view s){
+    HashSuffix result{};
+    for(unsigned char c:s){result.scale*=33u;result.offset=result.offset*33u+c;}
+    return result;
+}
+HashSuffix decimal_suffix(uint32_t value){
+    const auto offset=append_decimal(0,value);
+    return {append_decimal(1,value)-offset,offset};
+}
 uint32_t mix(uint32_t x){x=(x^(x>>16))*0x45d9f3bu;x=(x^(x>>16))*0x45d9f3bu;return x^(x>>16);}
 int roll(uint32_t h,std::string_view s,int mod){return int(mix(append_hash(h,s))%uint32_t(mod));}
 // Write directly into the newly allocated Godot result. Never expose a
@@ -66,11 +84,24 @@ struct PackedOutput {
 // Candidate masks are compact, and every candidate adds selected weights in
 // the original index order. SIMD lanes are independent candidates, not a
 // horizontal sum; therefore floating-point rounding and tie order are kept.
-int balance_scalar(const uint16_t *masks,size_t count,const double *weights,int nr,double fixed,double total) {
+// Consume set bits from least to most significant; the selected-player
+// addition order is unchanged, with no branches for unselected players.
+double selected_sum(unsigned mask,const double *weights,double sum){
+#if defined(__GNUC__) || defined(__clang__)
+    while(mask){
+        const unsigned j=static_cast<unsigned>(__builtin_ctz(mask));
+        sum+=weights[j];mask&=mask-1;
+    }
+#else
+    for(unsigned j=0;mask;++j,mask>>=1)if(mask&1u)sum+=weights[j];
+#endif
+    return sum;
+}
+int balance_scalar(const uint16_t *masks,size_t count,const double *weights,double fixed,double total) {
     double best=std::numeric_limits<double>::infinity();int chosen=-1;
     for(size_t i=0;i<count;++i) {
-        double sum=fixed;const unsigned mask=masks[i];
-        for(int j=0;j<nr;++j)if(mask&(1u<<j))sum+=weights[j];
+        const unsigned mask=masks[i];
+        const double sum=selected_sum(mask,weights,fixed);
         const double gap=std::abs(2.0*sum-total);
         if(gap<best){best=gap;chosen=int(mask);}
     }
@@ -101,8 +132,8 @@ int balance_avx2(const uint16_t *masks,size_t count,const double *weights,int nr
         for(size_t lane=0;lane<4;++lane)if(gaps[lane]<best){best=gaps[lane];chosen=masks[i+lane];}
     }
     for(;i<count;++i) {
-        double sum=fixed;const unsigned mask=masks[i];
-        for(int j=0;j<nr;++j)if(mask&(1u<<j))sum+=weights[j];
+        const unsigned mask=masks[i];
+        const double sum=selected_sum(mask,weights,fixed);
         const double gap=std::abs(2.0*sum-total);
         if(gap<best){best=gap;chosen=int(mask);}
     }
@@ -155,7 +186,7 @@ bool balance(const double *p,int64_t n,PackedOutput&out){
     if(avx2&&count>=32)chosen=balance_avx2(masks,count,weights,nr,fixed_sum,total);
     else
 #endif
-    chosen=balance_scalar(masks,count,weights,nr,fixed_sum,total);
+    chosen=balance_scalar(masks,count,weights,fixed_sum,total);
     if(chosen<0)return false;
     for(int j=0;j<nf;++j)out.push_back(fixed[j]);
     for(int j=0;j<nr;++j)if(chosen&(1<<j))out.push_back(rest[j]);
@@ -171,18 +202,21 @@ bool ranked(const double*p,int64_t n,PackedOutput&out){
     const bool weekend=(day%7)>=5; // Tuesday on day 1; Sunday=6, Monday=0.
     const double hour=double(minute)/60.0;
     const double peak=std::exp(-std::pow((hour-19.5)/5.5,2.0));
-    const auto daily="/"+std::to_string(day)+"/mode/FACEIT";
-    const auto arrival="/"+std::to_string(day)+"/ranked-arrival/"+std::to_string(minute/15);
+    constexpr auto origin=suffix("/0/mode/FACEIT");
+    constexpr auto weekend_salt=suffix("/weekend-interest");
+    const auto date=suffix("/").then(decimal_suffix(static_cast<uint32_t>(day)));
+    const auto daily=date.then(suffix("/mode/FACEIT"));
+    const auto arrival=date.then(suffix("/ranked-arrival/")).then(decimal_suffix(static_cast<uint32_t>(minute/15)));
     const double bases[]={16,20,25,38,35,28,31,24,22,15}; // T1,T2,T3,GRINDER,TALENT,SEMI_PRO,STREAMER,STUDENT,CASUAL,VETERAN
     for(int64_t i=2;i<n;i+=4){
         if(!integer(p[i],0,4294967295.0)||!integer(p[i+1],0,9)||!flag(p[i+2])||!flag(p[i+3]))return false;
         auto h=uint32_t(p[i]);int kind=int(p[i+1]);
-        double interest=0.60+0.004*double(roll(h,"/0/mode/FACEIT",101))+0.006*double(roll(h,daily,101));
-        double wi=1.0;if(weekend){double base=kind<3?1.25:((kind==3||kind==4||kind==6)?1.45:1.70);wi=base+double((uint64_t(append_hash(h,"/weekend-interest"))*1103515245ull+12345ull)%31ull)/100.0;}
+        double interest=0.60+0.004*double(mix(origin.apply(h))%101u)+0.006*double(mix(daily.apply(h))%101u);
+        double wi=1.0;if(weekend){double base=kind<3?1.25:((kind==3||kind==4||kind==6)?1.45:1.70);wi=base+double((uint64_t(weekend_salt.apply(h))*1103515245ull+12345ull)%31ull)/100.0;}
         double chance=bases[kind]*(0.50+0.65*peak)*interest*wi;
         if(p[i+2])chance*=1.6;
         if(p[i+3])chance*=1.35;
-        out.push_back(roll(h,arrival,100)<std::clamp(int(std::round(chance)),3,85)?1.0:0.0);
+        out.push_back(int(mix(arrival.apply(h))%100u)<std::clamp(int(std::round(chance)),3,85)?1.0:0.0);
     }
     return true;
 }
@@ -329,7 +363,7 @@ void call_growth_dict(void*,GDExtensionClassInstancePtr,const GDExtensionConstVa
     Value attrs(DICT,args[0]),caps(DICT,args[1]),params(F64,args[2]);
     if(size(params.ptr())!=8){finish();return;}
     auto p=f_index(params.ptr(),0);
-    for(int i=0;i<8;++i)if(!std::isfinite(p[i])||std::abs(p[i])>1e9){finish();return;}
+    if(!p||!nr_cpu::bounded(p,8,1e9)){finish();return;}
     if(p[0]<=0||p[1]<0||p[2]<0||p[3]<0||p[4]<0||!integer(p[7],0,1023)){finish();return;}
     int mask=int(p[7]);std::array<double,20> out{};
     for(int i=0;i<10;++i){double weight=(mask&(1<<i))?1.0:p[6];if(weight<=0){out[2*i]=-1.0;continue;}

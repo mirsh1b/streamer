@@ -17,8 +17,13 @@
 namespace nr_cpu {
 using FiniteCheck = bool (*)(const double *, size_t);
 using BoundedCheck = bool (*)(const double *, size_t, double);
+using IntegralCheck = bool (*)(const double *, size_t, double, double);
 bool bounded_scalar(const double *x,size_t n,double limit) {
     for(size_t i=0;i<n;++i) if(!std::isfinite(x[i]) || std::abs(x[i])>limit) return false;
+    return true;
+}
+bool integral_scalar(const double *x,size_t n,double lo,double hi) {
+    for(size_t i=0;i<n;++i)if(!std::isfinite(x[i])||x[i]<lo||x[i]>hi||std::trunc(x[i])!=x[i])return false;
     return true;
 }
 bool finite_scalar(const double *x,size_t n) {
@@ -68,15 +73,33 @@ bool bounded_avx2(const double *x,size_t n,double limit) {
     }
     return bounded_scalar(x+i,n-i,limit);
 }
+__attribute__((target("avx2"),noinline))
+bool integral_avx2(const double *x,size_t n,double lo,double hi) {
+    const auto lower=_mm256_set1_pd(lo),upper=_mm256_set1_pd(hi);
+    size_t i=0;
+    for(;n-i>=4;i+=4){
+        const auto v=_mm256_loadu_pd(x+i);
+        const auto rounded=_mm256_round_pd(v,_MM_FROUND_TO_ZERO|_MM_FROUND_NO_EXC);
+        // Ordered comparisons reject NaN; finite bounds reject infinities.
+        const auto valid=_mm256_and_pd(_mm256_and_pd(_mm256_cmp_pd(v,lower,_CMP_GE_OQ),
+                         _mm256_cmp_pd(v,upper,_CMP_LE_OQ)),_mm256_cmp_pd(v,rounded,_CMP_EQ_OQ));
+        if(_mm256_movemask_pd(valid)!=15)return false;
+    }
+    return integral_scalar(x+i,n-i,lo,hi);
+}
 #endif
 bool avx2_enabled() {
-    const char *force=std::getenv("NR_NATIVE_FORCE_SCALAR");
-    if(force && std::strcmp(force,"1")==0) return false;
+    // All dispatchers in one module share a single immutable decision.
+    static const bool enabled=[](){
+        const char *force=std::getenv("NR_NATIVE_FORCE_SCALAR");
+        if(force&&std::strcmp(force,"1")==0)return false;
 #if (defined(__GNUC__) || defined(__clang__)) && defined(__x86_64__)
-    __builtin_cpu_init();
-    if(__builtin_cpu_supports("avx2")) return true;
+        __builtin_cpu_init();
+        if(__builtin_cpu_supports("avx2"))return true;
 #endif
-    return false;
+        return false;
+    }();
+    return enabled;
 }
 FiniteCheck select_finite() {
 #if (defined(__GNUC__) || defined(__clang__)) && defined(__x86_64__)
@@ -102,6 +125,18 @@ bool finite(const double *x,size_t n) {
     if(n<4)return finite_scalar(x,n);
     static const FiniteCheck fn=select_finite();
     return fn(x,n);
+}
+IntegralCheck select_integral(){
+#if (defined(__GNUC__) || defined(__clang__)) && defined(__x86_64__)
+    if(avx2_enabled())return integral_avx2;
+#endif
+    return integral_scalar;
+}
+bool integral(const double *x,size_t n,double lo,double hi){
+    if(!std::isfinite(lo)||!std::isfinite(hi)||lo>hi)return false;
+    if(n<4)return integral_scalar(x,n,lo,hi);
+    static const IntegralCheck fn=select_integral();
+    return fn(x,n,lo,hi);
 }
 unsigned cpu_budget() {
     unsigned n=std::max(1u,std::thread::hardware_concurrency());

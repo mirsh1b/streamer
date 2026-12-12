@@ -55,6 +55,7 @@ def main():
             run(test, marker)
         run("npc_party_balance_exact_test", "PASS exact 2400 party balance cases", scalar=True)
         run("native_round_exact_test", "PASS exact native complete combat", scalar=True)
+        run("native_trace_validator_test", "PASS exact native trace validation", scalar=True)
     print("PASS all integrated native and GDScript fallback checks")
 
 
