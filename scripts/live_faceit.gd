@@ -31,6 +31,9 @@ var parallel_rounds := true
 var dedicated_coordinator := false
 var round_worker_limit := 0
 var simulators: Dictionary = {}
+# Detached, last-settled views used by UI while a private engine is in flight.
+var _round_views: Dictionary = {}
+var _restoring_ids: Dictionary = {}
 
 # Only independent, already initialized engines enter the worker pool. No
 # scene, career, shared queue or persisted room is touched by these tasks.
@@ -80,6 +83,20 @@ func _play_round_group(engines: Array, workers: int) -> void:
 			if not sim.finished: sim.play_round()
 
 
+
+# These copies are UI-only; worker RNG, equipment and round state remain
+# inside the original engine. UI cannot accidentally mutate worker results.
+func _play_round_group_cooperative(games: Array,offset: int,engines: Array,workers: int,tree: SceneTree) -> void:
+	for i in range(engines.size()):
+		var sim: Simulator=engines[i]
+		var id:=str(games[offset+i]["id"])
+		_round_views[id]={"result":sim.result.duplicate(true),"starts_ct":sim.starts_ct}
+	var play:=func(i: int):
+		var sim: Simulator=engines[i]
+		if not sim.finished: sim.play_round()
+	await Scheduler.run_cooperative(play,engines.size(),workers,tree,Scheduler.WORLD,"LIVE independent rounds")
+	# No await between publication and the ordered calendar settlement below.
+	_round_views.clear()
 
 func state(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("live_faceit", {}) if career.get("live_faceit", {}) is Dictionary else {}
@@ -410,8 +427,56 @@ func _prepare_round_group(games: Array,offset: int,last: int,workers: int) -> Ar
 	return engines
 
 
+# UI reads a detached result; never allow a widget to retain a mutable
+# engine dictionary across process_frame while worker computation is active.
+func cached_match_result(game: Dictionary) -> Dictionary:
+	var id:=str(game["id"])
+	if _round_views.has(id): return _round_views[id]["result"].duplicate(true)
+	if _restoring_ids.has(id) or not simulators.has(id): return {}
+	var sim: Simulator=simulators[id]
+	return sim.result.duplicate(true)
+
 func match_result(game: Dictionary) -> Dictionary:
-	return engine(game).result
+	var id:=str(game["id"])
+	if _round_views.has(id): return _round_views[id]["result"].duplicate(true)
+	if _restoring_ids.has(id): return {}
+	return engine(game).result.duplicate(true)
+
+func match_starts_ct(game: Dictionary) -> bool:
+	var id:=str(game["id"])
+	if _round_views.has(id): return bool(_round_views[id]["starts_ct"])
+	if _restoring_ids.has(id): return false
+	return engine(game).starts_ct
+
+# Restore private engines without publishing or replaying the same room from UI.
+func _prepare_round_group_cooperative(games: Array,offset: int,last: int,workers: int,tree: SceneTree) -> Array:
+	var missing: Array=[]
+	var seen: Dictionary={}
+	for i in range(offset,last):
+		var game: Dictionary=games[i]
+		var id:=str(game["id"])
+		if seen.has(id): return []
+		seen[id]=true
+		if not simulators.has(id): missing.append(game.duplicate(true))
+	if not missing.is_empty():
+		Simulator.RoleSystem.warm_cache()
+		var restored: Array=[]
+		restored.resize(missing.size())
+		for game in missing: _restoring_ids[str(game["id"])]=true
+		var lock:=Mutex.new()
+		var replay:=func(i: int):
+			var sim:=_restore_engine(missing[i])
+			lock.lock()
+			restored[i]=sim
+			lock.unlock()
+		await Scheduler.run_cooperative(replay,missing.size(),workers,tree,Scheduler.WORLD,"Restore independent LIVE matches")
+		for i in range(missing.size()):
+			var id:=str(missing[i]["id"])
+			if restored[i] is Simulator: simulators[id]=restored[i]
+			_restoring_ids.erase(id)
+	var engines: Array=[]
+	for i in range(offset,last): engines.append(engine(games[i]))
+	return engines
 
 
 func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [], tree: SceneTree = null) -> void:
@@ -447,7 +512,15 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 				slice_started = Time.get_ticks_usec()
 			var last := cursor
 			var engines: Array = []
-			if workers>1 and last-offset>=MIN_PARALLEL_ROOMS:
+			if tree!=null and (parallel_rounds or last-offset==1):
+				# Small groups retain their original ordering but replay may still
+				# be expensive. Join worker completion cooperatively.
+				engines=await _prepare_round_group_cooperative(round_games,offset,last,workers,tree)
+				if not engines.is_empty():
+					if last-offset>1: await _play_round_group_cooperative(round_games,offset,engines,workers,tree)
+					elif not engines[0].finished: engines[0].play_round()
+				settlement_index.clear()
+			elif workers>1 and last-offset>=MIN_PARALLEL_ROOMS:
 				engines=_prepare_round_group(round_games,offset,last,workers)
 				if not engines.is_empty(): _play_round_group(engines,workers)
 			# No room slice or populated engine array is needed on the serial path.

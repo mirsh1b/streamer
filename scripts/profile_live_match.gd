@@ -102,9 +102,8 @@ static func preview(ui,game: Dictionary,id: String) -> String:
 	var map_name := str(Session._dict(game.get("lobby")).get("map",""))
 	var rounds := maxi(0,int(game.get("rounds",0)))
 	var score := "0:0" if rounds==0 else ("%d р." if ui.ui_language=="ru" else "%d rnd")%rounds
-	var engine: Variant=ui.live_world.simulators.get(str(game.get("id","")))
-	if engine!=null:
-		var r: Dictionary=engine.result
+	var r: Dictionary=ui.live_world.cached_match_result(game)
+	if not r.is_empty():
 		if r.has("our_score") and r.has("enemy_score") and r.get("rounds",[]).size()==rounds:
 			var own := false
 			for p in game["lobby"].get("ours",[]):

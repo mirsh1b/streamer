@@ -267,7 +267,7 @@ static func _clock_map_start(c: Dictionary,s: Dictionary,job: Dictionary,event: 
 	if not human and tree!=null and OS.get_environment("NR_ENABLE_OFFICIAL_WORKER")=="1":
 		sim.start_match({},map_name,map_seed,lobby)
 		var compute: Script=load("res://scripts/match_compute_group.gd")
-		await compute.finish_one_cooperative(sim,tree)
+		await compute.finish_one_cooperative(sim,tree,1)
 	else:
 		sim.simulate_match(c if human else {},map_name,map_seed,lobby)
 	var result: Dictionary=sim.result

@@ -95,6 +95,7 @@ static func refresh_rounds(ui,root: Control,snapshot: Dictionary,selected: Dicti
 		if card==null: return false
 		if card.get_meta("live_round_revision",[])!=Cards.revision(g):
 			var result: Dictionary=ui.live_world.match_result(g)
+			if result.is_empty(): return false
 			var rounds: Array=result.get("rounds",[])
 			var last_round: Dictionary=rounds.back() if not rounds.is_empty() else {}
 			var our_ct := _team_zero_is_ct(ui,g,result,last_round,bool(g.get("finished",false)))
@@ -133,9 +134,8 @@ static func _team_zero_is_ct(ui,game: Dictionary,result: Dictionary,recorded_rou
 		var recorded_side := str(recorded_round.get("side",""))
 		if recorded_side=="CT": return true
 		if recorded_side=="T": return false
-	var simulator: Variant=ui.live_world.engine(game)
 	var rounds: Array=result.get("rounds",[])
-	return MatchFormat.ct_side(bool(simulator.starts_ct),rounds.size(),MatchFormat.version_of(result))
+	return MatchFormat.ct_side(ui.live_world.match_starts_ct(game),rounds.size(),MatchFormat.version_of(result))
 
 
 static func inspect_round(ui,details: Control,game: Dictionary,number: int) -> void:
@@ -285,6 +285,12 @@ static func populate(ui,root: Control) -> void:
 	for g in games.slice(page*4,mini(games.size(),(page+1)*4)):
 		var l: Dictionary=g["lobby"]
 		var r: Dictionary=ui.live_world.match_result(g)
+		if r.is_empty():
+			var waiting := action(ui,cards,loc(ui,"Восстановление матча…","Restoring match…"),Callable(ui,"_watch_live").bind(str(g["id"])),false)
+			waiting.name="FaceitWatch_"+str(g["id"])
+			waiting.custom_minimum_size=Vector2(180,72)
+			root.set_meta("revision",-1)
+			continue
 		var card_rounds: Array=r.get("rounds",[])
 		var last_round: Dictionary=card_rounds.back() if not card_rounds.is_empty() else {}
 		var our_ct := _team_zero_is_ct(ui,g,r,last_round,bool(g.get("finished",false)))
@@ -330,6 +336,11 @@ static func analytics(ui,parent: Control,details: Control,g: Dictionary,rounds: 
 static func detail(ui,root: Control,g: Dictionary) -> void:
 	var lobby: Dictionary=g["lobby"]
 	var result: Dictionary=ui.live_world.match_result(g)
+	if result.is_empty():
+		root.set_meta("live_round_revision",[])
+		var waiting := Portal.panel(ui,root)
+		text(ui,waiting,loc(ui,"Восстанавливаем историю матча…","Restoring match history…"),15,MUTED)
+		return
 	var rounds: Array=result["rounds"]
 	var inspected := inspected_round(ui,g,rounds)
 	var pinned := str(ui.get_meta("live_inspected_match",""))==str(g["id"]) and int(ui.get_meta("live_inspected_round",0))>0
