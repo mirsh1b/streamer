@@ -11,8 +11,9 @@ static func cache_metrics() -> Dictionary:
 static func clear_cache() -> void:
 	_cache.clear()
 
-const COLORS := {"home":"#64d9e3","faceit":"#ff6a24","aim":"#df6cff","cybershoke":"#12d9b6","cs-updates":"#ffb43b","messages":"#b58cff","mail":"#25d9f2","team":"#ffd073","market":"#51d9a5","skins":"#b8ef38","darknet":"#ff4c89","scene":"#55a9ff","settings":"#a5b8ce"}
+const COLORS := {"twitch":"#bb91ff","home":"#64d9e3","faceit":"#ff6a24","aim":"#df6cff","cybershoke":"#12d9b6","cs-updates":"#ffb43b","messages":"#b58cff","mail":"#25d9f2","team":"#ffd073","market":"#51d9a5","skins":"#b8ef38","darknet":"#ff4c89","scene":"#55a9ff","settings":"#a5b8ce"}
 const SHAPES := {
+	"twitch":"<path d='M4.6 3.8h15.2v11l-5.3 5.2h-4.1l-4.2 3v-3H4.6z'/><path d='M11 7.5v5.5m4-5.5v5.5'/>",
 	"home":"<path d='M4.6 11.2 12 4.8l7.4 6.4v7.5h-5V13h-4.8v5.7h-5z' fill='currentColor' stroke='none'/><path d='M3.3 12.3 12 4.5l8.7 7.8' stroke-width='1.5'/>",
 	"faceit":"<path d='M5 5.2 19.8 12 5 18.8l4.8-6.8z' fill='currentColor' stroke='none'/><path d='M4.6 20h8.2' stroke-width='1.3' opacity='.55'/>",
 	"aim":"<circle cx='12' cy='12' r='6.3'/><path d='M12 3.2v4.1m0 9.4v4.1M3.2 12h4.1m9.4 0h4.1'/><circle cx='12' cy='12' r='1.8' fill='currentColor' stroke='none'/>",
