@@ -8,7 +8,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-/* ABI 1. Each job has an independent Godot RNG state (not a seed).
+/* ABI 2. Each job has an independent Godot RNG state (not a seed).
  * FACEIT: 934 input doubles, 384 output doubles; lengths report used trace.
  * DM: input rows padded to 516 doubles, output rows padded to 4416.
  * Inputs, states and outputs must not overlap. On any failure outputs and

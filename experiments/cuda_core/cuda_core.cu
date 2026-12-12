@@ -66,7 +66,8 @@ struct RoundRng {
 constexpr int FACE_IN=HEADER+10*STRIDE, FACE_OUT=ROUND_TRACE_MAX_VALUES;
 constexpr int DM_IN=nr_dm::HEAD+nr_dm::MAX_N*nr_dm::ROW;
 constexpr int DM_OUT=nr_dm::MAX_N*nr_dm::OUT+nr_dm::MAX_N*nr_dm::MAX_N;
-constexpr int MAX_JOBS=4096, THREADS=64;
+constexpr int MAX_JOBS=4096, MAX_THREADS=64;
+static_assert(FACE_IN==934&&FACE_OUT==384&&DM_IN==516&&DM_OUT==4416,"CUDA packet ABI drift");
 constexpr int DM_JOB_EVENTS=8192, DM_BATCH_EVENTS=131072;
 
 __global__ void face_kernel(const double* inputs,const uint64_t* states,int jobs,double* outputs,int* lengths,uint64_t* next){
@@ -79,12 +80,12 @@ __global__ void face_kernel(const double* inputs,const uint64_t* states,int jobs
     copy_values(trace.data.data(),lengths[i],outputs+size_t(i)*FACE_OUT);
     next[i]=rng.state;
 }
-__global__ void dm_kernel(const double* inputs,const uint64_t* states,int jobs,double* outputs,int* lengths,uint64_t* next){
+__global__ void dm_kernel(const double* inputs,const uint64_t* states,int jobs,double* outputs,int* lengths,uint64_t* next,double* scratch,size_t scratch_stride){
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=jobs)return;
     const double*p=inputs+size_t(i)*DM_IN;
     RoundRng rng{states[i]};
-    nr_dm::simulate_slice(p,rng,outputs+size_t(i)*DM_OUT);
+    nr_dm::simulate_slice(p,rng,outputs+size_t(i)*DM_OUT,scratch+size_t(i)*scratch_stride);
     int n=int(p[0]);lengths[i]=n*nr_dm::OUT+(p[3]?n*n:0);
     next[i]=rng.state;
 }
@@ -113,11 +114,11 @@ template<class T> struct DeviceBuffer {
     size_t bytes() const {return capacity*sizeof(T);}
 };
 struct Workspace {
-    int device=-1;
+    int device=-1, multiprocessors=1;
     cudaStream_t stream=nullptr;
     bool poisoned=false;
     size_t slots=0;
-    DeviceBuffer<double> di,dout;
+    DeviceBuffer<double> di,dout,dm_scratch;
     DeviceBuffer<uint64_t> ds,dnext;
     DeviceBuffer<int> dl;
     DeviceBuffer<uint32_t> delta_indices;
@@ -135,13 +136,14 @@ struct Workspace {
     Workspace(const Workspace&)=delete;
     Workspace& operator=(const Workspace&)=delete;
     ~Workspace(){if(stream)cudaStreamDestroy(stream);}
-    bool reserve(size_t jobs,size_t in_stride,size_t out_stride){
+    bool reserve(size_t jobs,size_t in_stride,size_t out_stride,size_t scratch_stride){
         int current=-1;
         if(poisoned||cudaGetDevice(&current)!=cudaSuccess)return false;
         if(device<0){
             device=current;
             int least=0,greatest=0;
-            if(cudaDeviceGetStreamPriorityRange(&least,&greatest)!=cudaSuccess||
+            if(cudaDeviceGetAttribute(&multiprocessors,cudaDevAttrMultiProcessorCount,current)!=cudaSuccess||
+               multiprocessors<1||cudaDeviceGetStreamPriorityRange(&least,&greatest)!=cudaSuccess||
                cudaStreamCreateWithPriority(&stream,cudaStreamNonBlocking,least)!=cudaSuccess){
                 poisoned=true;return false;
             }
@@ -153,7 +155,8 @@ struct Workspace {
         // before reserve, including a partial allocation failure.
         if(target*in_stride>di.capacity)std::fill(valid_lengths.begin(),valid_lengths.end(),0);
         if(!di.reserve(target*in_stride)||!dout.reserve(target*out_stride)||
-           !ds.reserve(target)||!dnext.reserve(target)||!dl.reserve(target))return false;
+           !ds.reserve(target)||!dnext.reserve(target)||!dl.reserve(target)||
+           (scratch_stride&&!dm_scratch.reserve(target*scratch_stride)))return false;
         slots=target;
         input_mirror.resize(target*in_stride);
         valid_lengths.resize(target,0);
@@ -161,7 +164,17 @@ struct Workspace {
         sizes.resize(jobs);states.resize(jobs);
         return true;
     }
-    size_t bytes() const {return di.bytes()+dout.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes();}
+    size_t bytes() const {return di.bytes()+dout.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes()+dm_scratch.bytes();}
+    int launch_threads(int jobs) const {
+        // One independent RNG stream per job. Small batches formerly used
+        // only one SM (64 jobs / 64 threads). Spread blocks over SMs instead.
+        // For larger batches increase useful lanes per warp, up to 64.
+        // This is a candidate geometry, not a measured performance claim.
+        const int target=(jobs+multiprocessors-1)/multiprocessors;
+        int threads=1;
+        while(threads<target&&threads<MAX_THREADS)threads*=2;
+        return threads;
+    }
     bool plan_delta(const double* inputs,const int* lengths,bool face,int jobs,size_t stride,size_t width){
         changed_indices.clear();changed_values.clear();
         // Full transfer is cheaper for tiny packets. Avoid extra scanning
@@ -225,7 +238,7 @@ bool validate_dm(const double* in,const double*out,int count){
 int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* states,int jobs,double* outputs,int* lengths,uint64_t* next){
     if(!inputs||!states||!outputs||!lengths||!next||jobs<1||jobs>MAX_JOBS||(!face&&!input_lengths))return 1;
     const size_t in_stride=face?FACE_IN:DM_IN, out_stride=face?FACE_OUT:DM_OUT;
-    size_t in_width=face?FACE_IN:0, out_width=0;
+    size_t in_width=face?FACE_IN:0, out_width=0, scratch_stride=0;
     int dm_events=0;
     for(int i=0;i<jobs;++i){
         const double*p=inputs+size_t(i)*in_stride;
@@ -239,6 +252,7 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
             dm_events+=int(p[1]);if(dm_events>DM_BATCH_EVENTS)return 9;
             in_width=std::max(in_width,size_t(input_lengths[i]));
             const int n=int(p[0]);
+            scratch_stride=std::max(scratch_stride,size_t(n*n));
             out_width=std::max(out_width,size_t(n*nr_dm::OUT+(p[3]?n*n:0)));
         }
     }
@@ -247,7 +261,7 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
         auto& ptr=face?face_workspace:dm_workspace;
         if(!ptr)ptr=std::make_unique<Workspace>();
         auto& w=*ptr;
-        if(!w.reserve(jobs,in_stride,out_stride)){w.poisoned=true;return 3;}
+        if(!w.reserve(jobs,in_stride,out_stride,scratch_stride)){w.poisoned=true;return 3;}
         const size_t ib=in_stride*sizeof(double),ob=out_stride*sizeof(double);
         const size_t sb=size_t(jobs)*sizeof(uint64_t),lb=size_t(jobs)*sizeof(int);
         auto s=w.stream;
@@ -267,9 +281,9 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
             if(cudaMemcpy2DAsync(w.di.p,ib,inputs,ib,in_width*sizeof(double),jobs,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
         }
         if(cudaMemcpyAsync(w.ds.p,states,sb,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
-        const int blocks=(jobs+THREADS-1)/THREADS;
-        if(face)face_kernel<<<blocks,THREADS,0,s>>>(w.di.p,w.ds.p,jobs,w.dout.p,w.dl.p,w.dnext.p);
-        else dm_kernel<<<blocks,THREADS,0,s>>>(w.di.p,w.ds.p,jobs,w.dout.p,w.dl.p,w.dnext.p);
+        const int threads=w.launch_threads(jobs), blocks=(jobs+threads-1)/threads;
+        if(face)face_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.dout.p,w.dl.p,w.dnext.p);
+        else dm_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.dout.p,w.dl.p,w.dnext.p,w.dm_scratch.p,scratch_stride);
         if(cudaGetLastError()!=cudaSuccess)return w.fault(5);
         if(cudaMemcpyAsync(w.sizes.data(),w.dl.p,lb,cudaMemcpyDeviceToHost,s)!=cudaSuccess||
            cudaMemcpyAsync(w.states.data(),w.dnext.p,sb,cudaMemcpyDeviceToHost,s)!=cudaSuccess)return w.fault(6);

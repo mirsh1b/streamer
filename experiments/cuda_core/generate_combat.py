@@ -27,6 +27,19 @@ def main():
     # Keep validation on host: use the same bounds and input predicates as CPU.
     helpers = helpers.replace("nr_cpu::bounded(p,static_cast<size_t>(n),1e9)", "bounded(p,static_cast<size_t>(n),1e9)")
     dm_body = dm_body.replace("constexpr double ODDS", "__device__ __constant__ double ODDS").replace("constexpr double WEIGHTS", "__device__ __constant__ double WEIGHTS")
+    # Keep the CPU source unchanged. CUDA's directional pair cache lives
+    # in a reusable per-job VRAM segment rather than a 32 KiB local array
+    # in every device thread. Preserve initialization and first-use order.
+    replacements = (
+        ("void simulate_slice(const double*p,const RoundRng&r,double*out){",
+         "void simulate_slice(const double*p,const RoundRng&r,double*out,double*cache){"),
+        ("    std::array<double,MAX_N*MAX_N> cache;\\n", ""),
+        ("std::fill_n(cache.data(),n*n,-1.0);", "std::fill_n(cache,n*n,-1.0);"),
+    )
+    for old, new in replacements:
+        if dm_body.count(old) != 1:
+            raise SystemExit(f"DM scratch anchor changed: {old}")
+        dm_body = dm_body.replace(old, new)
     s = constants + helpers + trace + combat + dm_body
     # std::array and algorithms are not guaranteed device-callable in MSVC/libstdc++.
     s = s.replace("std::array", "LocalArray").replace("std::clamp", "clamp_value").replace("std::max", "max_value").replace("std::min", "min_value")
