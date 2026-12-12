@@ -14,6 +14,7 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const ClubRoles = preload("res://scripts/club_role_plan.gd")
 const Scout = preload("res://scripts/club_scouting.gd")
+const Academy = preload("res://scripts/club_academy.gd")
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const START_CASH = [40000, 200000, 700000]
 const SPONSOR = [330, 1600, 5000]
@@ -829,6 +830,57 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 	_sync_life(c, s, day)
 	return true
 
+# A club funds at most one youth course at a time. This does not sign a
+# player, reserve their time, block other offers or grant promotion.
+static func _academy_review(c: Dictionary,s: Dictionary,index: Dictionary,day: int,tree: SceneTree=null) -> void:
+	if day<=int(s.get("academy_review_day",0)): return
+	var eligible: Array=[]
+	for p in index.values():
+		if not Academy.available(p,day) or _ac_excluded(p) or Special.is_identity(str(p["id"])) or not LinkConnections.npc_pro_linkable(p) or Injuries.blocked(p,day): continue
+		eligible.append(p)
+	var options:=Academy.options(eligible,day)
+	var claimed: Dictionary={}
+	var started:=Time.get_ticks_usec()
+	var tags: Array=s["clubs"].keys()
+	# Rotate first choice weekly to avoid the same club always taking a prospect.
+	tags.sort()
+	if not tags.is_empty():
+		var offset:=posmod(floori(float(day)/7.0),tags.size())
+		tags=tags.slice(offset)+tags.slice(0,offset)
+	for tag in tags:
+		if tree!=null and Time.get_ticks_usec()-started>=8000:
+			await tree.process_frame
+			started=Time.get_ticks_usec()
+		var b: Dictionary=s["clubs"][tag]
+		var current: Dictionary=b.get("academy_v1",{}) if b.get("academy_v1") is Dictionary else {}
+		if not current.is_empty():
+			var person: Dictionary=index.get(str(current.get("id","")),{})
+			var course: Dictionary=person.get("academy_v1",{})
+			if not person.is_empty() and str(course.get("club",""))==str(tag) and not course.has("closed_day") and not person.has("retired_day") and str(person.get("career_life",{}).get("club","")).is_empty() and day<int(course.get("until",day)):
+				claimed[str(person["id"])]=true
+				continue
+			if not person.is_empty(): Academy.finish(person,str(tag),day)
+			b.erase("academy_v1")
+		var tier:=clampi(int(b.get("tier",0)),0,2)
+		var cost:=int(Academy.COST[tier])
+		if not affordable(c,str(tag),0,cost): continue
+		var enrolled:=false
+		for need in Academy.priorities(b.get("roster",[]),index,day):
+			if need["risk"]=="COVERED": continue
+			var role:=str(need["role"])
+			for candidate in options[role]:
+				var id:=str(candidate["id"])
+				if claimed.has(id) or int(candidate["elo"])<int(Academy.ENTRY_ELO[tier]): continue
+				var p: Dictionary=index.get(id,{})
+				if p.is_empty() or not Academy.enroll(p,str(tag),role,day,cost): continue
+				_post_club(b,"operations",-cost,day)
+				b["academy_v1"]={"id":id,"role":role,"start":day+1,"until":day+1+Academy.DURATION}
+				claimed[id]=true
+				enrolled=true
+				break
+			if enrolled: break
+	s["academy_review_day"]=day
+
 static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null, known_players: Dictionary = {}) -> void:
 	var s := state(c)
 	var today := int(c["day"]) if through_day < 0 else through_day
@@ -858,6 +910,9 @@ static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null
 			else:
 				_market_day(c,day,index)
 			_sync_life(c,s,day,index)
+			if group_market:
+				if tree!=null: await _academy_review(c,s,index,day,tree)
+				else: _academy_review(c,s,index,day)
 			s["last_market"] = day
 			if group_market: load("res://scripts/team_promotion.gd").offer_human(c,day)
 		s["last_day"] = day

@@ -13,6 +13,7 @@ const Roles = preload("res://scripts/role_choice.gd")
 const PagedList = preload("res://scripts/paged_list.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Scout = preload("res://scripts/club_scouting.gd")
+const Academy = preload("res://scripts/club_academy.gd")
 const INK := Color("#edf4fb")
 const MUTED := Color("#a5b6c8")
 const GOLD := Color("#efbd72")
@@ -527,6 +528,23 @@ static func _scouting(ui,parent: Control,b: Dictionary,day: int) -> void:
 		_text(panel,"Первый отчёт появится после очередного обзора рынка.",12,MUTED,false,true)
 	else:
 		_text(panel,"Последний обзор: %d дн. назад · минимум 8 недавних матчей"%maxi(0,day-int(report.get("day",day))),12,BLUE)
+	var academy: Dictionary=b.get("academy_v1",{}) if b.get("academy_v1") is Dictionary else {}
+	var course_panel:=_surface(panel,GREEN,7)
+	course_panel.name="ClubAcademyPanel"
+	_text(course_panel,"АКАДЕМИЯ · ИНДИВИДУАЛЬНАЯ ПОДГОТОВКА",14,INK,true)
+	var trainee: Dictionary=index.get(str(academy.get("id","")),{})
+	var course:=Academy.active(trainee,day)
+	if course.is_empty():
+		if not trainee.is_empty() and day<int(academy.get("start",0)):
+			_text(course_panel,"Курс согласован. Начало: следующий игровой день.",12,BLUE,false,true)
+		else: _text(course_panel,"Нет действующего курса. Набор на еженедельном обзоре рынка.",12,MUTED,false,true)
+	else:
+		var line:=Design.row(course_panel,Design.width(ui)>=850.0,6)
+		line.add_child(ui._nickname_button(str(trainee["id"]),str(trainee["name"]),14,INK))
+		_text(line,Roles.title(str(course["role"]),ui.ui_language=="ru"),13,GREEN,true)
+		_text(line,"%d дн. осталось"%maxi(0,int(course["until"])-day),12,BLUE,true)
+		_text(course_panel,"Занятий: %d · по целевой роли: %d · минут: %d · оплачено %s"%[int(course["sessions"]),int(course["focus_sessions"]),int(course["minutes"]),_money(int(course["cost"]))],12,MUTED,false,true)
+		_text(course_panel,"Курс не гарантирует контракт и не добавляет тренировочное время.",12,MUTED,false,true)
 	var board: Dictionary=report.get("boards",{}).get(str(b.get("tier",0)),{})
 	var labels: Dictionary={"VACANT":"Вакансия","EXPIRING":"Контракт истекает","VETERAN":"Возрастной риск","NO_BACKUP":"Нет дублёра","COVERED":"Есть дублёр"}
 	for row in Scout.succession(b.get("roster",[]),index,day):

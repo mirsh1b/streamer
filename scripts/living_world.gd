@@ -20,6 +20,7 @@ const Form = preload("res://scripts/player_form.gd")
 const ControllerRules = preload("res://scripts/match_controller_rules.gd")
 const Market = preload("res://scripts/club_market.gd")
 const ClubRoles = preload("res://scripts/club_role_plan.gd")
+const Academy = preload("res://scripts/club_academy.gd")
 const SkinFinance = preload("res://scripts/skin_market.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Generations = preload("res://scripts/npc_generations.gd")
@@ -561,6 +562,8 @@ static func _train_person_private(p: Dictionary,day: int,rng: RandomNumberGenera
 	var aptitude: Variant=p.get("development",{}).get("role_aptitude_v1")
 	var contract_role:=str(life.get("club_role",""))
 	if not str(life.get("club","")).is_empty() and contract_role in Roles.ROLES: main=contract_role
+	var course:=Academy.active(p,day)
+	if not course.is_empty(): main=str(course["role"])
 	var role:=main
 	if rng.randf()>=0.7:
 		var pick:=rng.randi_range(0,4)
@@ -573,6 +576,7 @@ static func _train_person_private(p: Dictionary,day: int,rng: RandomNumberGenera
 	if credit>0.0: Roles.train(p,role,0.9*Attributes.practice_quality(p)*intensity*credit/float(Attributes.SOURCE_UNITS["ROLE"]))
 	Form.npc_training_load(p,day)
 	AdaptiveTraining.practice(p,day,30)
+	if not course.is_empty(): Academy.record_session(p,day,role,Activity.LifeTime.TRAIN_MINUTES)
 
 static func _record_person_training(p: Dictionary,day: int) -> void:
 	if Activity.category(p) in Activity.PRO_KINDS:

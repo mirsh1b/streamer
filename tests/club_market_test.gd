@@ -5,6 +5,7 @@ const Market = preload("res://scripts/club_market.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const ClubRoles = preload("res://scripts/club_role_plan.gd")
 const Scout = preload("res://scripts/club_scouting.gd")
+const Academy = preload("res://scripts/club_academy.gd")
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Roles = preload("res://scripts/role_system.gd")
 
@@ -27,6 +28,7 @@ func _initialize() -> void:
 	_check_spirit_roles(c,s)
 	_check_reserve_cover()
 	_check_scouting()
+	_check_academy()
 	var pol := Market.club(c,"POL")
 	var balance := int(pol["cash"])
 	var payroll := Market.wage_bill(c,"POL")
@@ -204,3 +206,24 @@ func _check_scouting() -> void:
 	assert(board["boards"]["1"]["AWP"].is_empty())
 	assert(Scout.evidence(p,200).is_empty())
 	assert(p==before)
+
+# Pure lifecycle fixture. No synthetic matches or skill grants.
+func _check_academy() -> void:
+	var p: Dictionary={"id":"academy_fixture","elo":1250,"development":{"age":18},"career_life":{},"role_skills":{"AWP":40.0}}
+	var before: Dictionary=p["role_skills"].duplicate()
+	assert(Academy.enroll(p,"POL","AWP",100,120))
+	assert(not Academy.enroll(p,"LBC","IGL",100,120))
+	assert(Academy.active(p,100).is_empty())
+	assert(not Academy.active(p,101).is_empty())
+	Academy.record_session(p,101,"AWP",30)
+	Academy.record_session(p,101,"AWP",30)
+	Academy.record_session(p,102,"IGL",30)
+	assert(p["academy_v1"]["sessions"]==2 and p["academy_v1"]["focus_sessions"]==1 and p["academy_v1"]["minutes"]==60)
+	assert(p["role_skills"]==before and p["elo"]==1250)
+	assert(Academy.active(p,129).is_empty())
+	Academy.finish(p,"POL",129)
+	assert(not Academy.available(p,156))
+	assert(Academy.enroll(p,"LBC","IGL",157,120))
+	assert(p["academy_history_v1"].size()==1)
+	p["career_life"]["club"]="LBC"
+	assert(Academy.active(p,158).is_empty())
