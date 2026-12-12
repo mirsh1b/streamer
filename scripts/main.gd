@@ -4573,7 +4573,12 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 	button.disabled = person.is_empty()
 	# Generic account buttons can be rendered by archived matches, friends,
 	# ladders and popups. Never use an owner's private age in their tooltip.
-	if load("res://scripts/link_faceit_connections.gd").person_fields_visible(career,person):
+	if active_page in ["SCENE","CLUBS","PRO_STATS","TOURNAMENTS","ROSTER","MARKET"] and not faceit_workspace:
+		# Verify the current account only when the hint is actually requested.
+		# Never eagerly scan the entire account inventory once per roster cell.
+		button.mouse_entered.connect(_hltv_profile_hint.bind(button,identity,title))
+		button.mouse_exited.connect(func(): button.tooltip_text=_t("Open profile: ")+title)
+	elif LinkConnections.person_fields_visible(career,person):
 		var age_hint := AgeUI.hint(person,int(career.get("day",1)),ui_language)
 		if not age_hint.is_empty(): button.tooltip_text += "\n"+age_hint
 	ProfileHover.button(button,_profile_hover_color())
@@ -4581,6 +4586,14 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 	return button
 
 
+
+func _hltv_profile_hint(button: Button,id: String,title: String) -> void:
+	if not is_instance_valid(button): return
+	button.tooltip_text=_t("Open profile: ")+title
+	var person := FaceitWorld.profile(career,id)
+	if LinkConnections.person_fields_visible(career,person):
+		var age_hint := AgeUI.hint(person,int(career.get("day",1)),ui_language)
+		if not age_hint.is_empty(): button.tooltip_text+="\n"+age_hint
 
 func _add_page_header(kicker: String, title: String, description: String) -> void:
 	if not faceit_workspace and CyberDesign.enabled(active_page):
@@ -6222,9 +6235,10 @@ func _live_page_interval() -> int:
 		"FACEIT": return 0 if faceit_tab in ["ACCOUNTS","AVATARS"] or room_open else 15
 		"AIM": return 0 if aim_tab=="CUPS" else 15
 		"SOCIAL","INBOX","DARKNET": return 15
-		"PROFILE","PRO_STATS": return 15
+		"PROFILE": return 15
+		"PRO_STATS","SCENE","CLUBS": return 60
 		"LADDER","FACEIT_MONTHLY","FACEIT_SEASON","STATS": return 60
-		"TRAINING","CALENDAR","CAREER","MARKET","SKIN_MARKET","CLUBS","SCENE","TOURNAMENTS","ROSTER","AWARDS","NEWS": return 30
+		"TRAINING","CALENDAR","CAREER","MARKET","SKIN_MARKET","TOURNAMENTS","ROSTER","AWARDS","NEWS": return 30
 		_: return 0
 
 func _live_page_stamp() -> int:
@@ -6236,7 +6250,7 @@ func _personal_stats_revision() -> int:
 
 func _live_page_serial() -> int:
 	# Official statistics must not rebuild when unrelated FACEIT maps settle.
-	if active_page=="PRO_STATS": return int(career.get("pro_stats",{}).get("serial",0))
+	if active_page in ["PRO_STATS","SCENE","CLUBS","TOURNAMENTS"]: return int(career.get("pro_stats",{}).get("serial",0))
 	return int(career.get("profile_match_archive",{}).get("serial",0))
 
 func _live_page_rendered() -> void:
@@ -6255,7 +6269,7 @@ func _mark_live_page_refresh() -> void:
 	var bucket := floori(float(_live_page_stamp())/float(interval))
 	var day := int(career.get("day",1))
 	var serial := _live_page_serial()
-	var match_sensitive := active_page in ["LADDER","FACEIT_MONTHLY","FACEIT_SEASON","FACEIT","PRO_STATS"] or active_page=="STATS"
+	var match_sensitive := active_page in ["LADDER","FACEIT_MONTHLY","FACEIT_SEASON","FACEIT","PRO_STATS","SCENE","CLUBS","TOURNAMENTS","STATS"]
 	# Profile cards are rebuilt at their existing 15-minute boundary, not
 	# on unrelated world matches. Navigation still renders current data.
 	# Rankings refresh after a settlement immediately, plus an hourly fallback
@@ -6281,7 +6295,7 @@ func _flush_live_page_refresh() -> bool:
 	var now := Time.get_ticks_msec()
 	# Heavy profile and training pages may contain a full archive or many
 	# controls. Coalesce successive settlements; live match cadence is unchanged.
-	var minimum := 250 if active_page=="LIVE" else (1500 if active_page in ["PROFILE","TRAINING","PRO_STATS","LADDER","FACEIT_MONTHLY","FACEIT_SEASON","SCENE","CLUBS","TOURNAMENTS","CYBERSHOKE"] else LIVE_PAGE_MIN_MS)
+	var minimum := 250 if active_page=="LIVE" else (2500 if active_page in ["PRO_STATS","SCENE","CLUBS","TOURNAMENTS","ROSTER","MARKET"] else (1500 if active_page in ["PROFILE","TRAINING","LADDER","FACEIT_MONTHLY","FACEIT_SEASON","CYBERSHOKE"] else LIVE_PAGE_MIN_MS))
 	if now<clock_refresh_not_before or now-last_live_refresh<minimum: return false
 	# While a popup or active reading interaction protects the page, do not
 	# scan the entire control tree every rendered frame. The pending refresh
