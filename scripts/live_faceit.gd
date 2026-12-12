@@ -19,7 +19,7 @@ const Simulator = preload("res://scripts/match_simulator.gd")
 const LIMIT := 8
 const CLOCK_ROOM_LIMIT := 24
 const RECENT_LIMIT := 20
-const SPAWN_INTERVAL := 15
+const SPAWN_INTERVAL := Queue.POLL_MINUTES
 const ROUND_MINUTES := Simulator.ScoreRules.ROUND_MINUTES
 const RoundBatch = preload("res://scripts/npc_match_batch.gd")
 const ROUND_GROUP_SIZE := 12
@@ -83,7 +83,7 @@ func _play_round_group(engines: Array, workers: int) -> void:
 
 func state(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("live_faceit", {}) if career.get("live_faceit", {}) is Dictionary else {}
-	Schema.fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0, "last_spawn": -1, "daily_completed": {}, "completed_maps": 0, "completed_rounds": 0, "following": [], "follow_news": []})
+	Schema.fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0, "last_spawn": -1, "spawn_window": -1, "spawned_in_window": 0, "daily_completed": {}, "completed_maps": 0, "completed_rounds": 0, "following": [], "follow_news": []})
 	# Legacy entries named people, not the account originally selected.
 	# Preserve the original primary account UID only; never guess aliases
 	# or subscribe to whichever replacement account that person now uses.
@@ -174,6 +174,16 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	if active.size() >= target or (int(s["last_spawn"]) >= 0 and absolute-int(s["last_spawn"]) < SPAWN_INTERVAL):
 		return
 	s["last_spawn"] = absolute
+	# Keep the existing 15-minute room creation capacity budget, even
+	# though unsuccessful searches can be polled every three minutes.
+	var window := floori(float(absolute)/Queue.STEP)
+	if int(s["spawn_window"])!=window:
+		s["spawn_window"]=window
+		s["spawned_in_window"]=0
+	var budget := 4 if clock_driven else 2
+	if Activity.weekend(day): budget*=2
+	var spawn_limit := maxi(0,budget-int(s["spawned_in_window"]))
+	if spawn_limit==0: return
 	var busy := {}
 	for id in live_ids:
 		busy[id] = true
@@ -222,66 +232,30 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		rare = rare.filter(func(p: Dictionary) -> bool: return not held.has(Accounts.owner_id(str(p["id"]))))
 		duo_loans = duo_loans.filter(func(p: Dictionary) -> bool: return not held.has(Accounts.owner_id(str(p["id"]))))
 	target = mini(room_limit,active.size()+floori(float(candidates.size()+DarknetDuo.ready_loan_count(duo_loans,candidates))/10.0))
-	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
-	# The daily urgency classification is deterministic within this spawn batch.
-	var eager_ids := {}
-	for candidate in candidates:
-		if Activity.day_type(candidate,day) in ["DAY LEAVE","MARATHON","LATE NIGHT"]:
-			eager_ids[str(candidate["id"])] = true
 	var started := 0
 	var attempts := 0
-	var spawn_limit := 4 if clock_driven else 2
-	if Activity.weekend(day): spawn_limit *= 2
-	while active.size() < target and candidates.size() >= 9 and started < spawn_limit and attempts<spawn_limit+3:
-		if candidates.size()==9 and DarknetDuo.ready_loan_count(duo_loans,candidates)==0: break
-		attempts += 1
-		# candidates starts in descending Elo order. All later operations only
-		# filter it or work on separate pool copies, so preserve that order
-		# instead of sorting the full roster again for every spawned room.
-		var rng := RandomNumberGenerator.new()
-		rng.seed = ("%d/%d/%d" % [day, hour, int(s["serial"])]).hash()
-		# Rotate across the rating ladder; every fourth lobby highlights elite Elo.
-		var locked:=LFG.locked(career)
-		var ready: Dictionary={}
-		for group in LFG.ready_groups(career,candidates):
-			for p in group: ready[str(p["id"])]=group
-		var anchors:=candidates.filter(func(p): return not locked.has(Accounts.owner_id(str(p["id"]))) or ready.has(str(p["id"])))
-		if anchors.is_empty(): break
-		var anchor := rng.randi_range(0,anchors.size()-1)
-		if int(s["serial"]) % 4 == 0:
-			anchor = rng.randi_range(0,mini(60,anchors.size()-1))
-		var urgent: Array = anchors.filter(func(p: Dictionary) -> bool: return eager_ids.has(str(p["id"])))
-		var chosen: Dictionary = anchors[anchor]
-		# Prefer long-waiting players from the same rating neighbourhood.
-		var anchor_elo := int(chosen["elo"])
-		var anchor_radius := Rules.base_search_radius(float(anchor_elo))
-		var waiting_entries := Queue.entries_of(career)
-		var chosen_wait := Queue.waiting_in(waiting_entries,str(chosen["id"]),absolute)
-		for person in anchors:
-			if absi(int(person["elo"])-anchor_elo)>anchor_radius: continue
-			var wait := Queue.waiting_in(waiting_entries,str(person["id"]),absolute)
-			if wait>chosen_wait:
-				chosen = person
-				chosen_wait = wait
-		if not urgent.is_empty() and rng.randf()<0.45:
-			chosen = urgent[rng.randi_range(0,urgent.size()-1)]
-		var paid_pair:=DarknetDuo.pair(duo_loans+candidates) if not duo_loans.is_empty() else []
-		if not paid_pair.is_empty(): chosen=paid_pair[0]
-		var fixed: Array = ready.get(str(chosen["id"]),[chosen]).duplicate() if paid_pair.is_empty() else paid_pair.duplicate()
+	var attempted: Dictionary = {}
+	var anchors := World.ranked_anchors(career,candidates,duo_loans,absolute)
+	var cursor := 0
+	while active.size()<target and candidates.size()>=9 and started<spawn_limit and attempts<maxi(24,spawn_limit*4) and cursor<anchors.size():
+		var search: Dictionary = anchors[cursor]
+		cursor+=1
+		if attempted.has(search["key"]): continue
+		attempted[search["key"]]=true
+		attempts+=1
+		var fixed: Array = search["fixed"]
 		var center := World.average(fixed)
-		var candidates_without_party: Array = candidates.filter(func(p: Dictionary) -> bool: return not p in fixed)
-		var stage := RankedPolicy.first_viable(candidates_without_party,center,hour,10-fixed.size())
-		if stage.is_empty(): break
-		var radius := int(stage["radius"])
-		var pool: Array = stage["pool"]
-		var eligible: Array = rare.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"])-center)<=mini(radius,World.ACCOUNT_BUYER_MAX_GAP))
+		var radius := RankedPolicy.radius_at(center,int(search["since"]),absolute)
+		var pool := World.ranked_candidate_pool(career,candidates,duo_loans,fixed,center,radius,absolute)
+		if pool.size()<10-fixed.size(): continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = ("%d/%d/%d/%s" % [absolute,int(s["serial"]),attempts,str(search["key"])]).hash()
+		var eligible: Array = Queue.compatible_pool(Queue.entries_of(career),rare,center,mini(radius,World.ACCOUNT_BUYER_MAX_GAP),absolute)
 		var picked: Array = []
 		if World.rare_account_buyer_roll(rng) and not eligible.is_empty():
-			var special: Dictionary = eligible[rng.randi_range(0,eligible.size()-1)]
-			picked.append(special)
-			rare.erase(special)
-		var assembled := World.assemble_ranked(career,fixed,pool,picked,candidates_without_party,day,at,rng,radius>=400,true)
-		if assembled.is_empty(): break
+			picked.append(eligible[rng.randi_range(0,eligible.size()-1)])
+		var assembled := World.assemble_ranked(career,fixed,pool,picked,pool.duplicate(),day,at,rng,radius>=400,true)
+		if assembled.is_empty(): continue
 		var ours: Array = []
 		var theirs: Array = []
 		for selected in assembled["ours"]:
@@ -297,6 +271,9 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		if not rejected.is_empty():
 			candidates = candidates.filter(func(person: Dictionary) -> bool: return Queue.queued(career,str(person["id"])))
 			duo_loans = duo_loans.filter(func(person: Dictionary) -> bool: return Queue.queued(career,str(person["id"])))
+			rare = rare.filter(func(person: Dictionary) -> bool: return Queue.queued(career,str(person["id"])))
+			anchors=World.ranked_anchors(career,candidates,duo_loans,absolute)
+			cursor=0
 			continue
 		Queue.consume(career,invitation)
 		var owners := {}
@@ -306,10 +283,14 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			Activity.recover_break(by_id[owner],day,at)
 		candidates = candidates.filter(func(person: Dictionary) -> bool: return not owners.has(Accounts.owner_id(str(person["id"]))))
 		duo_loans = duo_loans.filter(func(person: Dictionary) -> bool: return not owners.has(Accounts.owner_id(str(person["id"]))))
+		rare = rare.filter(func(person: Dictionary) -> bool: return not owners.has(Accounts.owner_id(str(person["id"]))))
+		anchors=World.ranked_anchors(career,candidates,duo_loans,absolute)
+		cursor=0
+		s["spawned_in_window"]=int(s["spawned_in_window"])+1
 		s["serial"] = int(s["serial"]) + 1
 		var id := str(int(s["serial"]))
 		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]
-		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name, "party_groups": assembled["party_groups"], "search_range": radius, "search_center": center, "wide": radius>=400}
+		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name, "party_groups": assembled["party_groups"], "search_range": radius, "search_center": center, "search_wait_minutes":absolute-int(search["since"]), "wide": radius>=400}
 		var seed_value := absi(("%s:%s" % [career.get("world_seed",career.get("player_name", "")), id]).hash()) % 2147483647
 		# Freeze the start-of-match roster. The assembled player arrays can
 		# otherwise alias live career profiles and drift while the world advances,

@@ -291,23 +291,22 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 				var search_start := SharedQueue.stamp(day,minute)
 				var waited := 0
 				SharedQueue.begin_human(c,party,search_start)
-				for stage in range(11):
+				SharedQueue.set_human_radius(c,int(ranges[0]))
+				while waited<SharedQueue.MAX_WAIT_MINUTES:
 					if _stopping(stop_requested) or not Calendar.reason(c,kind).is_empty(): break
-					var radius := int(ranges[mini(stage,ranges.size()-1)])
-					SharedQueue.set_human_radius(c,radius)
-					lobby = World.search_shared(c,party,map_name,seed_value,radius)
-					if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5:
-						break
-					lobby={}
-					if waited>=30: break
 					var current_minute := int(Calendar.state(c)["minute"])
-					var wait_step := mini(3,mini(30-waited,Calendar.NIGHT-current_minute))
+					var wait_step := mini(SharedQueue.POLL_MINUTES,mini(SharedQueue.MAX_WAIT_MINUTES-waited,Calendar.NIGHT-current_minute))
 					if wait_step<=0: break
-					SharedQueue.set_human_radius(c,int(ranges[mini(stage+1,ranges.size()-1)]))
 					await advance.call(wait_step,false,party)
 					var elapsed := SharedQueue.stamp(int(c["day"]),int(Calendar.state(c)["minute"]))-search_start
 					if elapsed<=waited: break
 					waited=elapsed
+					if waited>=SharedQueue.MAX_WAIT_MINUTES or _stopping(stop_requested) or not Calendar.reason(c,kind).is_empty(): break
+					var radius := SharedQueue.Policy.stage_radius(ranges,waited)
+					SharedQueue.set_human_radius(c,radius)
+					lobby=World.search_shared(c,party,map_name,seed_value,radius)
+					if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5: break
+					lobby={}
 				SharedQueue.release_human(c)
 				if _stopping(stop_requested): return "STOPPED"
 				if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5 and Accounts.matches_session(c,lobby) and World.matches_npc_sessions(c,lobby) and Calendar.begin(c,kind):
@@ -329,10 +328,8 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 					Calendar.record(c,"FACEIT",start,"%s  %d:%d" % [result["map"],result["our_score"],result["enemy_score"]])
 					return "FACEIT"
 				# No viable lobby: don't charge energy, invent a result,
-				# or wait a second full half hour after the registered search.
+				# or add a second search wait after cancellation or timeout.
 				_contract_observe(c,"NO_LOBBY")
-				var remaining_wait := mini(30-waited,Calendar.NIGHT-int(Calendar.state(c)["minute"]))
-				if remaining_wait>0: await advance.call(remaining_wait,false,[])
 				return "WAIT"
 		elif Calendar.reason(c,"REST").is_empty() and (not enough or fatigue>=Calendar.FATIGUE_LIMIT or (reserve>0 and not protects_fixture and fatigue>0.0)):
 			await _rest(c,advance)

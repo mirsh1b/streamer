@@ -1,6 +1,43 @@
 extends RefCounted
 
 # Shared ranked policy: no human/NPC flag, no fabricated queue entrants.
+const POLL_MINUTES := 3
+const MAX_WAIT_MINUTES := 60
+const INITIAL_BAND_MINUTES := 15
+const WIDEN_MINUTES := 9
+
+# Search stages depend only on elapsed game time, never on controller,
+# frame rate, number of failed attempts or the size of the current pool.
+static func stage_radius(bands: Array, waited: int) -> int:
+	if bands.is_empty(): return -1
+	var stage := 0 if waited<INITIAL_BAND_MINUTES else 1+floori(float(waited-INITIAL_BAND_MINUTES)/WIDEN_MINUTES)
+	return int(bands[mini(stage,bands.size()-1)])
+
+static func radius_at(elo: float, since: int, now: int) -> int:
+	if now-since<POLL_MINUTES or now-since>=MAX_WAIT_MINUTES: return -1
+	var hour := floori(float(posmod(since,1440))/60.0)
+	return stage_radius(ranges(elo,hour),now-since)
+
+# Stable rotating tie-breaker, independent of Elo and whether the searcher
+# is the human. Older searches always precede newer searches.
+static func precedes(a_since: int, a_id: String, b_since: int, b_id: String, now: int) -> bool:
+	if a_since!=b_since: return a_since<b_since
+	var a_key := priority_key(a_id,now)
+	var b_key := priority_key(b_id,now)
+	return a_id<b_id if a_key==b_key else a_key<b_key
+
+static func priority_key(id: String, now: int) -> int:
+	var tick := floori(float(now)/15.0)
+	return ("%d/%s" % [tick,id]).hash()
+
+# Canonical candidate ordering, including ties. All ranked controllers use
+# the same order before the shared seeded party/role selection.
+static func order_candidates(candidates: Array, center: float) -> void:
+	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		var da := absf(float(a["elo"])-center)
+		var db := absf(float(b["elo"])-center)
+		return str(a["id"])<str(b["id"]) if da==db else da<db)
+
 static func base_radius(elo: float) -> int:
 	return mini(2000, 100 + maxi(0, floori((elo - 1000.0) / 500.0)) * 250)
 
@@ -14,7 +51,8 @@ static func ranges(elo: float, hour: int) -> Array:
 static func within(candidates: Array, center: float, radius: int) -> Array:
 	return candidates.filter(func(p: Dictionary) -> bool: return absf(float(p["elo"])-center)<=float(radius))
 
-# Background searches try the same ordered stages as manual/planned searches.
+# Compatibility helper for isolated callers. Production searches use radius_at;
+# never fast-forward through bands to create a match.
 static func first_viable(candidates: Array, center: float, hour: int, needed: int) -> Dictionary:
 	if needed>candidates.size(): return {}
 	var stages := ranges(center,hour)

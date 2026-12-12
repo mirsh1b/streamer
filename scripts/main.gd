@@ -331,8 +331,8 @@ var room_journal_round := -1
 var room_timeline: GridContainer
 var room_timeline_round := -1
 var room_details_open := false
-const SEARCH_STEP_MINUTES := 3
-const SEARCH_LIMIT_MINUTES := 60
+const SEARCH_STEP_MINUTES := SharedQueue.POLL_MINUTES
+const SEARCH_LIMIT_MINUTES := SharedQueue.MAX_WAIT_MINUTES
 const ACCEPT_SECONDS := 15
 const WARMUP_SECONDS := 4.0
 const ROUND_SECONDS := 1.0
@@ -2012,18 +2012,16 @@ func _run_match() -> void:
 		match_status = "Поиск недоступен. Попробуй позже."
 		_show_page("FACEIT")
 		return
-	var stage := 0
 	var waited_minutes := 0
 	var failure_reason := ""
 	var last_step_us := 0
-	# Arrivals are evaluated on the shared queue's real 15-minute ticks.
-	var first_arrival := (floori(float(started_at)/SharedQueue.STEP)+1)*SharedQueue.STEP
+	# The same elapsed-time bands apply to human and autonomous anchors.
 	SharedQueue.set_human_radius(career,int(ranges[0]))
 	_update_queue_status(int(ranges[0]),waited_minutes)
 	_show_page("FACEIT")
 	while true:
 		if token!=queue_generation or not match_busy: return
-		var radius := int(ranges[mini(stage,ranges.size()-1)])
+		var radius := SharedQueue.Policy.stage_radius(ranges,waited_minutes)
 		SharedQueue.set_human_radius(career,radius)
 		_update_queue_status(radius,waited_minutes)
 		# Search owns the clock while normal manual time is locked. Use the
@@ -2053,6 +2051,9 @@ func _run_match() -> void:
 		var after := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
 		if after<=before: break
 		waited_minutes=after-started_at
+		if waited_minutes>=SEARCH_LIMIT_MINUTES: break
+		radius=SharedQueue.Policy.stage_radius(ranges,waited_minutes)
+		SharedQueue.set_human_radius(career,radius)
 		_update_queue_status(radius,waited_minutes)
 		failure_reason=Calendar.reason(career,"FACEIT")
 		if not failure_reason.is_empty(): break
@@ -2074,12 +2075,6 @@ func _run_match() -> void:
 		pending_lobby={}
 		_show_queue_rejection()
 		_refresh_queue_count()
-		if waited_minutes>=SEARCH_LIMIT_MINUTES: break
-		# Widening cannot help a queue with fewer than the required owners.
-		# Give the initial rating band one genuine arrival tick before widening.
-		# The rating bands and candidate eligibility themselves stay unchanged.
-		if after>=first_arrival and SharedQueue.count(career)>=9-queued_party.size():
-			stage=mini(stage+1,ranges.size()-1)
 		last_step_us=Time.get_ticks_usec()-step_started
 	_cancel_search(false)
 	if failure_reason.is_empty():

@@ -793,6 +793,61 @@ static func reward(ours: float, theirs: float, won: bool, mixed: bool = false) -
 
 # Shared lobby assembly for queued human, planner and LIVE anchors. A fixed
 # party is simply an accepted party; no special selection weight for "you".
+# Shared autonomous anchors: actual queued owners, complete LFG/paid pairs,
+# oldest group first. A group has the age of its youngest member. Neither
+# rating nor a lifestyle label can jump the line.
+static func ranked_anchors(career: Dictionary, candidates: Array, duo_loans: Array, now: int) -> Array:
+	var entries := Queue.entries_of(career)
+	var locked := LFG.locked(career)
+	var ready: Dictionary = {}
+	var paid_pair := DarknetDuo.pair(duo_loans+candidates) if not duo_loans.is_empty() else []
+	var paid_owners: Dictionary = {}
+	for p in paid_pair: paid_owners[Accounts.owner_id(str(p["id"]))]=true
+	for group in LFG.ready_groups(career,candidates):
+		if group.any(func(p): return paid_owners.has(Accounts.owner_id(str(p["id"])))): continue
+		for p in group: ready[str(p["id"])]=group
+	var fixed_groups: Array = []
+	if not paid_pair.is_empty(): fixed_groups.append(paid_pair)
+	for p in candidates:
+		var id := str(p["id"])
+		var owner := Accounts.owner_id(id)
+		if paid_owners.has(owner): continue
+		if ready.has(id):
+			var group: Array = ready[id]
+			if str(group[0]["id"])==id: fixed_groups.append(group)
+		elif not locked.has(owner):
+			fixed_groups.append([p])
+	var out: Array = []
+	for group in fixed_groups:
+		var valid := true
+		var ids: Array[String] = []
+		for p in group:
+			var owner := Accounts.owner_id(str(p["id"]))
+			var row: Dictionary = entries.get(owner,{})
+			if row.is_empty() or int(row.get("until",0))<=now or int(row.get("since",now+1))>now or owner in ids:
+				valid=false
+				break
+			ids.append(owner)
+		if not valid: continue
+		ids.sort()
+		var key := ",".join(PackedStringArray(ids))
+		out.append({"fixed":group,"since":Queue.group_since(entries,group,now),"key":key,"priority":RankedPolicy.priority_key(key,now)})
+	out.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if int(a["since"])!=int(b["since"]): return int(a["since"])<int(b["since"])
+		if int(a["priority"])!=int(b["priority"]): return int(a["priority"])<int(b["priority"])
+		return str(a["key"])<str(b["key"]))
+	return out
+
+# Do not split a ready paid pair to fill an unrelated lobby. Registered LFG
+# groups are protected separately by assemble_ranked and Queue.invite.
+static func ranked_candidate_pool(career: Dictionary, candidates: Array, duo_loans: Array, fixed: Array, center: float, radius: int, now: int) -> Array:
+	var paid_pair := DarknetDuo.pair(duo_loans+candidates) if not duo_loans.is_empty() else []
+	var protected: Dictionary = {}
+	for p in paid_pair: protected[Accounts.owner_id(str(p["id"]))]=true
+	var pool := candidates.filter(func(p: Dictionary) -> bool:
+		return not p in fixed and not protected.has(Accounts.owner_id(str(p["id"]))))
+	return Queue.compatible_pool(Queue.entries_of(career),pool,center,radius,now)
+
 static func assemble_ranked(career: Dictionary, fixed: Array, pool: Array, picked: Array, candidates: Array, day: int, minute: int, rng: RandomNumberGenerator, wide: bool, queued_only: bool) -> Dictionary:
 	if fixed.is_empty() or fixed.size()>5 or pool.size()+picked.size()<10-fixed.size(): return {}
 	# Registered LFG duos are indivisible. Other NPC friend groups retain
@@ -881,6 +936,12 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	if fixed.size() != party.size()+1:
 		return {}
 	var center := average(fixed)
+	var search_now := Queue.stamp(day,minute)
+	if queued_only:
+		var human: Dictionary = Queue.state(career)["human"]
+		if human.get("phase","")=="SEARCHING":
+			search_range=RankedPolicy.radius_at(center,int(human.get("since",search_now)),search_now)
+			if search_range<0: return {}
 	var candidates: Array = []
 	var rare_candidates: Array = []
 	var fixed_has_suspect := false
@@ -910,6 +971,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			if selected.is_empty() or str(selected["id"])!=id or DarknetDuo.loan(selected): continue
 			p=selected
 		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not blocked.has(owner) and not Moderation.banned(career, id, day) and Activity.commitment(career,by_id.get(owner,{}),day,minute).is_empty() and (search_range < 0 or Activity.can_play(career,by_id.get(owner,{}),day,minute)):
+			if queued_only and search_range>=0 and not Queue.compatible_candidate(queued_owners,p,center,search_range,search_now): continue
 			if potential_account_buyer(p):
 				var gap := absf(float(p["elo"]) - center)
 				if gap <= ACCOUNT_BUYER_MAX_GAP and (search_range < 0 or gap <= float(search_range)):
@@ -925,8 +987,8 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		diagnostics["queued"]=Queue.count(career)
 	if candidates.size() < 10-fixed.size():
 		return {}
-	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return absf(float(a["elo"]) - center) < absf(float(b["elo"]) - center))
+	RankedPolicy.order_candidates(candidates,center)
+	RankedPolicy.order_candidates(rare_candidates,center)
 	# Normal searches sample nearby players; wide searches occasionally mix much larger rank ranges.
 	var wide := rng.randf() < 0.22
 	var pool_size := mini(candidates.size(), 260 if wide else 34)
@@ -950,7 +1012,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	# Exactly one rare roll per successful ordinary lobby; never roll per slot.
 	if allow_rare and not rare_candidates.is_empty():
 		picked.append(rare_candidates[rng.randi_range(0, rare_candidates.size() - 1)])
-	var assembled := assemble_ranked(career,fixed,pool,picked,candidates,day,minute,rng,wide,queued_only)
+	var assembled := assemble_ranked(career,fixed,pool,picked,pool.duplicate() if queued_only else candidates,day,minute,rng,wide,queued_only)
 	if assembled.is_empty(): return {}
 	var best_a: Array = assembled["ours"]
 	var best_b: Array = assembled["theirs"]
@@ -988,10 +1050,9 @@ static func open_npc_parties(career: Dictionary) -> Array:
 # The returned owners remain in the real queue, not in a separate reservation.
 static func waiting_search_owners(career: Dictionary, candidates: Array, by_id: Dictionary, day: int, minute: int) -> Dictionary:
 	var human: Dictionary = Queue.state(career)["human"]
-	var radius := int(human.get("radius",-1))
 	var now := Queue.stamp(day,minute)
 	var since := int(human.get("since",now))
-	if human.get("phase","")!="SEARCHING" or radius<0 or since>=now: return {}
+	if human.get("phase","")!="SEARCHING" or since>=now: return {}
 	if not Accounts.signed_in(career) or Moderation.banned(career,"you",day) or Injuries.blocked(career,day): return {}
 	var party: Array = human.get("party",[])
 	if party.size()>PARTY_LIMIT or not Rules.queue_party_reason(career,party).is_empty(): return {}
@@ -1007,6 +1068,9 @@ static func waiting_search_owners(career: Dictionary, candidates: Array, by_id: 
 		total+=float(profile.get("elo",650))
 		party_owners[owner]=true
 	var center := total/float(party.size()+1)
+	var radius := RankedPolicy.radius_at(center,since,now)
+	if radius<0: return {}
+	var entries := Queue.entries_of(career)
 	var blocked: Array = Rules.social(career)["blocked"]
 	var primary: Array = []
 	for row in candidates:
@@ -1014,8 +1078,11 @@ static func waiting_search_owners(career: Dictionary, candidates: Array, by_id: 
 		if party_owners.has(owner) or owner in blocked: continue
 		var person: Dictionary = by_id.get(owner,{})
 		if person.is_empty() or potential_account_buyer(row) or DarknetDuo.loan(row) or Moderation.banned(career,owner,day): continue
-		primary.append(row)
-	return WaitTurn.hold(primary,Queue.entries_of(career),since,now,center,radius,9-party.size())
+		if not Queue.compatible_candidate(entries,row,center,radius,now): continue
+		var candidate: Dictionary = row.duplicate()
+		candidate["queue_owner"]=owner
+		primary.append(candidate)
+	return WaitTurn.hold(primary,entries,since,now,center,radius,9-party.size())
 
 # Production ranked search uses the same queue for manual and planner play.
 # A rejected invitation leaves everyone except the decliner in the queue.
@@ -1029,6 +1096,10 @@ static func search_shared(career: Dictionary, party: Array, map_name: String, se
 	Queue.state(career)["last_player_declines"] = rejected.size()
 	if not rejected.is_empty(): return {}
 	lobby["queue_accepted"] = 9
+	var human: Dictionary = Queue.state(career)["human"]
+	var now := Queue.stamp(day,minute)
+	if human.get("phase","")=="SEARCHING":
+		lobby["search_wait_minutes"]=maxi(0,now-int(human.get("since",now)))
 	return lobby
 
 static func claim_shared(career: Dictionary, lobby: Dictionary) -> void:
@@ -1442,6 +1513,10 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 		await Queue.refresh(career,day,1080,busy,excluded,tree)
 	else:
 		Queue.refresh(career,day,1080,busy,excluded)
+	# The daily fallback observes one real search poll three game minutes
+	# after the evening arrivals, rather than granting an instant lobby.
+	var search_minute := 1080+RankedPolicy.POLL_MINUTES
+	Queue.refresh(career,day,search_minute,busy,excluded)
 	var excluded_owners := {}
 	for id in excluded + busy + Queue.reserved(career):
 		excluded_owners[Accounts.owner_id(str(id))] = true
@@ -1453,101 +1528,68 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 		persons[p["id"]] = p
 		if bool(p.get("faceit_no_account",false)) or excluded_owners.has(p["id"]) or not queued_entries.has(Accounts.owner_id(str(p["id"]))) or Moderation.banned(career, str(p["id"]), day):
 			continue
-		if not Activity.commitment(career,p,day,1080,true).is_empty():
+		if not Activity.commitment(career,p,day,search_minute,true).is_empty():
 			continue
 		if Activity.day_type(p,day) in ["LATE NIGHT","DAY LEAVE","MARATHON"]:
 			continue
 		# Offline day simulation respects the same autonomous ranked intent as
 		# the shared live queue. Availability alone is not consent to play FACEIT.
-		if not Activity.can_play(career,p,day,1080,true) or Form.background_rest(p,day):
+		if not Activity.can_play(career,p,day,search_minute,true) or Form.background_rest(p,day):
 			Form.update(p,"REST",day,1.0,false,0,true,480,240)
 			continue
 		# Queue membership is the authoritative intent decision here; it
 		# also includes NPCs entering through an active ranked-work contract.
-		var profile:=Accounts.background_profile(career,p,day,aliases,1080)
+		var profile:=Accounts.background_profile(career,p,day,aliases,search_minute)
 		if not profile.is_empty(): players.append(profile)
 	# Keep duo loans out of ordinary draws. A pair is admitted only together.
 	var duo_loans:=players.filter(func(p):return DarknetDuo.loan(p))
 	players=players.filter(func(p):return not DarknetDuo.loan(p))
-	# Rotate the few byes randomly instead of permanently starving the bottom of the ladder.
-	while duo_loans.is_empty() and players.size() % 10 != 0:
-		var rested: Dictionary = players.pop_at(rng.randi_range(0,players.size()-1))
-		Form.update(persons[Accounts.owner_id(str(rested["id"]))],"REST",day,1.0,false,0,true,480,240)
-	players.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
-	# Keep nearby-rating background matches, but admit complete social groups.
+	# Resolve only searches that are viable at the actual daily snapshot;
+	# unlike the old resolver, never skip ahead through Elo stages.
 	var jobs: Array = []
 	var contract_snapshots: Array = []
 	var groups: Array = []
 	var group_parties: Array = []
-	var social_groups := NPCParties.form(players,day,1080,career)
-	while players.size() >= 10:
-		var paid_pair:=DarknetDuo.pair(duo_loans+players) if not duo_loans.is_empty() else []
-		var window := players.slice(0,mini(30,players.size()))
-		var party: Array=paid_pair if not paid_pair.is_empty() else (NPCParties.take(social_groups,window,3,rng) if rng.randf()<0.65 else [])
-		var group := party.duplicate()
-		for member in party:
-			players.erase(member)
-			duo_loans.erase(member)
-		# Every background search has a real NPC anchor and walks the same
-		# ordered ELO-radius stages as a manual or LIVE ranked search. The
-		# candidate pool is rebuilt from the remaining eligible population,
-		# not from a fixed top-ten slice.
-		var anchor: Dictionary
-		if group.is_empty():
-			anchor = players.pop_front()
-			group.append(anchor)
-		else:
-			anchor = group[0]
-		var center := 0.0
-		for member in group: center += float(member["elo"])
-		center /= float(group.size())
-		var stage := RankedPolicy.first_viable(players,center,18,10-group.size())
-		if stage.is_empty():
-			# No complete ranked lobby exists at this time. Keep these NPCs
-			# available for later life activities instead of manufacturing a match.
-			if party.is_empty():
-				players.push_front(anchor)
-			break
-		var search_pool: Array = stage["pool"].duplicate()
-		while group.size()<10:
-			var pick_index := RankedPolicy.pick_index(search_pool,rng,Callable(),group)
-			var selected: Dictionary = search_pool.pop_at(pick_index)
-			players.erase(selected)
-			group.append(selected)
-		# Background NPC matches use the same ranked team partitioner as
-		# player searches and autonomous LIVE searches. A real social/duo party
-		# remains pinned together; solo games use the selected NPC as anchor.
-		var fixed_allies: Array = party.duplicate()
-		if fixed_allies.is_empty(): fixed_allies.append(group[0])
-		var picked: Array = []
-		for member in group:
-			if not member in fixed_allies: picked.append(member)
-		var partition_rng := RandomNumberGenerator.new()
-		partition_rng.seed = int(rng.randi())
-		var ranked_teams := RankedPolicy.partition(fixed_allies,[],picked,partition_rng,true,22.0)
-		if ranked_teams.size()!=2 or ranked_teams[0].size()!=5 or ranked_teams[1].size()!=5:
-			push_error("Could not partition background FACEIT lobby with shared ranked policy.")
-			continue
-		group = ranked_teams[0]+ranked_teams[1]
-		var queue_lobby := {"ours":ranked_teams[0],"theirs":ranked_teams[1],"party_ids":NPCParties.ids(party)}
-		var rejected := Queue.invite(career,queue_lobby,day,1080)
+	var now := Queue.stamp(day,search_minute)
+	var attempted: Dictionary = {}
+	var anchors := ranked_anchors(career,players,duo_loans,now)
+	var cursor := 0
+	while players.size()>=9 and cursor<anchors.size():
+		var search: Dictionary = anchors[cursor]
+		cursor+=1
+		if attempted.has(search["key"]): continue
+		attempted[search["key"]]=true
+		var fixed: Array = search["fixed"]
+		var center := average(fixed)
+		var radius := RankedPolicy.radius_at(center,int(search["since"]),now)
+		var pool := ranked_candidate_pool(career,players,duo_loans,fixed,center,radius,now)
+		if pool.size()<10-fixed.size(): continue
+		var assembled := assemble_ranked(career,fixed,pool,[],pool.duplicate(),day,search_minute,rng,radius>=400,true)
+		if assembled.is_empty(): continue
+		var group: Array = assembled["ours"]+assembled["theirs"]
+		var queue_lobby := {"ours":assembled["ours"],"theirs":assembled["theirs"],"party_groups":assembled["party_groups"]}
+		var rejected := Queue.invite(career,queue_lobby,day,search_minute)
 		if not rejected.is_empty():
-			var declined_owners := {}
-			for id in rejected: declined_owners[Accounts.owner_id(str(id))]=true
-			for member in group:
-				if not declined_owners.has(Accounts.owner_id(str(member["id"]))): players.append(member)
-			players.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"])>int(b["elo"]))
+			players=players.filter(func(p): return Queue.queued(career,str(p["id"])))
+			duo_loans=duo_loans.filter(func(p): return Queue.queued(career,str(p["id"])))
+			anchors=ranked_anchors(career,players,duo_loans,now)
+			cursor=0
 			continue
-		# Claim every accepted queue entry exactly once before preparing its
-		# immutable match job. This prevents another resolver from double-booking.
 		Queue.consume(career,queue_lobby)
-		group_parties.append([] if party.is_empty() else [NPCParties.ids(party)])
+		var selected: Dictionary = {}
+		for p in group: selected[Accounts.owner_id(str(p["id"]))]=true
+		players=players.filter(func(p): return not selected.has(Accounts.owner_id(str(p["id"]))))
+		duo_loans=duo_loans.filter(func(p): return not selected.has(Accounts.owner_id(str(p["id"]))))
+		anchors=ranked_anchors(career,players,duo_loans,now)
+		cursor=0
+		group_parties.append(assembled["party_groups"])
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		groups.append(group)
 		var job := Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi()),career)
 		job["lobby"]["party_groups"]=group_parties[-1]
 		job["lobby"]["search_center"]=center
-		job["lobby"]["search_range"]=int(stage["radius"])
+		job["lobby"]["search_range"]=radius
+		job["lobby"]["search_wait_minutes"]=now-int(search["since"])
 		job["lobby"]["search_hour"]=18
 		job["lobby"]["autonomous_search"]=true
 		job["lobby"]["simulation_day"]=day
