@@ -187,6 +187,14 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("user://launcher-preview.png")
+		# A second real rendered preview of the chooser, without starting a
+		# benchmark or fabricating a compatible adapter/result.
+		show_cuda_mode()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var lab := get_node_or_null("CudaComputeMode") as AcceptDialog
+		if is_instance_valid(lab):
+			lab.get_texture().get_image().save_png("user://performance-lab-preview.png")
 		get_tree().quit()
 	else:
 		var timer := Timer.new()
@@ -1376,10 +1384,14 @@ func _bench_report_valid(report: Variant) -> bool:
 		if float(row["per_second"])<=0.0 or float(row["jobs"])<=0.0 or float(row["gpu_jobs"])>float(row["jobs"]): return false
 	return true
 
+func _bench_adapter_key() -> String:
+	var info := _gpu_state()
+	return str(info.get("name",""))+" | "+str(info.get("reason",""))+" | "+OS.get_processor_name()+" | "+str(OS.get_processor_count())
+
 func _bench_restore() -> void:
 	if bench_active: return
 	var commit := str(local.get("commit",""))
-	var adapter := str(_gpu_state().get("name",""))
+	var adapter := _bench_adapter_key()
 	if bench_commit==commit and bench_gpu==adapter: return
 	bench_cpu={}
 	bench_cuda={}
@@ -1522,7 +1534,7 @@ func _start_benchmark() -> void:
 		await _await_gpu_probe(true)
 		var use_cuda:=_cuda_selectable()
 		bench_commit=str(manifest["commit"])
-		bench_gpu=str(_gpu_state().get("name",""))
+		bench_gpu=_bench_adapter_key()
 		var root:=ProjectSettings.globalize_path("user://benchmarks")
 		if DirAccess.make_dir_recursive_absolute(root)!=OK:
 			bench_message="Нет доступа к папке результатов"
@@ -1538,7 +1550,7 @@ func _start_benchmark() -> void:
 			elif bench_cuda.get("state")!="done": bench_message="CUDA: "+str(bench_cuda.get("error","тест не завершён"))
 			else: bench_progress=1.0
 			if _bench_report_valid(bench_cpu) and not bench_cancel:
-				U.atomic_write(root.path_join("last-result.json"),{"commit":manifest["commit"],"gpu":_gpu_state().get("name",""),"timestamp":Time.get_datetime_string_from_system(),"cpu":bench_cpu,"cuda":bench_cuda,"summary":_bench_advice()})
+				U.atomic_write(root.path_join("last-result.json"),{"commit":manifest["commit"],"gpu":bench_gpu,"timestamp":Time.get_datetime_string_from_system(),"cpu":bench_cpu,"cuda":bench_cuda,"summary":_bench_advice()})
 		else: bench_message="Тест отменён"
 	bench_active=false
 	busy=false

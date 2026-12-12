@@ -127,6 +127,8 @@ jobs:
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load' dist/preview.log; then exit 1; fi
           cp "$RUNNER_TEMP/launcher-preview/godot/app_userdata/NEXT ROUND Launcher/launcher-preview.png" dist/launcher-preview.png
           test -s dist/launcher-preview.png
+          cp "$RUNNER_TEMP/launcher-preview/godot/app_userdata/NEXT ROUND Launcher/performance-lab-preview.png" dist/performance-lab-preview.png
+          test -s dist/performance-lab-preview.png
       - name: Export Windows x64 standalone executable
         shell: bash
         run: |
