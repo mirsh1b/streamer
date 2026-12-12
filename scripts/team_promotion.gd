@@ -91,11 +91,11 @@ static func group(c: Dictionary,key: String,day: int) -> Dictionary:
 	if human:
 		if not human_role in roles: return {}
 		roles.erase(human_role)
-	var assignment:=assign(players,roles)
+	var assignment:=assign(players,roles,a.get("role_plan_v1",{}))
 	if assignment.is_empty(): return {}
 	return {"key":key,"name":str(a.get("name",key)),"ids":ids,"roles":assignment["roles"],"human_role":human_role,"evidence":proof}
 
-static func assign(players: Array,roles: Array) -> Dictionary:
+static func assign(players: Array,roles: Array,previous: Dictionary={}) -> Dictionary:
 	if roles.is_empty(): return {"roles":{},"score":0.0}
 	var best: Dictionary={}
 	var role:=str(roles[0])
@@ -105,10 +105,10 @@ static func assign(players: Array,roles: Array) -> Dictionary:
 		if skill<45.0: continue
 		var rest:=players.duplicate()
 		rest.remove_at(i)
-		var candidate:=assign(rest,roles.slice(1))
+		var candidate:=assign(rest,roles.slice(1),previous)
 		if candidate.is_empty(): continue
 		candidate["roles"][role]=str(p["id"])
-		candidate["score"]=float(candidate["score"])+skill+ClubRoles.specialization_bonus(p,role)
+		candidate["score"]=float(candidate["score"])+skill+ClubRoles.specialization_bonus(p,role)+(250.0 if str(previous.get(str(p["id"]),""))==role else 0.0)
 		if best.is_empty() or float(candidate["score"])>float(best["score"]): best=candidate
 	return best
 

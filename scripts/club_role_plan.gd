@@ -16,8 +16,8 @@ static func preferred(p: Dictionary) -> String:
 # Require actual competitive experience and mastery close to the primary.
 static func qualified(p: Dictionary,role: String) -> bool:
 	var main:=preferred(p)
-	if role==main: return true
 	if not role in Roles.ROLES or main.is_empty(): return false
+	if role==main: return true
 	var scores: Dictionary=p.get("role_skills",{})
 	var counts: Dictionary=p.get("role_matches",{})
 	return int(counts.get(role,0))>=24 and float(scores.get(role,0.0))>=maxf(45.0,float(scores.get(main,100.0))-8.0)
@@ -46,7 +46,11 @@ static func assign(team: Array,locked: Dictionary={},contracted: Dictionary={}) 
 		var id := str(raw.get("id",""))
 		if id.is_empty() or ids.has(id): return {}
 		ids[id]=true
-		var p: Dictionary=raw.duplicate(true)
+		# Role scoring reads development and changes only the local mastery
+		# dictionaries. No reason to copy a person's lifetime archive.
+		var p: Dictionary=raw.duplicate()
+		for key in ["role_skills","role_matches"]:
+			if p.get(key) is Dictionary: p[key]=p[key].duplicate()
 		Roles.init_profile(p)
 		var values: Array[float]=[]
 		for role in Roles.ROLES:

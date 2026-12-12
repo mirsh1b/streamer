@@ -517,6 +517,7 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		ClubRoles.apply_plan(job["lobby"]["ours"],ClubRoles.stable_plan(aa,a))
 		ClubRoles.apply_plan(job["lobby"]["theirs"],ClubRoles.stable_plan(bb,b))
 		Market.prepare_lobby(job["lobby"],map_name)
+		job["lobby"]["chemistry_official"]=true
 		Chemistry.freeze(c,job["lobby"],day)
 		jobs.append(job)
 		fixtures.append({"a": a, "b": b, "aa": aa, "bb": bb})

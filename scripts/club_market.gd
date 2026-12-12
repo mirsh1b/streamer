@@ -191,7 +191,12 @@ static func state(c: Dictionary) -> Dictionary:
 				break
 		if complete:
 			if not bool(current.get("club_role_schema_v1",false)):
-				_migrate_seed_roles(current,_profile_index(c))
+				var role_index:=_profile_index(c)
+				_migrate_seed_roles(current,role_index)
+				_sync_contract_roles(current,role_index)
+			if not bool(current.get("club_role_training_v1",false)):
+				_sync_contract_roles(current,_profile_index(c))
+				current["club_role_training_v1"]=true
 			if not bool(current.get("salary_distribution_v1",false)):
 				_rebalance_all_club_payroll(c,current)
 				current["salary_distribution_v1"]=true
@@ -298,6 +303,7 @@ static func state(c: Dictionary) -> Dictionary:
 	c["club_market"] = s
 	var team_links_complete := _sync_team_friend_links(c,s,index)
 	_sync_life(c, s, int(c["day"]),index)
+	s["club_role_training_v1"]=true
 	s["team_friend_links_v1"] = team_links_complete
 	s["startup_schema_v2"] = true
 	return s
@@ -940,6 +946,16 @@ static func _sync_team_friend_links(c: Dictionary, s: Dictionary, index: Diction
 			elif index.has(member_id):
 				_remember_person_team_friends(c,index[member_id],team_ids,str(tag),index)
 	return complete
+
+# Repair derived training duties without changing membership, friends,
+# contracts or event history when opening an older save.
+static func _sync_contract_roles(s: Dictionary,index: Dictionary) -> void:
+	for b in s.get("clubs",{}).values():
+		for deal in b.get("roster",[]):
+			var p: Dictionary=index.get(str(deal.get("id","")),{})
+			var life: Dictionary=p.get("career_life",{})
+			if not life.is_empty() and str(life.get("club",""))==str(b.get("tag","")):
+				life["club_role"]=str(deal.get("role",""))
 
 static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Dictionary = {}) -> void:
 	var life: Dictionary = c.get("living_world",{})

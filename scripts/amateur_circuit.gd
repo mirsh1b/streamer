@@ -9,7 +9,7 @@ const Attr = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const ClubRoles = preload("res://scripts/club_role_plan.gd")
-const Snapshot = preload("res://scripts/match_input_snapshot.gd")
+
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Memories = preload("res://scripts/career_memories.gd")
@@ -84,6 +84,17 @@ static func lineup(c: Dictionary,entry: Dictionary,day: int,check_busy: bool=tru
 
 # Use the same club-style roles in league fixtures and official amateur cups.
 # Registration remains authoritative for membership; this is only a tactical plan.
+static func _role_rows(players: Array) -> Array:
+	var result: Array=[]
+	for p in players:
+		var row: Dictionary=p.duplicate()
+		for key in ["role_skills","role_matches"]:
+			if row.get(key) is Dictionary: row[key]=row[key].duplicate()
+		result.append(row)
+	# The match engine owns its subsequent deep snapshot; don't copy the
+	# complete career history twice just to prepare the role plan.
+	return result
+
 static func _fixture_roles(c: Dictionary,entry: Dictionary,players: Array) -> Dictionary:
 	var key:=str(entry.get("key",""))
 	var record: Dictionary=c.get("pro_career",{}).get("amateur",{}) if key=="player" else c.get("living_world",{}).get("mixes",{}).get(key,{})
@@ -250,7 +261,7 @@ static func _match(c: Dictionary,e: Dictionary,ia: int,ib: int,allow_player: boo
 					side[i]=player
 			var map_seed:=posmod(seed+n*104729,2147483647)
 			var map_name: String=order[n]
-			var lobby: Dictionary={"ours":ours.map(func(p):return Snapshot.profile(p)),"theirs":theirs.map(func(p):return Snapshot.profile(p)),"our_avg":average(ours),"enemy_avg":average(theirs),"chemistry_official":true}
+			var lobby: Dictionary={"ours":_role_rows(ours),"theirs":_role_rows(theirs),"our_avg":average(ours),"enemy_avg":average(theirs),"chemistry_official":true}
 			ClubRoles.apply_plan(lobby["ours"],plan_a)
 			ClubRoles.apply_plan(lobby["theirs"],plan_b)
 			load("res://scripts/club_market.gd").prepare_lobby(lobby,map_name)

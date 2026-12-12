@@ -152,7 +152,12 @@ static func init_generated_specialization(p: Dictionary) -> void:
 # Professional contracts and verified historical specialties are protected.
 static func review_specialization(p: Dictionary,day: int) -> String:
 	if str(p.get("id",""))=="you" or p.has("retired_day") or not Allocation.reference_role(p).is_empty(): return ""
-	if not str(p.get("career_life",{}).get("club","")).is_empty() or not str(p.get("career_life",{}).get("mix","")).is_empty(): return ""
+	# Amateur team duties are independent of personal preference. A genuine
+	# new specialty can develop without reshuffling the established roster.
+	if not str(p.get("career_life",{}).get("club","")).is_empty():
+		var review: Dictionary=p.get("role_review_v1",{}) if p.get("role_review_v1") is Dictionary else {}
+		for key in ["candidate","candidate_day","candidate_maps"]: review.erase(key)
+		return ""
 	init_profile(p)
 	var main:=str(p["preferred_role"])
 	var scores: Dictionary=p["role_skills"]
