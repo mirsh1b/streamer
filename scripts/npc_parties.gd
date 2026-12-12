@@ -189,7 +189,18 @@ static func can_group(a: Dictionary,b: Dictionary,day: int,known_bond: Dictionar
 # Stable daily friend preference, rotating session windows and mutual compatibility.
 # Groups are proposals from available players, not reservations until admitted.
 static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Array:
-	var ordered := players.duplicate()
+	# A duplicated slot or UID is ambiguous, not a second eligible player.
+	# Reject both copies before choosing partners; never overwrite one owner.
+	var counts := {}
+	var slots := {}
+	for raw in players:
+		if not raw is Dictionary: continue
+		var uid := RankedContacts.uid(raw)
+		var id := str(raw.get("id",""))
+		if uid.is_empty() or id.is_empty(): continue
+		counts[uid]=int(counts.get(uid,0))+1
+		slots[id]=int(slots.get(id,0))+1
+	var ordered := players.filter(func(raw): return raw is Dictionary and counts.get(RankedContacts.uid(raw),0)==1 and slots.get(str(raw.get("id","")),0)==1)
 	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return str(a["id"])<str(b["id"]))
 	var by_id := {}
 	var by_uid := {}

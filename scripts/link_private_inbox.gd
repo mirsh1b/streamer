@@ -8,6 +8,7 @@ const Dialogue = preload("res://scripts/social_dialogue.gd")
 const SocialEvents = preload("res://scripts/identity_social_events.gd")
 const DisclosureMemory = preload("res://scripts/identity_disclosure_memory.gd")
 const LinkConsent = preload("res://scripts/link_faceit_connections.gd")
+const RankedContacts = preload("res://scripts/faceit_npc_contacts.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Lookup = preload("res://scripts/roster_lookup.gd")
 const Respect = preload("res://scripts/player_respect.gd")
@@ -315,6 +316,12 @@ static func _intro_valid(c: Dictionary,id: String,uid: String) -> bool:
 	var p := person(c,id)
 	return not p.is_empty() and not uid.is_empty() and not id.begins_with("npc_alt_") and LinkConsent.primary_uid(p)==uid and LinkConsent.npc_connected(p) and LinkConsent.eligible(c,id,id,uid)
 
+# A queued introduction is permission to reconsider, not a durable grant.
+# A dispute or FACEIT block after the original match cancels it.
+static func _intro_pair_valid(c: Dictionary,a: String,b: String,day: int) -> bool:
+	var relation := RankedContacts.row(c,person(c,a),person(c,b),day)
+	return relation.get("status")=="FRIEND" and int(relation.get("games",0))>=6 and int(relation.get("trust",40))>=65 and int(relation.get("tension",0))<20 and day>=int(relation.get("cooldown",0))
+
 static func queue_ranked_intro(c: Dictionary,a: String,a_uid: String,b: String,b_uid: String,day: int) -> void:
 	if day<1 or int(c.get("day",0))!=day or a==b or a=="you" or b=="you" or c.is_read_only(): return
 	if bool(c.get("_world_generation_active",false)) or Identity.uid_for(a).is_empty() or Identity.uid_for(b).is_empty(): return
@@ -327,7 +334,7 @@ static func queue_ranked_intro(c: Dictionary,a: String,a_uid: String,b: String,b
 	if not pending is Dictionary or pending.is_read_only(): return
 	var key := JSON.stringify([a,b] if a<b else [b,a]).sha256_text()
 	if pending.has(key) or pending.size()>=INTRO_LIMIT: return
-	if not _intro_valid(c,a,a_uid) or not _intro_valid(c,b,b_uid): return
+	if not _intro_valid(c,a,a_uid) or not _intro_valid(c,b,b_uid) or not _intro_pair_valid(c,a,b,day): return
 	var sender := a if posmod((key+str(day)).hash(),2)==0 else b
 	pending[key]={"a":a,"b":b,"a_uid":a_uid,"b_uid":b_uid,"sender":sender,"day":day,"expires":day+3}
 	c[INTRO_KEY]=pending
@@ -371,7 +378,7 @@ static func _tick_ranked_intro(c: Dictionary) -> bool:
 			pending.erase(key)
 			changed=true
 			continue
-		if not _intro_valid(c,a,str(candidate.get("a_uid",""))) or not _intro_valid(c,b,str(candidate.get("b_uid",""))):
+		if not _intro_valid(c,a,str(candidate.get("a_uid",""))) or not _intro_valid(c,b,str(candidate.get("b_uid",""))) or not _intro_pair_valid(c,a,b,day):
 			pending.erase(key)
 			changed=true
 			continue

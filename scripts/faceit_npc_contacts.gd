@@ -12,7 +12,7 @@ static func _dict(value: Variant) -> Dictionary:
 static func uid(p: Dictionary) -> String:
 	var id := str(p.get("id",""))
 	if id=="you": return str(p.get("account_uid",""))
-	if not id.begins_with("npc_") or p.has("retired_day"): return ""
+	if not id.begins_with("npc_") or p.has("retired_day") or bool(p.get("retired",false)): return ""
 	if id.begins_with("npc_alt_"):
 		return str(p.get("account_uid",id))
 	if bool(p.get("faceit_no_account",false)): return ""
@@ -36,25 +36,34 @@ static func _unlink(graph: Dictionary,a: String,b: String) -> void:
 	if first.is_empty(): graph.erase(a)
 	if second.is_empty(): graph.erase(b)
 
-static func _room(graph: Dictionary,id: String,peer: String) -> Dictionary:
+# Evaluate inactivity consistently for reads, capacity and a resumed match.
+# Do not mutate the stored record merely because a profile was opened.
+static func _aged(record: Dictionary,day: int) -> Dictionary:
+	var out := record.duplicate() if not record.is_empty() else _neutral()
+	if not record.is_empty() and day-int(out.get("last_day",day))>90:
+		out["trust"]=maxi(0,int(out.get("trust",40))-floori(float(day-int(out.get("last_day",day))-90)/30.0)*2)
+		if int(out["trust"])<38: out["status"]="FORMER"
+	return out
+
+static func _room(graph: Dictionary,id: String,peer: String,day: int) -> Dictionary:
 	var links := _dict(graph.get(id))
 	if links.has(peer) or links.size()<LIMIT: return {"ok":true,"evict":""}
 	var oldest := ""
 	var last := 2147483647
 	for key in links:
 		var record := _dict(links[key])
-		if record.get("status")=="FRIEND": continue
+		if _aged(record,day).get("status")=="FRIEND": continue
 		var at := int(record.get("last_day",0))
 		if at<last or (at==last and (oldest.is_empty() or str(key)<oldest)):
 			last=at
 			oldest=str(key)
 	return {"ok":not oldest.is_empty(),"evict":oldest}
 
-static func _store(graph: Dictionary,a: String,b: String,row: Dictionary) -> void:
+static func _store(graph: Dictionary,a: String,b: String,row: Dictionary,day: int) -> void:
 	if a.is_empty() or b.is_empty() or a==b: return
 	# Preflight both ends before removing either old acquaintance.
-	var first := _room(graph,a,b)
-	var second := _room(graph,b,a)
+	var first := _room(graph,a,b,day)
+	var second := _room(graph,b,a,day)
 	if not first["ok"] or not second["ok"]: return
 	if not str(first["evict"]).is_empty(): _unlink(graph,a,str(first["evict"]))
 	if not str(second["evict"]).is_empty(): _unlink(graph,b,str(second["evict"]))
@@ -82,7 +91,7 @@ static func ensure(c: Dictionary) -> Dictionary:
 			var second := _dict(_dict(_dict(other.get("career_life")).get("social_bonds")).get(id))
 			var games := mini(int(first.get("games",0)),int(second.get("games",0)))
 			if games<3 or first.get("status")!="FRIEND" or second.get("status")!="FRIEND": continue
-			_store(graph,uid(person),uid(other),{"trust":60,"tension":0,"games":games,"wins":clampi(int(first.get("wins",0)),0,games),"last_day":maxi(int(first.get("last_day",0)),int(second.get("last_day",0))),"cooldown":0,"status":"FRIEND"})
+			_store(graph,uid(person),uid(other),{"trust":60,"tension":0,"games":games,"wins":clampi(int(first.get("wins",0)),0,games),"last_day":maxi(int(first.get("last_day",0)),int(second.get("last_day",0))),"cooldown":0,"status":"FRIEND"},int(c.get("day",1)))
 	if not c.is_empty() and not c.is_read_only(): c[FIELD]=graph
 	return graph
 
@@ -97,8 +106,11 @@ static func archive_sale(c: Dictionary,account_uid: String) -> Dictionary:
 	return previous
 
 static func row(c: Dictionary,a: Dictionary,b: Dictionary,day: int) -> Dictionary:
-	var record := _dict(_dict(ensure(c).get(uid(a))).get(uid(b)))
-	var out := _neutral() if record.is_empty() else record.duplicate()
+	var au := uid(a)
+	var bu := uid(b)
+	if au.is_empty() or bu.is_empty() or au==bu: return _neutral()
+	var record := _dict(_dict(ensure(c).get(au)).get(bu))
+	var out := _aged(record,day)
 	# Existing explicit account-owned friendship and blocks stay authoritative.
 	var sa := social(a)
 	var sb := social(b)
@@ -111,10 +123,6 @@ static func row(c: Dictionary,a: Dictionary,b: Dictionary,day: int) -> Dictionar
 	if record.is_empty() and (bid in sa.get("friends",[]) or aid in sb.get("friends",[])):
 		out["status"]="FRIEND"
 		out["trust"]=60
-	if not record.is_empty() and day-int(out.get("last_day",day))>90:
-		var trust := maxi(0,int(out.get("trust",40))-floori(float(day-int(out["last_day"])-90)/30.0)*2)
-		out["trust"]=trust
-		if trust<38: out["status"]="FORMER"
 	return out
 
 static func slots(c: Dictionary,p: Dictionary,by_uid: Dictionary,day: int,only_friends: bool=false) -> Array:
@@ -158,11 +166,15 @@ static func record(c: Dictionary,result: Dictionary,day: int) -> void:
 		var won := bool(result["won"])==(side==0)
 		for i in range(5):
 			for j in range(i+1,5):
-				var a := _stamp_uid(lobby,str(_dict(team[i]).get("id","")))
-				var b := _stamp_uid(lobby,str(_dict(team[j]).get("id","")))
+				var first_slot := str(_dict(team[i]).get("id",""))
+				var second_slot := str(_dict(team[j]).get("id",""))
+				var stamps := _dict(lobby.get("_identity_at_start"))
+				if _dict(stamps.get(first_slot)).get("operator_id")==_dict(stamps.get(second_slot)).get("operator_id"): continue
+				var a := _stamp_uid(lobby,first_slot)
+				var b := _stamp_uid(lobby,second_slot)
 				if a.is_empty() or b.is_empty() or a==b: continue
 				var old := _dict(_dict(graph.get(a)).get(b))
-				var r := _neutral() if old.is_empty() else old.duplicate()
+				var r := _aged(old,day)
 				r["games"]=int(r.get("games",0))+1
 				r["wins"]=int(r.get("wins",0))+int(won)
 				r["last_day"]=day
@@ -176,7 +188,7 @@ static func record(c: Dictionary,result: Dictionary,day: int) -> void:
 				elif day>=int(r["cooldown"]) and int(r["games"])>=5 and int(r["trust"])>=60 and int(r["tension"])<=25:
 					r["status"]="FRIEND"
 					r["cooldown"]=0
-				_store(graph,a,b,r)
+				_store(graph,a,b,r,day)
 				# Rare invitation to exchange LINK contacts after real ranked games.
 				# The inbox validates current consent, account UIDs and both identities.
 				if day>0 and not bool(c.get("_world_generation_active",false)) and r["status"]=="FRIEND" and int(r["games"])>=6 and int(r["trust"])>=65 and int(r["tension"])<20 and posmod((a+":"+b+":"+str(day)+"/link-intro").hash(),100)<6 and _dict(graph.get(a)).get(b)==r:
@@ -197,7 +209,7 @@ static func index(c: Dictionary) -> Dictionary:
 	var candidates: Array=c.get("faceit_players",[]).duplicate()
 	candidates.append_array(aliases.values())
 	if not account.is_empty():
-		candidates.append({"id":"you","account_uid":str(account.get("account_uid","faceit_you_"+active)),"faceit_social":c.get("faceit_social",{}),"locked":account.get("locked",false)})
+		candidates.append({"id":"you","account_uid":str(account.get("account_uid","faceit_you_"+active)),"faceit_social":c.get("faceit_social",{}),"locked":account.get("locked",false),"darknet_contract":account.get("darknet_contract",false)})
 	for raw in candidates:
 		if not raw is Dictionary or bool(raw.get("darknet_contract",false)) or bool(raw.get("locked",false)): continue
 		var key := uid(raw)
