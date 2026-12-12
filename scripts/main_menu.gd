@@ -48,6 +48,12 @@ var loading_stage: Label
 var loading_percent: Label
 var loading_counts: Label
 var loading_elapsed: Label
+var loading_compute: Label
+var loading_sample_at := 0
+var loading_live_started := 0
+var loading_live_done := 0
+var loading_live_total := 0
+var loading_live_rounds := 0
 var loading_steps: Array[Label] = []
 var loading_started := 0
 var loading_last: Dictionary = {}
@@ -667,6 +673,12 @@ func _loading_text(ru: String, _en: String) -> String:
 func _show_loading(nickname: String, new_world: bool) -> void:
 	_hide_loading()
 	loading_started = Time.get_ticks_msec()
+	loading_sample_at = 0
+	loading_live_started = 0
+	loading_live_done = 0
+	loading_live_total = 0
+	loading_live_rounds = 0
+	loading_compute = null
 	loading_last = {}
 	loading_target = 0.0
 	loading_steps.clear()
@@ -725,6 +737,10 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	loading_elapsed = _label("", 14, MUTED)
 	panel.add_child(loading_elapsed)
 	if new_world:
+		loading_compute = _label("Подготовка вычислителей… · F3: CPU / GPU / ОЗУ",13,MUTED,true)
+		loading_compute.name="GenerationCompute"
+		panel.add_child(loading_compute)
+	if new_world:
 		var step_panel := _panel(column)
 		for line in ["01  Игроки и аккаунты", "02  Жизнь мира · %d игровых дней" % creation_world_days, "03  Архив завершённых матчей", "04  Проверка истории и сохранение", "05  Подготовка интерфейса"]:
 			var step := _label(line, 15, MUTED, true)
@@ -749,6 +765,12 @@ func _update_loading(data: Dictionary) -> void:
 	var snapshot := {"stage": stage, "done": done, "total": total, "rounds": rounds}
 	if snapshot==loading_last: return
 	loading_last = snapshot
+	if stage in ["live_minutes","live_history"]:
+		if loading_live_started==0: loading_live_started=Time.get_ticks_msec()
+		var unit := 1440 if stage=="live_history" else 1
+		loading_live_total=total*unit
+		loading_live_done=maxi(loading_live_done,done*unit)
+		loading_live_rounds=maxi(loading_live_rounds,rounds)
 	var fraction := clampf(float(done) / maxf(1.0, total), 0.0, 1.0)
 	var progress := 2.0
 	var active := 0
@@ -821,6 +843,18 @@ func _process(delta: float) -> void:
 	var seconds := maxi(0, floori(float(Time.get_ticks_msec() - loading_started) / 1000.0))
 	var elapsed := "Прошло: %02d:%02d" % [floori(float(seconds) / 60.0), seconds % 60]
 	if loading_elapsed.text!=elapsed: loading_elapsed.text=elapsed
+	if generation_task!=null and is_instance_valid(loading_compute) and Time.get_ticks_msec()>=loading_sample_at:
+		loading_sample_at=Time.get_ticks_msec()+500
+		var stats := WorldTask.compute_metrics()
+		var native_ready := ClassDB.class_exists(&"NRNativeCoreV1") and ClassDB.class_exists(&"NRNativeRoundV1")
+		var line := "%s · пул CPU %d/%d · пик %d" % ["C++ доступен" if native_ready else "GDScript",int(stats["assigned"]),int(stats["capacity"]),int(stats["peak"])]
+		if loading_live_started>0 and str(loading_last.get("stage","")) in ["live_minutes","live_history"]:
+			var live_seconds := maxf(0.001,float(Time.get_ticks_msec()-loading_live_started)/1000.0)
+			if live_seconds>=5.0 and loading_live_done>0:
+				var left := maxi(0,ceili(live_seconds*float(maxi(0,loading_live_total-loading_live_done))/float(loading_live_done)))
+				line += "\n%.1f раундов/с (завершённые матчи) · ~%02d:%02d до конца симуляции" % [float(loading_live_rounds)/live_seconds,floori(float(left)/60.0),left%60]
+		line += "\nF3: CPU / GPU / ОЗУ"
+		if loading_compute.text!=line: loading_compute.text=line
 
 
 func _hide_loading() -> void:
@@ -829,6 +863,7 @@ func _hide_loading() -> void:
 		loading_overlay.hide()
 		loading_overlay.queue_free()
 	loading_overlay = null
+	loading_compute = null
 	loading_steps.clear()
 
 
@@ -886,6 +921,7 @@ func _create_from_input() -> void:
 		_load_failed("Не удалось создать начальную историю матчей.")
 		return
 	_update_loading({"stage": "save", "done": int(generated["world_prehistory"]["match_count"]), "total": int(generated["world_prehistory"]["match_count"]), "rounds": int(generated["world_prehistory"]["rounds"])})
+	if is_instance_valid(loading_compute): loading_compute.text="Симуляция завершена · запись проверенного мира\nF3: CPU / GPU / ОЗУ"
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if _menu_closing: return
