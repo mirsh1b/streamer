@@ -135,6 +135,8 @@ var bench_cuda: Dictionary = {}
 var bench_message := ""
 var bench_progress := 0.0
 var bench_base := ""
+var bench_commit := ""
+var bench_gpu := ""
 const GPU_RED := Color("ff737d")
 const GPU_AMBER := Color("f3ab7d")
 
@@ -1079,11 +1081,16 @@ func capture_launcher() -> void:
 # Stable metadata describes the exact installed EXE. An older local manifest
 # may borrow metadata only when the remote commit AND both hashes match.
 func _compute_manifest() -> Dictionary:
-	if local.get("native_cuda")==true: return local
+	if local.get("native_cuda")==true and local.get("compute_benchmark_v1")==true: return local
 	if not U.valid(local) or not U.valid(remote) or local.get("commit")!=remote.get("commit"): return local
 	for name in U.FILES:
 		if local["files"][name].get("sha256")!=remote["files"][name].get("sha256") or int(local["files"][name].get("size",0))!=int(remote["files"][name].get("size",0)): return local
-	return remote
+	# Only merge metadata from byte-identical releases, never replace known flags
+	# with absent fields from an older remote schema.
+	var merged := local.duplicate(true)
+	for key in ["native_cuda","native_cuda_arch","native_cuda_min_driver","compute_benchmark_v1"]:
+		if remote.has(key): merged[key]=remote[key]
+	return merged
 
 func _has_cuda_payload() -> bool:
 	return _compute_manifest().get("native_cuda")==true
@@ -1250,6 +1257,7 @@ func _lab_button(b: Button, fill: String, edge: String) -> void:
 func show_cuda_mode() -> void:
 	if busy or _game_running(): return
 	_start_gpu_probe()
+	_bench_restore()
 	var existing := get_node_or_null("CudaComputeMode") as AcceptDialog
 	if is_instance_valid(existing):
 		existing.popup_centered()
@@ -1347,8 +1355,38 @@ func show_cuda_mode() -> void:
 func _bench_capable() -> bool:
 	return OS.get_name()=="Windows" and U.valid(local) and U.standalone(local) and _compute_manifest().get("compute_benchmark_v1")==true
 
+func _bench_report_valid(report: Variant) -> bool:
+	if not report is Dictionary or report.get("state")!="done" or not report.get("results") is Dictionary: return false
+	var results: Dictionary=report["results"]
+	for key in ["faceit","dm"]:
+		var row: Variant=results.get(key)
+		if not row is Dictionary or not U.hex(str(row.get("reference_sha256","")),64): return false
+		for field in ["per_second","events_per_second","p95_ms","gpu_jobs","jobs","mismatch"]:
+			var v: Variant=row.get(field)
+			if not (v is int or v is float) or not is_finite(float(v)) or float(v)<0.0: return false
+		if float(row["per_second"])<=0.0 or float(row["jobs"])<=0.0 or float(row["gpu_jobs"])>float(row["jobs"]): return false
+	return true
+
+func _bench_restore() -> void:
+	if bench_active: return
+	var commit := str(local.get("commit",""))
+	var adapter := str(_gpu_state().get("name",""))
+	if bench_commit==commit and bench_gpu==adapter: return
+	bench_cpu={}
+	bench_cuda={}
+	bench_progress=0.0
+	bench_message=""
+	bench_commit=commit
+	bench_gpu=adapter
+	var cached := U.read("user://benchmarks/last-result.json")
+	if cached.get("commit")==commit and cached.get("gpu")==adapter and _bench_report_valid(cached.get("cpu")):
+		bench_cpu=cached["cpu"]
+		if _bench_report_valid(cached.get("cuda")): bench_cuda=cached["cuda"]
+		else: bench_message="Сохранённый CPU-результат · CUDA не измерена"
+		bench_progress=1.0
+
 func _bench_line(report: Dictionary) -> String:
-	if report.get("state")!="done": return "—"
+	if not _bench_report_valid(report): return "—"
 	var r: Dictionary=report.get("results",{})
 	var f: Dictionary=r.get("faceit",{})
 	var d: Dictionary=r.get("dm",{})
@@ -1356,7 +1394,7 @@ func _bench_line(report: Dictionary) -> String:
 
 func _bench_advice() -> String:
 	if not bench_message.is_empty(): return bench_message
-	if bench_cpu.get("state")!="done" or bench_cuda.get("state")!="done": return ""
+	if not _bench_report_valid(bench_cpu) or not _bench_report_valid(bench_cuda): return ""
 	var cpu: Dictionary=bench_cpu["results"]
 	var gpu: Dictionary=bench_cuda["results"]
 	var ratios: Array[float]=[]
@@ -1423,7 +1461,13 @@ func _bench_run_mode(mode: String,path: String,base: float,span: float) -> Dicti
 		_bench_render()
 		if not running:
 			bench_pid=-1
-			return data if int(data.get("protocol",0))==1 and data.get("mode")==mode else {"state":"error","error":"Нет отчёта от игровой сборки"}
+			if int(data.get("protocol",0))!=1 or data.get("mode")!=mode:
+				return {"state":"error","error":"Нет отчёта от игровой сборки"}
+			if data.get("state")=="done" and not _bench_report_valid(data):
+				return {"state":"error","error":"Некорректный отчёт измерения"}
+			if data.get("state")=="running":
+				return {"state":"error","error":"Процесс завершился до конца теста"}
+			return data
 		await get_tree().create_timer(0.25).timeout
 	return {}
 
@@ -1449,6 +1493,8 @@ func _start_benchmark() -> void:
 	else:
 		await _await_gpu_probe(true)
 		var use_cuda:=_cuda_selectable()
+		bench_commit=str(manifest["commit"])
+		bench_gpu=str(_gpu_state().get("name",""))
 		var root:=ProjectSettings.globalize_path("user://benchmarks")
 		if DirAccess.make_dir_recursive_absolute(root)!=OK:
 			bench_message="Нет доступа к папке результатов"
@@ -1463,7 +1509,7 @@ func _start_benchmark() -> void:
 			elif not use_cuda: bench_message="CPU измерен · CUDA недоступна на этой системе"
 			elif bench_cuda.get("state")!="done": bench_message="CUDA: "+str(bench_cuda.get("error","тест не завершён"))
 			else: bench_progress=1.0
-			if bench_cpu.get("state")=="done":
+			if _bench_report_valid(bench_cpu) and not bench_cancel:
 				U.atomic_write(root.path_join("last-result.json"),{"commit":manifest["commit"],"gpu":_gpu_state().get("name",""),"timestamp":Time.get_datetime_string_from_system(),"cpu":bench_cpu,"cuda":bench_cuda,"summary":_bench_advice()})
 		else: bench_message="Тест отменён"
 	bench_active=false
@@ -1502,6 +1548,7 @@ func _refresh_gpu_dialog() -> void:
 		action.disabled=compute_mode=="cuda" or not selectable or busy or _game_running()
 		action.text="● Выбран" if compute_mode=="cuda" and selectable else ("Выбрать CUDA" if selectable else ("Проверяем…" if state=="pending" else "CUDA недоступна"))
 	if is_instance_valid(retry): retry.disabled=bench_active or gpu_probe_pid>0 or OS.get_name()!="Windows"
+	if not bench_active: _bench_restore()
 	_bench_render()
 
 func enable_cuda_mode() -> void:

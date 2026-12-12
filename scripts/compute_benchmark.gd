@@ -116,7 +116,10 @@ func publish(data: Dictionary) -> void:
 	if file==null: return
 	file.store_string(JSON.stringify(data))
 	file.close()
-	DirAccess.rename_absolute(report_path+".tmp",report_path)
+	# A short Windows read lock must not lose the final measurement.
+	for attempt in range(5):
+		if DirAccess.rename_absolute(report_path+".tmp",report_path)==OK: return
+		OS.delay_msec(10)
 
 func sample(k: int,hybrid: bool,completed: Dictionary) -> Dictionary:
 	if not prepare(k): return {"error":"Native kernel rejected the reference fixtures"}
