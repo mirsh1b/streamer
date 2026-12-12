@@ -154,6 +154,7 @@ static func newcomer(c: Dictionary, slot: int, day: int) -> Dictionary:
 	var p := {"id":id,"name":name,"country":"EU","elo":elo,"skill":float(spec["start"]),"matches":0,"history":[],"population_slot":slot,"debut_day":day,"day":day,"career_life":{"birth_day":birth},"generation_v2":spec,"preferred_role":str(spec["role"]),"npc_category":"FACEIT","elo_calibrated_v2":true}
 	var development := Attributes.ensure(p)
 	Attributes.sync_age(p,day,false)
+	Roles.init_generated_specialization(p)
 	Roles.init_profile(p)
 	Form.ensure(p)
 	p.erase("day")

@@ -70,6 +70,7 @@ static func make(seed: String, serial: int) -> Dictionary:
 		3: name=root+str(ROOTS[rng.randi_range(0,ROOTS.size()-1)])
 	var spec := {"version":2,"serial":serial,"seed":str(rng.seed),"kind":kind,"target":snappedf(peak,0.01),"start":snappedf(start,0.01),"role":role,"age":age,"birthday_offset":birthday_offset,"peak_age":peak_age,"name":name}
 	spec["direction"]=career_direction(spec)
+	spec["role_model"]=1
 	return spec
 
 # Career ambition is independent of skill/cap draws. Saved early-v2 rookies
@@ -81,6 +82,23 @@ static func career_direction(spec: Dictionary) -> String:
 	var limits: Array = {"PRODIGY":[82,96],"TALENT":[65,90],"PROMISING":[35,80],"ORDINARY":[12,50]}.get(kind,[12,50])
 	var roll := rng_for(str(spec.get("seed","")),"career-direction").randi_range(0,99)
 	return "COMPETITIVE" if roll<int(limits[0]) else ("BALANCED" if roll<int(limits[1]) else "CASUAL")
+
+# New births only: permute the already drawn attribute values toward the
+# chosen specialization. The exact starting OVR, distribution and original
+# RNG stream stay unchanged. Independent aptitude noise preserves variety.
+static func specialize_start(attributes: Dictionary,spec: Dictionary,keys: Array) -> void:
+	if int(spec.get("role_model",0))!=1 or keys.size()!=10: return
+	var bias: Array=ROLE_BIAS.get(str(spec.get("role","")),ROLE_BIAS["RIFLER"])
+	var rng:=rng_for(str(spec.get("seed","")),"initial-role-aptitude")
+	var aptitude: Array[float]=[]
+	var values: Array[float]=[]
+	for i in range(keys.size()):
+		aptitude.append(float(bias[i])+rng.randf_range(-4.0,4.0))
+		values.append(float(attributes[keys[i]]))
+	var order: Array=range(keys.size())
+	order.sort_custom(func(a: int,b: int)->bool: return aptitude[a]<aptitude[b] if aptitude[a]!=aptitude[b] else a<b)
+	values.sort()
+	for i in range(keys.size()): attributes[keys[order[i]]]=values[i]
 
 # Install ceilings only. No stat, role experience, match, rating or money grant.
 # Rank the role's strongest attributes last, then scale offsets near 99.

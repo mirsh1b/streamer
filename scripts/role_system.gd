@@ -6,6 +6,7 @@ const Negotiation = preload("res://scripts/role_negotiation.gd")
 const RankedModel = preload("res://scripts/ranked_match_model.gd")
 const Choice = preload("res://scripts/role_choice.gd")
 const Allocation = preload("res://scripts/role_allocation.gd")
+const Blueprint = preload("res://scripts/generation_blueprint.gd")
 const LegacyNegotiation = preload("res://scripts/role_negotiation_legacy.gd")
 const CONTROLLER_POLICY_VERSION := 5
 const ROLES = Choice.ROLES
@@ -71,7 +72,7 @@ static func audit_legacy_profile(p: Dictionary) -> bool:
 		var count: Variant = counts.get(role,0)
 		if not _number(score) or float(score)<1.0 or float(score)>100.0:
 			invalid = true
-		elif data.has("talent_class") and data["talent_class"]!="PLAYER" and float(score)>Attributes.role_limit(data,role==main)+0.001:
+		elif data.has("talent_class") and data["talent_class"]!="PLAYER" and float(score)>mastery_limit(p,role)+0.001:
 			invalid = true
 		if not _number(count) or float(count)<0.0 or floorf(float(count))!=float(count):
 			invalid = true
@@ -110,6 +111,98 @@ static func sync_reference_role(p: Dictionary) -> bool:
 		init_profile(p)
 	return changed
 
+# New generated players have a permanent birth aptitude and an optional
+# secondary role. The current preference can evolve without erasing mastery
+# or moving the ceilings every time an account experiments with another role.
+static func mastery_limit(p: Dictionary,role: String) -> float:
+	var data: Dictionary=p.get("development",{}) if p.get("development",{}) is Dictionary else {}
+	var aptitude: Variant=data.get("role_aptitude_v1")
+	if aptitude is Dictionary and str(aptitude.get("primary","")) in ROLES and str(aptitude.get("secondary","")) in ROLES:
+		return Attributes.role_limit(data,role==aptitude["primary"] or role==aptitude["secondary"])
+	return Attributes.role_limit(data,role==p.get("preferred_role",""))
+
+static func init_generated_specialization(p: Dictionary) -> void:
+	var spec: Dictionary=p.get("generation_v2",{})
+	var data: Dictionary=p.get("development",{})
+	var main:=str(spec.get("role",""))
+	if int(spec.get("role_model",0))!=1 or not main in ROLES or data.is_empty(): return
+	if data.has("role_aptitude_v1") or p.has("role_skills") or int(p.get("matches",0))!=0: return
+	var rng:=Blueprint.rng_for(str(spec.get("seed","")),"secondary-role")
+	var secondary: String=""
+	var best: float=-INF
+	var fits: Dictionary={}
+	for role in ROLES:
+		var fit:=Allocation.role_fit(p,role)
+		fits[role]=fit
+		if role==main: continue
+		var candidate:=fit+rng.randf_range(-5.0,5.0)
+		if candidate>best:
+			best=candidate
+			secondary=role
+	data["role_aptitude_v1"]={"primary":main,"secondary":secondary}
+	p["preferred_role"]=main
+	var base:=float(p.get("skill",34.0))
+	var primary_score:=minf(mastery_limit(p,main),clampf(base+9.0+clampf((float(fits[main])-base)*0.3,-2.0,2.0),1.0,100.0))
+	var secondary_score:=minf(mastery_limit(p,secondary),clampf(minf(primary_score-4.0,base+2.0+clampf((float(fits[secondary])-base)*0.3,-2.0,2.0)),1.0,100.0))
+	var scores: Dictionary={}
+	var counts: Dictionary={}
+	for role in ROLES:
+		var value:=base+rng.randf_range(-13.0,-5.0)+clampf((float(fits[role])-base)*0.3,-2.0,2.0)
+		if role==main: value=primary_score
+		elif role==secondary: value=secondary_score
+		else: value=minf(value,secondary_score-2.0)
+		scores[role]=snappedf(clampf(value,1.0,mastery_limit(p,role)),0.001)
+		counts[role]=0
+	p["role_skills"]=scores
+	p["role_matches"]=counts
+	p["role_initialization_v2"]=true
+
+# Review actual experience, not a random preference flip. Two consecutive
+# monthly observations with new off-role maps and a meaningful mastery lead.
+# Professional contracts and verified historical specialties are protected.
+static func review_specialization(p: Dictionary,day: int) -> String:
+	if str(p.get("id",""))=="you" or p.has("retired_day") or not Allocation.reference_role(p).is_empty(): return ""
+	if not str(p.get("career_life",{}).get("club","")).is_empty(): return ""
+	init_profile(p)
+	var main:=str(p["preferred_role"])
+	var scores: Dictionary=p["role_skills"]
+	var counts: Dictionary=p["role_matches"]
+	var state: Dictionary=p.get("role_review_v1",{}) if p.get("role_review_v1") is Dictionary else {}
+	if day<=int(state.get("last_review",0)): return ""
+	state["last_review"]=day
+	p["role_review_v1"]=state
+	if day-int(p.get("debut_day",1))<56 or day<int(state.get("last_switch",-112))+112: return ""
+	var candidate: String=""
+	var lead: float=7.0
+	for role in ROLES:
+		if role==main or int(counts.get(role,0))<24: continue
+		var advantage:=float(scores[role])-float(scores[main])
+		if advantage>lead:
+			lead=advantage
+			candidate=role
+	if candidate.is_empty():
+		state.erase("candidate")
+		state.erase("candidate_day")
+		state.erase("candidate_maps")
+		return ""
+	var actual_maps:=int(counts[candidate])
+	if str(state.get("candidate",""))!=candidate:
+		state["candidate"]=candidate
+		state["candidate_day"]=day
+		state["candidate_maps"]=actual_maps
+		return ""
+	if day-int(state.get("candidate_day",day))<28 or actual_maps-int(state.get("candidate_maps",actual_maps))<6: return ""
+	# Old profiles have preference-based ceilings; don't destroy learned
+	# mastery by demoting their previous specialty.
+	var data: Dictionary=p.get("development",{})
+	if not data.has("role_aptitude_v1") and float(scores[main])>Attributes.role_limit(data,false)+0.001: return ""
+	p["preferred_role"]=candidate
+	state["last_switch"]=day
+	state.erase("candidate")
+	state.erase("candidate_day")
+	state.erase("candidate_maps")
+	return candidate
+
 static func init_profile(p: Dictionary) -> void:
 	var id := str(p.get("id", "you"))
 	var base := clampf(float(p.get("skill", 34.0)), 1.0, 100.0)
@@ -140,7 +233,8 @@ static func init_profile(p: Dictionary) -> void:
 	rng.seed = absi(id.hash()) + 9137
 	var main := _seed_role(id,rng)
 	if not p.get("preferred_role", "") in ROLES:
-		p["preferred_role"] = main
+		var origin:=str(p.get("development",{}).get("role_aptitude_v1",{}).get("primary",p.get("generation_v2",{}).get("role","")))
+		p["preferred_role"] = origin if origin in ROLES else main
 	# A new player's initial specialization follows the chosen role. Existing
 	# mastery values are never overwritten when the preferred role changes.
 	var legacy_score_present := main != str(p["preferred_role"]) and _number(scores.get(main))
@@ -160,7 +254,7 @@ static func _limit_existing(p: Dictionary, scores: Dictionary) -> void:
 	if not data.has("talent_class") or data["talent_class"]=="PLAYER":
 		return
 	for role in ROLES:
-		scores[role] = minf(float(scores[role]),Attributes.role_limit(data,role==p["preferred_role"]))
+		scores[role] = minf(float(scores[role]),mastery_limit(p,role))
 
 static func player_data(career: Dictionary) -> Dictionary:
 	var p := {"id":"you","development":career.get("development",{}),"skill":career.get("skill",34.0),"preferred_role":career.get("preferred_role","ENTRY"),"role_skills":career.get("role_skills",{}),"role_matches":career.get("role_matches",{})}
@@ -186,7 +280,7 @@ static func train(p: Dictionary, role: String, amount: float) -> void:
 	var data: Dictionary = p.get("development", {})
 	var potential := float(data.get("potential", 99.0))
 	var base := float(p.get("skill",34.0))
-	var cap := minf(Attributes.role_limit(data,role==p["preferred_role"]), minf(potential + 8.0, base + (22.0 if role == p["preferred_role"] else 14.0)))
+	var cap := minf(mastery_limit(p,role), minf(potential + 8.0, base + (22.0 if role == p["preferred_role"] else 14.0)))
 	var gain := amount * clampf((cap-old)/25.0, 0.0, 1.0)
 	scores[role] = snappedf(minf(maxf(old,cap),old+gain),0.001)
 

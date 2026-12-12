@@ -6,6 +6,7 @@ const ROLES = ["ENTRY", "AWP", "SUPPORT", "RIFLER", "IGL"]
 const FIT = {"ENTRY":["aim","reaction","movement"],"AWP":["aim","reaction","positioning"],"RIFLER":["aim","spray","crosshair"],"SUPPORT":["utility","communication","positioning"],"IGL":["game_sense","communication","positioning"]}
 
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
+const Streamers = preload("res://scripts/russian_streamers.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 
 # Immutable snapshot of GameData.scene_rosters() tiers. Role assignment also
@@ -75,8 +76,10 @@ static func _reference_id(p: Dictionary) -> String:
 			return "npc_" + str(parts[2])
 	return id
 
-static func _reference_role(p: Dictionary) -> String:
-	var reference: Dictionary = Nicknames.REAL_PROFILES.get(_reference_id(p), {})
+static func reference_role(p: Dictionary) -> String:
+	var id:=_reference_id(p)
+	var reference: Dictionary = Nicknames.REAL_PROFILES.get(id, {})
+	if reference.is_empty(): reference=Streamers.roster_profile(id)
 	if not bool(reference.get("role_known", false)):
 		return ""
 	var role := str(reference.get("role", ""))
@@ -129,7 +132,7 @@ static func _is_amateur(p: Dictionary) -> bool:
 # Status affects only the right to retain a requested role, not combat stats.
 static func _claim_priority_bonus(p: Dictionary, role: String) -> float:
 	var bonus := 0.0
-	var historical_role := _reference_role(p)
+	var historical_role := reference_role(p)
 	if not historical_role.is_empty() and historical_role == role:
 		bonus += 9.0
 	match _contract_tier(p):
@@ -161,7 +164,7 @@ static func requests(team: Array, requested: String = "", actor: String = "you")
 	var wanted := {}
 	for p in team:
 		var id := str(p["id"])
-		var historical_role := _reference_role(p)
+		var historical_role := reference_role(p)
 		var role := historical_role if not historical_role.is_empty() else str(p.get("requested_role",p.get("preferred_role","ENTRY")))
 		# A deliberate request from the acting player may override the historical default.
 		if id==actor and requested in ROLES: role=requested
@@ -229,7 +232,7 @@ static func assign_roles(team: Array, wanted: Dictionary, permutations: Array, s
 				value+=_claim_priority_bonus(p,wanted_role)
 				if claimants[role].size()>1:
 					var matches := maxf(0.0,float(p.get("role_matches",{}).get(role,0)))
-					var established_pro := not _reference_role(p).is_empty() or not _contract_tier(p).is_empty() or _legend_bonus(p)>0.0
+					var established_pro := not reference_role(p).is_empty() or not _contract_tier(p).is_empty() or _legend_bonus(p)>0.0
 					if established_pro:
 						# Professionals' proven role experience carries more weight in a direct conflict.
 						value+=1.0+minf(5.0,log(1.0+matches))

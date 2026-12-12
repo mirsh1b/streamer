@@ -942,12 +942,14 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 	if life.is_empty() or not life.get("clubs", {}) is Dictionary:
 		return
 	var assigned := {}
+	var assigned_roles := {}
 	var moved := {}
 	for tag in s["clubs"]:
 		var ids: Array = []
 		for d in s["clubs"][tag]["roster"]:
 			var id := str(d["id"])
 			assigned[id] = tag
+			assigned_roles[id]=str(d.get("role",""))
 			ids.append(id)
 		if life["clubs"].has(tag):
 			life["clubs"][tag]["roster"] = ids
@@ -959,6 +961,7 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 			continue
 		var old := str(data.get("club",""))
 		var next := str(assigned.get(id,""))
+		data["club_role"]=str(assigned_roles.get(id,""))
 		data["offer"] = {}
 		if old == next:
 			if not next.is_empty():

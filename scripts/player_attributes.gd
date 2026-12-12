@@ -585,6 +585,8 @@ static func ensure(profile: Dictionary, identity: String = "", refresh_age: bool
 		offset = clampf(offset, -limit, limit)
 		attributes[keys[i]] = _bounded(base + offset)
 		attributes[keys[i+1]] = _bounded(base - offset)
+	if profile.get("generation_v2") is Dictionary:
+		GenerationBlueprint.specialize_start(attributes,profile["generation_v2"],keys)
 	var maps := {}
 	for map_name in MAPS:
 		maps[map_name] = _bounded(base + rng.randf_range(-15.0, 15.0))

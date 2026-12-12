@@ -3,12 +3,9 @@ extends RefCounted
 # No RNG, no mutation of player attributes or recorded match histories.
 const Roles = preload("res://scripts/role_system.gd")
 const Allocation = preload("res://scripts/role_allocation.gd")
-const Nicknames = preload("res://scripts/npc_nicknames.gd")
 
 static func reference(p: Dictionary) -> String:
-	var info: Dictionary=Nicknames.REAL_PROFILES.get(str(p.get("id","")),{})
-	var role := str(info.get("role",""))
-	return role if bool(info.get("role_known",false)) and role in Roles.ROLES else ""
+	return Allocation.reference_role(p)
 
 static func preferred(p: Dictionary) -> String:
 	var role := reference(p)

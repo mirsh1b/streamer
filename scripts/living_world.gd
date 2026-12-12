@@ -518,7 +518,17 @@ const AdaptiveTraining = preload("res://scripts/npc_training_plan.gd")
 static func _train_person_private(p: Dictionary,day: int,rng: RandomNumberGenerator) -> void:
 	var life: Dictionary=p["career_life"]
 	life["training"]=int(life["training"])+1
-	var role:=str(p["preferred_role"]) if rng.randf()<0.7 else str(Roles.ROLES[rng.randi_range(0,4)])
+	var main:=str(p["preferred_role"])
+	var aptitude: Variant=p.get("development",{}).get("role_aptitude_v1")
+	var contract_role:=str(life.get("club_role",""))
+	if aptitude is Dictionary and not str(life.get("club","")).is_empty() and contract_role in Roles.ROLES: main=contract_role
+	var role:=main
+	if rng.randf()>=0.7:
+		var pick:=rng.randi_range(0,4)
+		role=str(Roles.ROLES[pick])
+		if aptitude is Dictionary and pick<3:
+			var secondary:=str(aptitude.get("secondary",""))
+			if secondary in Roles.ROLES: role=secondary
 	var intensity:=ControllerRules.training_factor(p)
 	var credit:=Attributes.train_npc(p,role,intensity,day)
 	if credit>0.0: Roles.train(p,role,0.9*Attributes.practice_quality(p)*intensity*credit/float(Attributes.SOURCE_UNITS["ROLE"]))
@@ -845,14 +855,14 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 					rel.erase(id)
 				else:
 					rel[id] = score
-		if day % 28 == 0 and rng.randf() < 0.22:
-			var best := str(p["preferred_role"])
-			for role in Roles.ROLES:
-				if Roles.skill(p, role) > Roles.skill(p, best) + 2.0:
-					best = role
-			if best != p["preferred_role"]:
-				p["preferred_role"] = best
-				_note(s, p, day, "%s switched role to %s." % [p["name"], best])
+		if day % 28 == 0:
+			# Preserve the old world RNG draw; specialization itself now uses
+			# accumulated match evidence instead of a random monthly flip.
+			rng.randf()
+			if not occupied.has(str(p["id"])):
+				var next_role:=Roles.review_specialization(p,day)
+				if not next_role.is_empty():
+					_note(s,p,day,"%s switched role to %s."%[p["name"],next_role])
 	if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
 		await tree.process_frame
 		slice_started = Time.get_ticks_usec()
