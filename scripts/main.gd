@@ -189,6 +189,8 @@ const CLOCK_MINUTES_PER_SECOND := 5.0
 var clock_running := false
 var clock_speed := 1.0
 var clock_step_active := false
+# A user action gets a rendered frame before any new world step or full redraw.
+var clock_input_frame := -1
 var global_clock_status: Label
 var global_calendar_button: Button
 var clock_toggle_buttons: Array[Button] = []
@@ -2745,8 +2747,12 @@ func _toggle_room_pause() -> void:
 	room_paused = not room_paused
 	if is_instance_valid(room_pause_button):
 		room_pause_button.text = _t("RESUME" if room_paused else "PAUSE")
-	_update_room_score()
-	_refresh_time_controls()
+	if is_instance_valid(room_phase_label):
+		var prefix := _t("PAUSED · ")
+		var caption := room_phase_label.text.trim_prefix(prefix)
+		room_phase_label.text = prefix+caption if room_paused else caption
+	# Pausing does not change score, economy, journal or match chat.
+	_clock_control_feedback()
 
 
 func _room_option(parent: Control, heading: String, choices: Array, current: int, callback: Callable) -> OptionButton:
@@ -4787,6 +4793,10 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	# UI responsive while preserving every 3-minute boundary and event order.
 	var live_progress := Callable(self,"_advance_live_segment").bind(get_tree())
 	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),live_progress,{},settled_progress)
+	# If pause/speed changed while the cooperative step was yielding, let the
+	# new controls paint before the synchronous social and UI settlement.
+	if smooth and _clock_input_recent():
+		await get_tree().process_frame
 	Aim.expire(career)
 	# _refresh_clock below already refreshes the population snapshot.
 	_refresh_queue_count(not refresh_clock)
@@ -4911,12 +4921,13 @@ func _playing_room() -> bool:
 
 func _set_room_speed(speed: float) -> void:
 	if not _playing_room() or room_quick_sim or not speed in ROOM_CLOCK_SPEEDS:
+		_refresh_time_controls()
 		return
 	room_speed = speed
+	_clock_control_feedback()
 	var option := page_container.find_child("RoomTimeSpeed",true,false) as OptionButton
-	if is_instance_valid(option):
+	if is_instance_valid(option) and option.selected!=ROOM_CLOCK_SPEEDS.find(speed):
 		option.select(ROOM_CLOCK_SPEEDS.find(speed))
-	_refresh_time_controls()
 
 func _faceit_busy_status() -> String:
 	if room_open:
@@ -4947,6 +4958,8 @@ func _refresh_global_time_status(minute: int, room_clock: bool, night: bool, dis
 			status = ("НОЧЬ")+" · "+status
 		if room_clock:
 			status += " · " + _t("TIME PAUSED" if room_paused else "TIME RUNNING")
+		elif not match_busy and not activity_busy and not planner_running and not clock_running and clock_step_active:
+			status += " · ЗАВЕРШЕНИЕ ШАГА"
 		if activity_busy and activity_name=="DEATHMATCH":
 			if dm_waiting:
 				status += " · " + ("В очереди") + " · " + (_t("TIME PAUSED") if dm_paused else "%dx"%int(dm_speed))
@@ -5037,28 +5050,35 @@ func _can_set_morning_speed() -> bool:
 
 func _set_morning_speed(speed: float) -> void:
 	if not _can_set_morning_speed() or not speed in MORNING_SPEEDS:
+		_refresh_time_controls()
 		return
 	morning_speed = speed
-	_refresh_time_controls()
+	_clock_control_feedback()
 
 
 func _set_clock_speed(speed: float) -> void:
 	if _dm_clock_active():
 		if _dm_clock_available() and speed > 0.0 and speed in CLOCK_SPEEDS:
 			dm_speed = speed
+			_clock_control_feedback()
+		else:
 			_refresh_time_controls()
 		return
-	if not startup_complete or activity_busy or planner_running or (speed != CLOCK_MAX_SPEED and not speed in CLOCK_SPEEDS):
+	if not startup_complete or closing_career or close_requested or activity_busy or planner_running or (speed != CLOCK_MAX_SPEED and not speed in CLOCK_SPEEDS):
+		_refresh_time_controls()
 		return
 	if _playing_room():
 		_set_room_speed(speed)
 		return
-	if match_busy and (not pending_lobby.is_empty() or room_open or queue_cancel_pending or close_requested):
+	if match_busy and (not pending_lobby.is_empty() or room_open or queue_cancel_pending):
+		_refresh_time_controls()
 		return
-	clock_speed = speed
-	clock_accumulator = 0.0
-	_refresh_time_controls()
-	_refresh_search_console()
+	if not is_equal_approx(clock_speed,speed):
+		clock_speed = speed
+		clock_accumulator = 0.0
+	_clock_control_feedback()
+	if match_busy:
+		_refresh_search_console()
 
 
 func _on_save_finished(path: String, _success: bool) -> void:
@@ -5233,11 +5253,26 @@ func finish_emergency_close() -> Dictionary:
 
 
 
-func _pause_clock(_save: bool = true) -> void:
+func _clock_input_recent() -> bool:
+	return Engine.get_process_frames()<=clock_input_frame
+
+# Input path: only update small controls. No population scans, page rebuild,
+# save snapshots or world mutation from a pause/speed click.
+func _clock_control_feedback() -> void:
+	clock_input_frame=Engine.get_process_frames()+1
+	_refresh_time_controls()
+	if is_instance_valid(calendar_progress_label):
+		var caption := _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_faceit_busy_status() if match_busy else _t("TIME RUNNING" if clock_running else "TIME PAUSED"))
+		if calendar_progress_label.text!=caption: calendar_progress_label.text=caption
+
+func _pause_clock(_save: bool = true, user_input: bool = false) -> void:
 	if has_meta("party_waiting"): remove_meta("party_waiting")
 	clock_running = false
 	clock_accumulator = 0.0
-	_refresh_clock()
+	if user_input:
+		_clock_control_feedback()
+	else:
+		_refresh_clock()
 
 
 func _process(delta: float) -> void:
@@ -5247,6 +5282,11 @@ func _process(delta: float) -> void:
 		return
 	if activity_busy and activity_name=="END DAY / SLEEP":
 		_animate_morning_clock(delta)
+	# Let the input state paint before starting a new step, autosave snapshot
+	# or live-page rebuild. No simulation event is skipped; the accumulator
+	# still belongs to the selected speed.
+	if _clock_input_recent() and not close_requested:
+		return
 	# Do not checkpoint or exit while a cooperative calendar mutation is in flight.
 	if not match_busy and not activity_busy and not planner_running and not clock_step_active:
 		if close_requested:
@@ -5287,6 +5327,9 @@ func _run_clock_step(minutes: int,smooth: bool=false) -> void:
 	clock_step_active=true
 	await _advance_clock(minutes,false,[],smooth)
 	clock_step_active=false
+	# The pending-step caption must clear even if no further tick is scheduled.
+	if not clock_running:
+		_refresh_time_controls()
 
 # Expensive ranking and history views update at real simulation boundaries,
 # not each rendered frame. Small live controls use their existing fast paths.
@@ -5391,12 +5434,12 @@ func _toggle_clock() -> void:
 	if _dm_clock_active():
 		if _dm_clock_available():
 			dm_paused = not dm_paused
-			_refresh_time_controls()
+			_clock_control_feedback()
 		return
 	if planner_running:
 		_cancel_calendar_simulation()
 		return
-	if not startup_complete or activity_busy:
+	if not startup_complete or activity_busy or closing_career or close_requested:
 		return
 	if _playing_room():
 		if not room_quick_sim:
@@ -5405,11 +5448,11 @@ func _toggle_clock() -> void:
 	if match_busy:
 		return
 	if clock_running:
-		_pause_clock()
+		_pause_clock(true,true)
 		return
 	clock_running = true
 	clock_accumulator = 0.0
-	_refresh_clock()
+	_clock_control_feedback()
 
 
 func _timed_activity(kind: String, minutes: int, pacing_speed: int = 1) -> void:
