@@ -93,6 +93,7 @@ const Calendar = preload("res://scripts/career_calendar.gd")
 const Planner = preload("res://scripts/career_planner.gd")
 const PlannerUI = preload("res://scripts/career_planner_ui.gd")
 const MonthUI = preload("res://scripts/calendar_month_ui.gd")
+const CalendarJournal = preload("res://scripts/calendar_journal_ui.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
 const AimUI = preload("res://scripts/aim_hub_ui.gd")
 const DM = preload("res://scripts/cybershoke.gd")
@@ -6754,23 +6755,13 @@ func _build_calendar() -> void:
 	_build_calendar_dashboard(today_page,s)
 	_refresh_clock()
 	_build_calendar_month(week_page)
-	var log := _card(history_page, "ACTIVITY HISTORY", "Завершённые игровые занятия" if ui_language=="ru" else "Completed career activities", 0)
-	if s["history"].is_empty():
-		log.add_child(_label("No activities yet.", 13, MUTED, false))
-	var history: Array=s["history"].duplicate()
-	var pager:=VirtualHistory.new()
-	pager.name="CalendarActivityHistory"
-	log.add_child(pager)
-	pager.setup(history.size(),8,_render_calendar_history_page.bind(history))
+	var journal := CalendarJournal.new()
+	history_page.add_child(journal)
+	journal.setup(self,s["history"])
 	_finish_sections("PLAN")
 	set_meta("calendar_clock_revision",_calendar_clock_revision())
 
 
-func _render_calendar_history_page(rows: VBoxContainer,first: int,last: int,history: Array) -> void:
-	for index in range(first,last):
-		var value: Variant=history[index]
-		if value is Dictionary:
-			_career_line(rows,"%s  ·  %s → %s  ·  %s"%[_t(str(value.get("activity",""))),value.get("start",""),value.get("end",""),value.get("detail","")])
 
 func _open_live_list() -> void:
 	if match_busy or activity_busy or planner_running:
