@@ -1460,7 +1460,7 @@ static func build_owned_index(career: Dictionary) -> Dictionary:
 			seen[owner]=true
 			var record: Variant=finance.get(owner,{})
 			if not record is Dictionary: continue
-			var archived := p.has("retired_day") or bool(p.get("retired",false)) or (retired is Dictionary and retired.has(owner))
+			var archived: bool = p.has("retired_day") or bool(p.get("retired",false)) or (retired is Dictionary and retired.has(owner))
 			var nickname := str(p.get("faceit_name",p.get("name",owner)))
 			_registry_add_owner(index,market,record.get("ids",[]),owner,owner,nickname,archived,{} if archived else lots.get(owner,{}))
 	var uid := SupplyCases.account_uid(career)

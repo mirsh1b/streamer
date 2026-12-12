@@ -952,7 +952,7 @@ static func _archive_match_row(ui,parent: Control,item: Dictionary,index: int,wi
 	hit.name="FaceitArchiveMatch%d"%index
 	var tint:=ARCHIVE_WIN if bool(item["won"]) else ARCHIVE_LOSS
 	for mode in ["normal","hover","pressed","hover_pressed"]:
-		var active:=mode!="normal"
+		var active: bool = mode!="normal"
 		var fill:=Color("#292929") if active else (Color("#202020") if index%2==0 else Color("#1b1b1b"))
 		var skin:=_archive_skin(fill,ARCHIVE_ORANGE if active else Color("#353535"),6,0)
 		skin.border_width_left=3
