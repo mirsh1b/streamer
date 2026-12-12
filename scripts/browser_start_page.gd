@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Summary = preload("res://scripts/start_page_summary.gd")
+const Visuals = preload("res://scripts/visual_assets.gd")
 const Art = preload("res://scripts/browser_site_art.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const INK := Color("#edf3fa")
@@ -260,7 +262,7 @@ static func _grid(parent: Control, columns: int, horizontal_gap: int=14, vertica
 	parent.add_child(grid)
 	return grid
 
-static func _metric(parent: Control, value: String, caption: String, accent: Color) -> void:
+static func _metric(parent: Control, value: String, caption: String, accent: Color) -> Label:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(116, 88)
 	panel.add_theme_stylebox_override("panel", _surface(Color("#101e2c"), Color("#344b62"), 10, 0.10, 2.0))
@@ -273,15 +275,39 @@ static func _metric(parent: Control, value: String, caption: String, accent: Col
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var title := _label(column, caption, 13, MUTED, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return number
 
 
-static func _hero(parent: Control, ru: bool, height: float) -> void:
+static func _open_current_letter(ui, fields: Dictionary) -> void:
+	if ui.active_page != "OVERVIEW" or ui.browser_shell._busy(): return
+	var id := int(fields.letter.get_meta("letter",0))
+	if id <= 0 or Summary.snapshot(ui.career).letter != id: return
+	ui.browser_shell.open_inbox()
+	if ui.active_page == "INBOX": ui._mail_open(id)
+
+static func _hero(ui, parent: Control, height: float, fields: Dictionary) -> void:
 	var hero := PanelContainer.new()
 	hero.name = "StartPageHero"
 	hero.custom_minimum_size = Vector2(0, height)
 	hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hero.add_theme_stylebox_override("panel", _hero_skin())
 	parent.add_child(hero)
+
+	var scene := TextureRect.new()
+	scene.texture = Visuals.optional_webp("res://assets/maps/mirage.webp","MIRAGE")
+	scene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(scene)
+	var shade := GradientTexture2D.new()
+	shade.gradient = Gradient.new()
+	shade.gradient.offsets = PackedFloat32Array([0.0,0.38,0.67,1.0])
+	shade.gradient.colors = PackedColorArray([Color("#101e2c"),Color("#101e2cf5"),Color("#101e2c75"),Color("#101e2ceb")])
+	var wash := TextureRect.new()
+	wash.texture = shade
+	wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(wash)
 
 	var frame := HBoxContainer.new()
 	frame.add_theme_constant_override("separation", 0)
@@ -298,7 +324,7 @@ static func _hero(parent: Control, ru: bool, height: float) -> void:
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.add_child(margin)
 
-	var row := HBoxContainer.new()
+	var row: BoxContainer = VBoxContainer.new() if ui.get_viewport_rect().size.x < 970 else HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	margin.add_child(row)
 
@@ -308,24 +334,47 @@ static func _hero(parent: Control, ru: bool, height: float) -> void:
 	copy.add_theme_constant_override("separation", 7)
 	row.add_child(copy)
 
-	_label(copy, "FROM FACEIT TO LEGEND", 12, ACCENT, true)
-	var headline := _label(copy,
-		"Твоя киберспортивная жизнь — здесь" if ru else "Your competitive world starts here",
-		34, INK, true, true)
-	headline.custom_minimum_size.y = 39
-	var subtitle := _label(copy,
-		"Матчи, тренировки, профессиональная сцена и общение — в одной вселенной." if ru else "Matches, practice, the pro scene and your community in one universe.",
-		16, MUTED, false, true)
-	subtitle.custom_minimum_size.y = 24
+	fields.day = _label(copy, "", 15, ACCENT, true)
+	fields.heading = _label(copy, "", 32, INK, true, true)
+	fields.detail = _label(copy, "", 19, MUTED, false, true)
+	var controls := HFlowContainer.new()
+	controls.add_theme_constant_override("h_separation",10)
+	copy.add_child(controls)
+	var letter: Button = ui._button("Открыть письмо",_open_current_letter.bind(ui,fields),true)
+	letter.name = "StartOpenLetter"
+	letter.custom_minimum_size = Vector2(188,38)
+	controls.add_child(letter)
+	fields.letter = letter
+	var calendar: Button = ui._button("Открыть календарь",Callable(ui,"_open_career_page").bind("CALENDAR"),false)
+	calendar.name = "StartCalendar"
+	calendar.custom_minimum_size = Vector2(218,38)
+	controls.add_child(calendar)
+	fields.calendar = calendar
 
 	var metrics := HBoxContainer.new()
 	metrics.alignment = BoxContainer.ALIGNMENT_END
 	metrics.add_theme_constant_override("separation", 8)
 	metrics.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(metrics)
-	_metric(metrics, "05", "ПЛОЩАДОК" if ru else "PLATFORMS", Color("#ff925c"))
-	_metric(metrics, "04", "СЕРВИСА" if ru else "SERVICES", Color("#9fc5ff"))
-	_metric(metrics, "01", "ТВОЙ МИР" if ru else "YOUR WORLD", Color("#b5e18a"))
+	fields.energy = _metric(metrics, "", "ЭНЕРГИЯ", Color("#b5e18a"))
+	fields.form = _metric(metrics, "", "ФОРМА", Color("#9fc5ff"))
+	fields.fatigue = _metric(metrics, "", "УСТАЛОСТЬ", Color("#ff925c"))
+
+
+static func _refresh(ui, root: Control, fields: Dictionary) -> void:
+	if root.is_queued_for_deletion() or not root.is_inside_tree(): return
+	var data := Summary.snapshot(ui.career)
+	for key in ["day","heading","detail","energy","form","fatigue"]:
+		var label: Label = fields[key]
+		if label.text != data[key]: label.text = data[key]
+	fields.letter.visible = data.letter > 0
+	fields.letter.set_meta("letter",data.letter)
+	fields.letter.disabled = ui.browser_shell._busy()
+	fields.calendar.disabled = fields.letter.disabled
+	for site in fields.tiles:
+		var label: Label = fields.tiles[site]
+		var line: String = data.tiles.get(site,label.get_meta("default_text"))
+		if label.text != line: label.text = line
 
 
 static func _section_heading(parent: Control, number: String, title: String, detail: String) -> void:
@@ -378,7 +427,7 @@ static func _brand_rail(parent: Control, accent: Color, secondary: Color) -> voi
 	rail.add_child(side)
 
 
-static func _tile(ui, parent: Control, entry: Array, primary: bool, card_size: Vector2) -> void:
+static func _tile(ui, parent: Control, entry: Array, primary: bool, card_size: Vector2, fields: Dictionary) -> void:
 	var site := str(entry[0])
 	var ru: bool = ui.ui_language == "ru"
 	var accent := Art.accent(site)
@@ -451,7 +500,9 @@ static func _tile(ui, parent: Control, entry: Array, primary: bool, card_size: V
 	var tag_ru := str(entry[4] if entry.size() > 4 and ru else (entry[5] if entry.size() > 5 else ""))
 	if not tag_ru.is_empty():
 		_eyebrow(content, tag_ru.to_upper(), accent)
-	var description := _label(content, str(entry[2] if ru else entry[3]), 17 if primary else 15, MUTED.lerp(accent, 0.12), false, true)
+	var description := _label(content, str(entry[2] if ru else entry[3]), 19 if primary else 17, MUTED.lerp(accent, 0.12), false, true)
+	fields.tiles[site] = description
+	description.set_meta("default_text",description.text)
 	description.custom_minimum_size.y = 44 if primary else 36
 
 	var spacer := Control.new()
@@ -508,26 +559,28 @@ static func build(ui, parent: Control) -> void:
 	var primary_height := 340.0 * height_factor
 	var secondary_height := 232.0 * height_factor
 
-	_hero(root, ru, hero_height)
+	var fields := {"tiles":{}}
+	_hero(ui, root, hero_height, fields)
 
 	_section_heading(root, "01", "ПЛОЩАДКИ" if ru else "PLATFORMS", "05  /  ОСНОВНЫЕ" if ru else "05  /  CORE")
 	var primary := _grid(root, primary_columns, primary_gap, 14)
 	primary.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	primary.size_flags_stretch_ratio = 1.15
 	for entry in PRIMARY:
-		_tile(ui, primary, entry, true, Vector2(primary_width, primary_height))
+		_tile(ui, primary, entry, true, Vector2(primary_width, primary_height), fields)
 
 	_section_heading(root, "02", "СЕРВИСЫ" if ru else "SERVICES", "04  /  ДОПОЛНИТЕЛЬНЫЕ" if ru else "04  /  EXTRA")
 	var secondary := _grid(root, secondary_columns, secondary_gap, 14)
 	secondary.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	secondary.size_flags_stretch_ratio = 0.85
 	for entry in SECONDARY:
-		_tile(ui, secondary, entry, false, Vector2(secondary_width, secondary_height))
+		_tile(ui, secondary, entry, false, Vector2(secondary_width, secondary_height), fields)
 
-	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override("separation", 8)
-	root.add_child(footer)
-	var brand := _label(footer, "FROM FACEIT TO LEGEND", 13, Color("#91a4ba"), true)
-	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(footer, "ОДНА КАРЬЕРА  ·  ДЕВЯТЬ ТОЧЕК ВХОДА", 13, Color("#91a4ba"), true)
-
+	# The timer belongs to this page. Refresh text in place without rebuilding
+	# buttons, losing keyboard focus or keeping a detached page alive.
+	var timer := Timer.new()
+	timer.wait_time = 1.0
+	timer.timeout.connect(_refresh.bind(ui,root,fields))
+	root.add_child(timer)
+	timer.start()
+	_refresh(ui,root,fields)
