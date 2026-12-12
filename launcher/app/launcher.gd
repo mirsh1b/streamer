@@ -116,8 +116,7 @@ var prefer_native := false
 var bold_font: SystemFont
 var compute_mode := "cpu"
 var launch_cuda := false
-var cpu_mode_button: Button
-var cuda_mode_button: Button
+var compute_mode_button: Button
 var compute_home_status: Label
 var last_compute_result := ""
 var last_compute_commit := ""
@@ -689,16 +688,14 @@ func build() -> void:
 	label("НА ЭТОМ ПК",Rect2(278,6,107,22),12,GREEN,true,save_card)
 	save_shortcut(Rect2(10,32,375,36),"OpenSavesHome",save_card)
 	panel(Rect2(806,700,299,78),"12151a","30343d")
-	compute_home_status=label("ВЫЧИСЛЕНИЯ",Rect2(820,705,270,24),13,MUTED,true)
+	compute_home_status=label("РЕЖИМ ВЫЧИСЛЕНИЙ",Rect2(820,705,270,24),13,MUTED,true)
 	compute_home_status.name="ComputeHomeStatus"
 	compute_home_status.mouse_filter=Control.MOUSE_FILTER_PASS
-	cpu_mode_button=button("CPU · Stable",Rect2(818,733,136,35),select_cpu_mode)
-	cpu_mode_button.name="ComputeCPU"
-	cpu_mode_button.add_theme_font_size_override("font_size",14)
-	cpu_mode_button.tooltip_text="Старый режим на процессоре · стабильная версия для всех видеокарт"
-	cuda_mode_button=button("CUDA · Beta",Rect2(960,733,133,35),show_cuda_mode)
-	cuda_mode_button.name="ComputeCUDA"
-	cuda_mode_button.add_theme_font_size_override("font_size",14)
+	# The home card shows one active mode; both choices live in the dialog.
+	compute_mode_button=button("●  CPU Stable   ▾",Rect2(818,733,275,35),show_cuda_mode)
+	compute_mode_button.name="ComputeMode"
+	compute_mode_button.add_theme_font_size_override("font_size",15)
+	compute_mode_button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	panel(Rect2(40,786,1065,83),"12151a","30343d")
 	label("ВРЕМЯ В ИГРЕ",Rect2(64,797,230,25),14,MUTED,true)
 	playtime_label=label("—",Rect2(64,823,320,34),24,WHITE,true)
@@ -1156,29 +1153,28 @@ func _compute_adapter() -> String:
 	return adapter if not adapter.is_empty() else "Адаптер отрисовки не определён"
 
 func refresh_compute_mode() -> void:
-	if not is_instance_valid(cpu_mode_button) or not is_instance_valid(cuda_mode_button): return
+	if not is_instance_valid(compute_mode_button): return
 	var locked := busy or _game_running()
 	var cuda_available := _cuda_selectable()
 	var cuda_chosen := compute_mode=="cuda" and cuda_available
-	cpu_mode_button.disabled=locked
-	cuda_mode_button.disabled=locked
-	cpu_mode_button.text="● CPU Stable" if not cuda_chosen else "CPU · Stable"
-	cuda_mode_button.text="● CUDA Beta" if cuda_chosen else "CUDA · Beta"
-	for item in [cpu_mode_button,cuda_mode_button]:
-		var chosen: bool=(item==cuda_mode_button and cuda_chosen) or (item==cpu_mode_button and not cuda_chosen)
-		var key := "cuda" if chosen and item==cuda_mode_button else "cpu" if chosen else "normal"
-		# refresh() also runs during patch progress; do not allocate styleboxes
-		# again unless the selection changed.
-		if item.get_meta("compute_skin","")!=key:
-			item.set_meta("compute_skin",key)
-			var border := Color("55d578") if key=="cpu" else Color("8cab51") if key=="cuda" else Color("343740")
-			var fill := Color("163627") if key=="cpu" else Color("29341c") if key=="cuda" else Color("191b20")
-			item.add_theme_stylebox_override("normal",style(fill,border,7))
+	var checking := compute_mode=="cuda" and gpu_probe_pid>0
+	var key := "pending" if checking else ("cuda" if cuda_chosen else "cpu")
+	compute_mode_button.disabled=locked
+	var mode_text := "Проверка GPU…" if checking else ("CUDA Beta" if cuda_chosen else "CPU Stable")
+	compute_mode_button.text="●  "+mode_text+"   ▾"
+	# Keep hover and pressed states in the same palette; no per-frame allocation.
+	if compute_mode_button.get_meta("compute_skin","")!=key:
+		compute_mode_button.set_meta("compute_skin",key)
+		var border := Color("8cab51") if key=="cuda" else (Color("55d578") if key=="cpu" else GPU_AMBER)
+		var fill := Color("29341c") if key=="cuda" else (Color("163627") if key=="cpu" else Color("30261c"))
+		compute_mode_button.add_theme_stylebox_override("normal",style(fill,border,7))
+		compute_mode_button.add_theme_stylebox_override("hover",style(fill.lightened(0.08),border.lightened(0.1),7))
+		compute_mode_button.add_theme_stylebox_override("pressed",style(fill.darkened(0.12),border,7))
+		compute_mode_button.add_theme_color_override("font_color",WHITE)
 	_refresh_gpu_dialog()
 	if is_instance_valid(compute_home_status):
-		compute_home_status.text="ВЫЧИСЛЕНИЯ · "+("CUDA BETA" if cuda_chosen else ("ПРОВЕРКА GPU" if compute_mode=="cuda" and gpu_probe_pid>0 else "CPU STABLE"))
 		compute_home_status.tooltip_text=_compute_availability()
-	cuda_mode_button.tooltip_text=_compute_availability()+" · Нажми для требований"
+	compute_mode_button.tooltip_text="Текущий режим: "+mode_text+" · Нажми, чтобы выбрать режим\n"+_compute_availability()
 	if selected_tab==4 and is_instance_valid(overlay):
 		var summary := overlay.find_child("SettingsComputeState",true,false) as Label
 		var detail := overlay.find_child("SettingsComputeDetail",true,false) as Label
