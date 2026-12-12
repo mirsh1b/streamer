@@ -63,18 +63,22 @@ const SUFFIXES := ["x", "z", "iq", "e", "1", "7", "9", "en", "ix", "o", "a", "er
 # Original identities have permanent catalog slots; successors retain their
 # explicit slot. Old cached worlds may have moved the late-debut NPC to the tail.
 static func population_slot(row: Dictionary) -> int:
+	if bool(row.get("public_return_extra_v1",false)):
+		var extra_slot: Variant=row.get("population_slot",-1)
+		return int(extra_slot) if (extra_slot is int or extra_slot is float) and is_finite(float(extra_slot)) else -1
 	var canonical := Streamers.seed_slot(str(row.get("id","")))
 	if canonical>=0: return canonical
 	var slot: Variant=row.get("population_slot",-1)
 	return int(slot) if (slot is int or slot is float) and is_finite(float(slot)) else -1
 
 static func roster_complete(players: Array, career: Dictionary = {}) -> bool:
-	if players.size()!=POPULATION: return false
+	var extras := players.filter(func(row): return row is Dictionary and bool(row.get("public_return_extra_v1",false)))
+	if players.size()!=POPULATION+extras.size(): return false
 	var ordered := _ordered_prefix(players,career)
 	return not ordered.is_empty() and ordered==players
 
 static func _ordered_prefix(players: Array, career: Dictionary) -> Array:
-	if players.is_empty() or players.size()>POPULATION: return []
+	if players.is_empty(): return []
 	var slots := {}
 	var ids := {}
 	for row in players:
@@ -141,14 +145,17 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	Form.ensure(career,"you")
 	Roles.player_data(career)
 	var players: Array = career.get("faceit_players", []) if career.get("faceit_players", []) is Array else []
+	# Returned public identities occupy extra slots without replacing successors.
+	var extra_rows: Array=players.filter(func(row): return row is Dictionary and bool(row.get("public_return_extra_v1",false)))
+	var expected_size := POPULATION+extra_rows.size()
 	# Reorder old template saves without recreating NPC records.
-	if not bool(career.get("population_schema_v4",false)) or players.size()!=POPULATION:
+	if not bool(career.get("population_schema_v4",false)) or players.size()!=expected_size:
 		var ordered := _ordered_prefix(players,career)
 		if not ordered.is_empty():
 			players=ordered
 			career["faceit_players"]=players
 	# Append catalog additions to any intact historical prefix.
-	if players.size() >= BASE_POPULATION and players.size() < POPULATION:
+	if extra_rows.is_empty() and players.size() >= BASE_POPULATION and players.size() < POPULATION:
 		var old_size := players.size()
 		if not _ordered_prefix(players,career).is_empty():
 			career["faceit_players"] = players
@@ -162,8 +169,8 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 				Chronicle.observe(added,int(career.get("day",1)),true)
 			career["streamer_expansion_v1"] = true
 			career["roster_expansion_v1"] = true
-	var intact := players.size() == POPULATION
-	if intact and not bool(career.get("population_schema_v4", false)):
+	var intact := players.size() == expected_size
+	if intact and (not extra_rows.is_empty() or not bool(career.get("population_schema_v4", false))):
 		intact=roster_complete(players,career)
 	if intact:
 		_migrate_streamer_metadata(career)
@@ -261,7 +268,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	if progress.is_valid():
 		progress.call("population", 0, 0, 0)
 	# Recreate missing records only; retain the valid saved identities and histories.
-	var previous := _recover_saved_slots(players,career)
+	var previous := _recover_saved_slots(players.filter(func(row): return not (row is Dictionary and bool(row.get("public_return_extra_v1",false)))),career)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
 	var names: Array[String] = []
@@ -315,6 +322,15 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 			generated.append(Generations.newcomer(career,slot,int(career.get("day",1))))
 		else:
 			generated.append(_streamer(career,slot))
+	# A later catalog expansion can shift the tail, but must never erase it.
+	var used_ids := {}
+	for row in generated: used_ids[str(row.get("id",""))]=true
+	for extra in extra_rows:
+		var extra_id := str(extra.get("id",""))
+		if extra_id.is_empty() or used_ids.has(extra_id) or Generations.retired(career,extra_id): continue
+		extra["population_slot"]=generated.size()
+		generated.append(extra)
+		used_ids[extra_id]=true
 	career["streamer_expansion_v1"] = true
 	career["roster_expansion_v1"] = true
 	career["population_schema_v3"] = true
