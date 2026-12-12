@@ -3,7 +3,7 @@ extends RefCounted
 const Meta = preload("res://scripts/cs_meta.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const Design = preload("res://scripts/cyber_design.gd")
-const WorkspaceArt = preload("res://scripts/ui_workspace_art.gd")
+const Art = preload("res://scripts/visual_assets.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const ORANGE := Color("#f4ae59")
 const GREEN := Color("#7cdda8")
@@ -126,61 +126,68 @@ static func build(ui) -> void:
 	history.push_front({"serial":0,"day":1,"kind":"BASE","changes":[]})
 	history.reverse()
 	var selected := serial if int(ui.cs_update_serial)<0 else clampi(int(ui.cs_update_serial),0,serial)
-	var compact: bool=ui.get_viewport_rect().size.y<820.0
-	var h := row(ui.page_container,18)
-	var nameplate := VBoxContainer.new()
-	nameplate.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	nameplate.add_theme_constant_override("separation",3)
-	if Design.width(ui)>=960.0: WorkspaceArt.place(h,"CS_UPDATES",Vector2(96,58))
-	h.add_child(nameplate)
-	label(nameplate,"NEXT ROUND / ОБНОВЛЕНИЯ ИГРОВОЙ МЕТЫ",14,ORANGE)
-	label(nameplate,"Обновления CS2",38)
-	label(nameplate,"История баланса оружия, карт и тактической игры.",17,MUTED,true)
-	var v := panel(h,INSET,LINE,14)
-	var version_frame := v.get_parent() as PanelContainer
-	version_frame.size_flags_horizontal=Control.SIZE_FILL
-	version_frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	v.add_theme_constant_override("separation",4)
-	label(v,"ТЕКУЩАЯ ВЕРСИЯ",13,MUTED)
-	var live := label(v,version(serial),32,ORANGE)
-	live.name="CSMetaVersion"
-	label(v,Calendar.date_text(int(current["day"])),12,GREEN)
-	var tabs := row(ui.page_container)
+	var compact: bool=ui.get_viewport_rect().size.y<910.0
+	var tabs := row(ui.page_container,18)
+	label(tabs,"CS2",34,ORANGE)
+	label(tabs,"Обновления",31).vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	tab(tabs,"Патчноуты","CSNotes",Callable(ui,"_select_cs_update").bind("NOTES",int(ui.cs_update_serial)),ui.cs_update_tab=="NOTES")
 	tab(tabs,"Текущая мета","CSCurrentMeta",Callable(ui,"_select_cs_update").bind("META",int(ui.cs_update_serial)),ui.cs_update_tab=="META")
-	var marker := label(tabs,"СИМУЛЯЦИЯ · НЕ РЕАЛЬНЫЕ ПАТЧИ VALVE",10,MUTED,true)
+	var marker := label(tabs,"СИМУЛЯЦИЯ  /  ТЕКУЩАЯ ВЕРСИЯ",13,MUTED,true)
 	marker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	marker.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	marker.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	rule(ui.page_container)
+	var live := label(tabs,version(serial),28,GREEN)
+	live.name="CSMetaVersion"
+	live.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	if ui.cs_update_tab=="META":
-		_meta(ui,current)
+		_meta(ui,current,compact)
 		return
 	var per_page := 4 if compact else 5
 	var index := serial-selected
 	var page := floori(float(index)/per_page)
 	var first := page*per_page
 	var last := mini(first+per_page,history.size())
-	var columns := row(ui.page_container,10)
+	var columns := row(ui.page_container,18)
 	columns.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
-	var archive := panel(columns,PANEL,LINE,16)
+	var archive := panel(columns,INSET,LINE,14)
 	var archive_frame := archive.get_parent() as PanelContainer
-	archive_frame.custom_minimum_size.x=238 if ui.get_viewport_rect().size.x<1100.0 else 300
+	archive_frame.custom_minimum_size.x=238 if ui.get_viewport_rect().size.x<1100.0 else (295 if compact else 350)
 	archive_frame.size_flags_horizontal=Control.SIZE_FILL
 	archive_frame.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	label(archive,"Лента обновлений",22)
-	label(archive,"Всего версий: %d"%history.size(),13,MUTED,true)
+	label(archive,"История версий",23)
+	label(archive,"Всего версий: %d"%history.size(),15,MUTED,true)
 	for i in range(first,last):
 		var entry: Dictionary=history[i]
 		var n := int(entry["serial"])
 		var caption := ("АКТИВНО"+"  /  " if n==serial else "")+version(n)+"\n"+title(ui,str(entry["kind"]))+" · "+Calendar.date_text(int(entry["day"]))
 		var choose := button(archive,caption,"CSRelease_%d"%n,Callable(ui,"_select_cs_update").bind("NOTES",-1 if n==serial else n),n==selected)
 		choose.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		choose.custom_minimum_size.y=64 if compact else 76
+		choose.custom_minimum_size.y=60 if compact else 78
 		choose.add_theme_font_size_override("font_size",16)
 		choose.tooltip_text=caption
+		for mode in ["normal","hover","pressed"]:
+			var skin := UI.surface(Color("#35291f") if selected==n else (PANEL if mode=="normal" else Color("#29394c")),GOLD_EDGE if selected==n else LINE,7)
+			skin.content_margin_left=15
+			if selected==n:
+				skin.border_width_left=4
+				skin.border_color=ORANGE
+			choose.add_theme_stylebox_override(mode,skin)
+		choose.add_theme_color_override("font_color",ORANGE if selected==n else WHITE)
 		choose.clip_text=false
 		choose.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+	if history.size()==1:
+		rule(archive)
+		label(archive,"Показатели баланса",18)
+		for group in Meta.GROUPS:
+			var metric := row(archive)
+			var key := label(metric,{"weapon":"Оружие","map_ct":"Карты","tactic":"Тактики"}[group],16,MUTED)
+			key.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			label(metric,str(Meta.KEYS[group].size()),17,WHITE)
+		rule(archive)
+		label(archive,"Здесь появятся новые версии по мере развития карьеры.",15,MUTED,true)
+	var spacer := Control.new()
+	spacer.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	archive.add_child(spacer)
 	var nav := row(archive)
 	var previous := button(nav,"←","CSArchivePrev",Callable(ui,"_select_cs_update").bind("NOTES",-1 if page<=1 else serial-maxi(0,first-per_page)))
 	previous.disabled=page==0
@@ -190,24 +197,36 @@ static func build(ui) -> void:
 	count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var next := button(nav,"→","CSArchiveNext",Callable(ui,"_select_cs_update").bind("NOTES",maxi(0,serial-last)))
 	next.disabled=last>=history.size()
-	var detail := panel(columns,PANEL,LINE,18)
+	nav.visible=history.size()>per_page
+	var detail := VBoxContainer.new()
+	detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	detail.add_theme_constant_override("separation",12 if compact else 18)
+	columns.add_child(detail)
 	detail.name="CSReleaseDetail"
-	var head := row(detail)
-	var heading := label(head,version(selected)+" / "+title(ui,str(history[index]["kind"])),15,ORANGE,true)
-	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	label(head,"АКТИВНО" if selected==serial else "АРХИВ",11,GREEN if selected==serial else MUTED)
 	var release: Dictionary=history[index]
 	var changes: Array=release["changes"]
-	label(detail,"Стартовый баланс" if changes.is_empty() else title(ui,str(release["kind"])),36,WHITE,true)
-	label(detail,Calendar.date_text(int(release["day"]))+" · "+"Изменений: "+str(changes.size()),15,MUTED)
-	rule(detail)
+	var photo: String = Meta.KEYS.map_ct[selected % Meta.KEYS.map_ct.size()]
+	for item in changes:
+		if item.group=="map_ct": photo=item.key
+	var hero := cover(detail,photo,136 if compact else 265)
+	var head := row(hero,16)
+	label(head,"ВЕРСИЯ   "+version(selected),16,ORANGE)
+	label(head,"ДЕЙСТВУЕТ" if selected==serial else "АРХИВ",15,GREEN if selected==serial else WHITE)
+	label(hero,"Стартовый баланс" if changes.is_empty() else title(ui,str(release.kind)),36 if compact else 48)
+	label(hero,Calendar.date_text(int(release.day))+"    /    "+("Базовые значения" if changes.is_empty() else "Изменений: %d"%changes.size()),17,WHITE)
 	if changes.is_empty():
-		label(detail,"Стартовый баланс. Все коэффициенты меты равны нулю.",15,WHITE,true)
+		label(detail,"Карты в начале карьеры",23)
+		var maps := row(detail,10)
+		for map in Meta.KEYS.map_ct:
+			var tile := cover(maps,map,94 if compact else 182,true)
+			label(tile,map.capitalize(),18)
+			label(tile,"CT   ±0,0",14,MUTED)
+		label(detail,"Все 12 показателей на старте равны нулю. Сравнить их с действующей версией можно на вкладке «Текущая мета».",16,MUTED,true)
 	for change in changes:
 		var group := str(change["group"])
 		var key := str(change["key"])
 		var delta := int(change["delta"])
-		var card := panel(detail,INSET,LINE,12)
+		var card := panel(detail,PANEL,LINE,10 if compact else 16)
 		var line := row(card,12)
 		var text_box := VBoxContainer.new()
 		text_box.add_theme_constant_override("separation",2)
@@ -215,33 +234,71 @@ static func build(ui) -> void:
 		line.add_child(text_box)
 		label(text_box,key_name(ui,group,key),18)
 		label(text_box,description(ui,group,key,delta),14,MUTED,true)
+		var values := label(line,"%.1f   →   %.1f" % [float(change.before)*0.5,float(change.after)*0.5],18,MUTED)
+		values.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		var number := label(line,"%+.1f"%(delta*0.5),20,color_of(delta))
+		number.custom_minimum_size.x=72
+		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		number.name="CSChange_"+group+"_"+key
 		number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		number.tooltip_text="Изменение в единицах силы, не в процентах."
-	rule(detail)
-	var note := detail
-	label(note,"Что это значит для тебя",22,WHITE,true)
-	label(note,"Адаптируй оружие и тактику к текущей мете. Навыки и экономика важнее небольших поправок.",16,MUTED,true)
-	rule(detail)
-	label(detail,"Новые матчи 5×5 используют актуальный баланс. Начатые матчи сохраняют свою версию.",14,MUTED,true)
+	var note := row(detail,16)
+	var help := label(note,"Новые матчи 5×5 используют текущую версию. Начатые матчи сохраняют прежний баланс.",15,MUTED,true)
+	help.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	help.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	if selected!=serial:
+		button(note,"К актуальной версии  →","CSLatest",Callable(ui,"_select_cs_update").bind("NOTES",-1),true)
+	else:
+		button(note,"Смотреть мету  →","CSViewMeta",Callable(ui,"_select_cs_update").bind("META",int(ui.cs_update_serial)),true)
 
-static func _meta(ui,current: Dictionary) -> void:
-	label(ui.page_container,"Баланс текущей версии",26,WHITE,true)
-	var columns := HFlowContainer.new()
-	columns.add_theme_constant_override("h_separation",12)
-	columns.add_theme_constant_override("v_separation",12)
-	ui.page_container.add_child(columns)
-	var groups := {"weapon":["ОРУЖИЕ","WEAPONS"],"map_ct":["КАРТЫ · CT","MAPS · CT"],"tactic":["ТАКТИКИ","TACTICS"]}
+static func cover(parent: Control,map: String,height: int,tile := false) -> VBoxContainer:
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	frame.custom_minimum_size.y=height
+	parent.add_child(frame)
+	var shade := GradientTexture2D.new()
+	shade.gradient=Gradient.new()
+	shade.gradient.colors=PackedColorArray([Color("#09101aff"),Color("#0b1422dc"),Color("#0b142211")])
+	shade.gradient.offsets=PackedFloat32Array([0.0,0.38,1.0])
+	if tile:
+		shade.fill_from=Vector2(0,1)
+		shade.fill_to=Vector2(0,0)
+	for tex in [Art.map_art(map),shade]:
+		var image := TextureRect.new()
+		image.texture=tex
+		image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		image.stretch_mode=TextureRect.STRETCH_SCALE if tex==shade else TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		image.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		frame.add_child(image)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,12 if tile else 20)
+	frame.add_child(margin)
+	var box := VBoxContainer.new()
+	box.alignment=BoxContainer.ALIGNMENT_END if tile else BoxContainer.ALIGNMENT_CENTER
+	margin.add_child(box)
+	return box
+
+static func _meta(ui,current: Dictionary,compact: bool) -> void:
+	var hero := cover(ui.page_container,"ANCIENT",125 if compact else 225)
+	label(hero,"БАЛАНС  /  5 × 5     •     "+Calendar.date_text(int(current.day)),15,ORANGE)
+	label(hero,"Текущая мета",36 if compact else 46)
+	var changed := 0
 	for group in Meta.GROUPS:
-		var card := panel(columns,PANEL,LINE,16)
-		(card.get_parent() as PanelContainer).custom_minimum_size.x=300
-		label(card,localized(ui,str(groups[group][0]),str(groups[group][1])),18,ORANGE)
+		for key in Meta.KEYS[group]:
+			if Meta.offset(current,group,key)!=0: changed+=1
+	label(hero,"Отклонений от стартового баланса: %d из 12"%changed,16)
+	var columns := row(ui.page_container,16)
+	var groups := {"weapon":"Оружие","map_ct":"Карты · оборона","tactic":"Тактики"}
+	for group in Meta.GROUPS:
+		var card := panel(columns,INSET,LINE,14)
+		card.add_theme_constant_override("separation",5 if compact else 11)
+		label(card,groups[group],22,ORANGE)
 		rule(card)
 		for key in Meta.KEYS[group]:
 			var offset := Meta.offset(current,group,key)
 			var line := row(card,6)
-			var name_label := label(line,key_name(ui,group,key),15,WHITE,true)
+			var name_label := label(line,key_name(ui,group,key),17,WHITE,true)
 			name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			var value := label(line,"%+.1f"%offset,20,color_of(offset))
 			value.name="CSMeta_"+group+"_"+key
@@ -261,5 +318,5 @@ static func _meta(ui,current: Dictionary) -> void:
 				var tint := RED if direction<0 else GREEN
 				bar.add_theme_stylebox_override("fill",UI.surface(tint,tint,2))
 				scale.add_child(bar)
-	var info := panel(ui.page_container,INSET,GOLD_EDGE,14)
+	var info := panel(ui.page_container,INSET,LINE,10)
 	label(info,"Значения — суммарные поправки к базовой силе, не проценты. Карты меняют CT, тактики — соответствующую фазу раунда. Действует в матчах 5×5.",14,MUTED,true)
