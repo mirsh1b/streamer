@@ -15,6 +15,7 @@ const GREEN := Color("#82d7a1")
 const GOLD := Color("#e9b77d")
 var groups: Array = []
 var own: Dictionary = {}
+var club_decorator: Callable
 var own_party: Array = []
 var own_target: int = 5
 var captain_text: String = ""
@@ -165,6 +166,7 @@ func _person(parent: Control,p: Dictionary,extent: int=44) -> void:
 	name_button.alignment=HORIZONTAL_ALIGNMENT_LEFT; name_button.clip_text=true; name_button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; name_button.custom_minimum_size.y=23
 	name_button.tooltip_text=str(p.get("name",""))
 	name_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	if club_decorator.is_valid(): club_decorator.call(name_button,str(p.get("club_tag","")))
 	var rating:=HBoxContainer.new(); rating.add_theme_constant_override("separation",5); info.add_child(rating)
 	_image(rating,p.get("badge","res://assets/faceit/levels/%d.svg"%int(p.get("level",1))),20)
 	_label(rating,"%s ELO"%str(p.get("elo",0)),14,INK,true)

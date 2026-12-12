@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 const Audience = preload("res://scripts/streamer_audience_reference.gd")
 
 const ProfileHUD=preload("res://scripts/faceit_profile_hud.gd")
@@ -423,6 +424,7 @@ static func _official_scoreboard(ui,parent: Control,m: Dictionary,side: int,focu
 		identity.add_theme_constant_override("separation",0)
 		row.add_child(identity)
 		var nickname := label(ui,identity,str(raw[ProStats.NAME]),14,CYAN if featured else WHITE,true)
+		ClubBadge.attach(ui,nickname,tag,ClubBadge.INLINE_SIZE,true)
 		nickname.autowrap_mode=TextServer.AUTOWRAP_OFF
 		nickname.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		var role: String = ui._t(str(raw[ProStats.ROLE])) if not str(raw[ProStats.ROLE]).is_empty() else "—"
@@ -1148,6 +1150,7 @@ static func compare(ui, parent: Control, p: Dictionary, ladder: Array, rank: int
 		var row := HBoxContainer.new()
 		panel.add_child(row)
 		var button: Button = ui._profile_button(str(candidate["id"]),str(candidate["name"]),22,0)
+		ClubBadge.attach_current(ui,button,str(candidate["id"]),true)
 		button.custom_minimum_size.x = 90
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.disabled = selected

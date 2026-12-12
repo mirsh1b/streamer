@@ -59,6 +59,14 @@ static func recorded(row: Dictionary,lobby: Dictionary={}) -> String:
 	if tag.is_empty():
 		var stamp:=_dict(_dict(lobby.get("_faceit_chat_v1")).get(id))
 		tag=str(stamp.get("public_club",""))
+		# Pre-patch live lobbies may already carry both an explicit public
+		# identity stamp and the actual frozen club. Never use today\u0027s roster.
+		if not stamp.has("public_club") and bool(stamp.get("public_pro",false)):
+			for side in ["ours","theirs"]:
+				for raw in lobby.get(side,[]):
+					if raw is Dictionary and str(raw.get("id",""))==id and not bool(raw.get("is_alias",false)):
+						tag=str(raw.get("club",_dict(raw.get("career_life")).get("club","")))
+						break
 	return tag if known(tag) else ""
 
 static func make(ui,tag: String,extent: float=INLINE_SIZE,historical: bool=false) -> Button:
@@ -106,10 +114,12 @@ static func attach(ui,control: Control,tag: String,extent: float=INLINE_SIZE,his
 			var copy:=old.duplicate() as StyleBox
 			copy.set_content_margin(SIDE_RIGHT,old.get_content_margin(SIDE_RIGHT)+extent+GAP)
 			control.add_theme_stylebox_override(str(state),copy)
+		control.custom_minimum_size.y=maxf(control.custom_minimum_size.y,extent)
 		if control is Label:
-			control.clip_text=true
-			control.autowrap_mode=TextServer.AUTOWRAP_OFF
-			control.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			var label_control:=control as Label
+			label_control.clip_text=true
+			label_control.autowrap_mode=TextServer.AUTOWRAP_OFF
+			label_control.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		_position(control,badge,extent)
 		control.resized.connect(func():
 			if is_instance_valid(badge): _position(control,badge,extent))
@@ -121,16 +131,17 @@ static func _position(control: Control,badge: Button,extent: float) -> void:
 	var right:=skin.get_content_margin(SIDE_RIGHT)
 	var font:=control.get_theme_font("font")
 	var px:=control.get_theme_font_size("font_size")
-	var caption: String=control.text
+	var caption: String=(control as Button).text if control is Button else (control as Label).text
 	if control is Button:
-		if control.alignment!=HORIZONTAL_ALIGNMENT_LEFT:
+		var name_button:=control as Button
+		if name_button.alignment!=HORIZONTAL_ALIGNMENT_LEFT:
 			badge.hide()
 			return
-		if control.icon!=null:
+		if name_button.icon!=null:
 			var limit:=float(control.get_theme_constant("icon_max_width"))
-			var icon_width:=float(control.icon.get_width())
+			var icon_width:=float(name_button.icon.get_width())
 			if limit>0.0: icon_width=minf(icon_width,limit)
-			if control.expand_icon:
+			if name_button.expand_icon:
 				icon_width=minf(icon_width,maxf(0.0,control.size.y-skin.get_minimum_size().y))
 			left+=icon_width+float(control.get_theme_constant("h_separation"))
 	var measured:=font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x

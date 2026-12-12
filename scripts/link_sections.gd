@@ -3917,7 +3917,7 @@ static func _lfg_player_data(ui,p: Dictionary) -> Dictionary:
 	if p.is_empty(): return {}
 	var id := str(p.get("id",""))
 	var elo := int(p.get("elo",650))
-	return {"id":id,"name":str(p.get("name",id)),"elo":elo,"level":PartyFinderBadge.level(elo),"badge":PartyFinderBadge.texture(elo),"role":str(p.get("preferred_role","—")),"avatar":Art.account_avatar(ui.career,id)}
+	return {"id":id,"name":str(p.get("name",id)),"elo":elo,"level":PartyFinderBadge.level(elo),"badge":PartyFinderBadge.texture(elo),"role":str(p.get("preferred_role","—")),"avatar":Art.account_avatar(ui.career,id),"club_tag":ClubBadge.current(ui,id)}
 
 static func lfg(ui,parent: Control) -> void:
 	var registry=load("res://scripts/underground_lfg.gd")
@@ -3950,6 +3950,7 @@ static func lfg(ui,parent: Control) -> void:
 	view.name="LinkLFGWorkspace"
 	view.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	view.controls_locked=locked
+	view.club_decorator=func(control: Control,tag: String): ClubBadge.attach(ui,control,tag)
 	if not ui.npc_party_host.is_empty():
 		view.own_target=int(ui.npc_party_host.get("target",members.size()+1))
 		view.captain_text=ui._npc_party_caption()

@@ -1,4 +1,5 @@
 extends CanvasLayer
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 
 const World = preload("res://scripts/faceit_world.gd")
@@ -311,6 +312,7 @@ func add_card(entry: Dictionary) -> void:
 		nick.clip_text=true
 		nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		info.add_child(nick)
+		ClubBadge.attach_current(game,nick,str(p["id"]))
 		var preferred := RoleDisplay.preferred(p)
 		var role_label := text_label(preferred,11,RoleDisplay.ink(preferred))
 		role_label.tooltip_text=RoleDisplay.hint(preferred,game.get("ui_language")=="ru",false)

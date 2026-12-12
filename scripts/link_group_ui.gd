@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 
 const G = preload("res://scripts/link_group_store.gd")
 const Living = preload("res://scripts/link_living_groups.gd")
@@ -379,7 +380,9 @@ static func members(ui, side: Control, key: String, social: Dictionary) -> void:
 			var row := HBoxContainer.new()
 			member_list.add_child(row)
 			row.add_child(V.avatar(Art.avatar(str(id)),32))
-			row.add_child(ui._nickname_button(str(id),str(p.get("name",id)),14,TINT))
+			var person_link: Button=ui._nickname_button(str(id),str(p.get("name",id)),14,TINT)
+		row.add_child(person_link)
+		ClubBadge.attach_current(ui,person_link,str(id),true)
 			if npc_owned: continue
 			var remove := S.button(ui,row,"×",func():
 				if not busy(ui) and G.remove(ui.career,key,str(id)): ui._save_faceit_social(),MUTED)

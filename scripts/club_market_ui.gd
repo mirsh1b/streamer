@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 
 const ClubNames = preload("res://scripts/game_data.gd")
 
@@ -443,6 +444,7 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 			info.add_theme_constant_override("separation",3)
 			var nick: Button=ui._nickname_button(id,str(person.get("name",c.get("player_name",""))),20,INK)
 			info.add_child(nick)
+			ClubBadge.attach_current(ui,nick,id,true)
 			_text(info,Roles.title(role,ui.ui_language=="ru")+"  ·  "+("ОСНОВА" if starting else "ЗАПАС"),13,Roles.ink(role),true)
 			var detail:=_text(info,"%.0f OVR  ·  %.1f%% ФОТ"%[overall,share],12,GREEN if overall>=75.0 else GOLD if overall>=55.0 else RED,true)
 			detail.tooltip_text="Общий рейтинг игрока и доля его дневной зарплаты в фонде клуба."

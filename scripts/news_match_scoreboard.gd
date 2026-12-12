@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 const MatchParties = preload("res://scripts/match_party_snapshot.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
@@ -240,6 +241,7 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 		MatchParties.decorate(name,party,ui.ui_language=="ru")
 		b.tooltip_text+="\n"+MatchParties.tooltip(party,ui.ui_language=="ru")
 		name.name="NewsMatchNickname"
+		ClubBadge.attach_recorded(ui,name,p)
 		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		name.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 		name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -455,6 +457,7 @@ static func _archive_summary(ui,dialog: Window,parent: Control,card: Dictionary,
 		var info:=Matchroom.column(row)
 		var nick:=Matchroom.action(info,str(best.get("name",best.get("id",""))),_open_player.bind(ui,dialog,best))
 		nick.name="NewsMatchMVPProfile"
+		ClubBadge.attach_recorded(ui,nick,best)
 		nick.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		nick.custom_minimum_size.y=24
 		nick.add_theme_font_size_override("font_size",16)

@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 
 const ProfileFinish = preload("res://scripts/faceit_profile_finish.gd")
 const ProfileHUD = preload("res://scripts/faceit_profile_hud.gd")
@@ -728,6 +729,7 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 			var player_key := str(p.get("id",p.get("name","")))
 			player["captain"]=not captain_key.is_empty() and player_key==captain_key
 			player["match_party_info"]=parties.get(str(p["id"]),{})
+			player["club_at_match"]=ClubBadge.recorded(p,lobby)
 			Matchroom.compact_player(ui,cols[side*2],player,p.get("stats",{}),Callable(ui,"_open_profile").bind(str(p["id"])),func(box,payload): _room_extras(ui,box,payload),side)
 	var middle: VBoxContainer=cols[1]
 	Matchroom.map_panel(ui,middle,str(lobby.get("map","MIRAGE")),lobby.get("map_votes",{}))
@@ -749,7 +751,9 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 	middle.move_child(toggle,contacts_frame.get_index())
 	for p in lobby.get("ours",[])+lobby.get("theirs",[]):
 		if str(p.get("id",""))=="you": continue
-		contacts.add_child(ui._nickname_button(str(p.get("id","")),str(p.get("name","")),12,Color("#e8edf4")))
+		var contact: Button=ui._nickname_button(str(p.get("id","")),str(p.get("name","")),12,Color("#e8edf4"))
+		contacts.add_child(contact)
+		ClubBadge.attach_recorded(ui,contact,p,lobby)
 		ui._add_match_friend_action(contacts,str(p.get("id","")))
 	var frozen_party: Dictionary=parties.get("you",{})
 	if int(frozen_party.get("number",0))>0:
@@ -758,7 +762,9 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 		for person in party_board:
 			var id:=str(person["id"])
 			if id!="you" and int(parties.get(id,{}).get("number",-1))==int(frozen_party["number"]):
-				party.add_child(ui._nickname_button(id,str(person["name"]),12,Matchroom.MUTED))
+				var member: Button=ui._nickname_button(id,str(person["name"]),12,Matchroom.MUTED)
+				party.add_child(member)
+				ClubBadge.attach_recorded(ui,member,person,lobby)
 	return middle
 
 # Dedicated platform chrome. The career shell remains alive but hidden.
@@ -962,6 +968,7 @@ static func _friends(ui, parent: Control) -> void:
 		var show_person: bool=load("res://scripts/link_faceit_connections.gd").person_fields_visible(c,player)
 		var caption := AgeUI.append_caption(str(player["name"]),player,int(c.get("day",1)),ui.ui_language) if show_person else str(player["name"])
 		var friend_name := line(ui,info,caption,13,WHITE,true)
+		ClubBadge.attach_current(ui,friend_name,str(id))
 		if show_person: friend_name.tooltip_text=AgeUI.hint(player,int(c.get("day",1)),ui.ui_language)
 		var status := Rules.public_presence(c,str(id),Rules.presence(c,str(id),ui.party_ids,live))
 		var detail := Rules.public_presence_detail(c,str(id),status)

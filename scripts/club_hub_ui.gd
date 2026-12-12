@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 
 const ClubNames = preload("res://scripts/game_data.gd")
 
@@ -114,6 +115,7 @@ static func roster_tile(ui,parent: Control,p: Dictionary,tag: String,compact: bo
 	role_label.tooltip_text=role
 	var nick: Button=ui._nickname_button(str(p["id"]),str(p["name"]),16 if compact else 20,INK)
 	nick.name="ClubStarterNickname"
+	ClubBadge.attach_current(ui,nick,str(p["id"]),true)
 	nick.custom_minimum_size.y=22
 	info.add_child(nick)
 	if bool(p.get("medical_standin",false)):
@@ -377,7 +379,9 @@ static func build(ui) -> void:
 static func member(ui,parent: Control,p: Dictionary,deal: Dictionary,starter: bool) -> void:
 	if p.is_empty(): return
 	var row := D.row(parent,D.width(ui)>=660,8)
-	row.add_child(ui._profile_button(str(p["id"]),str(p["name"]),34,130))
+	var member_link: Button=ui._profile_button(str(p["id"]),str(p["name"]),34,130)
+	row.add_child(member_link)
+	ClubBadge.attach_current(ui,member_link,str(p["id"]),true)
 	var details := D.column(row)
 	line(ui,details,"%s · %s"%["Основа" if starter else "Резерв",ui._t(str(deal.get("role",p.get("preferred_role",""))))],D.CYAN if starter else D.VIOLET)
 	line(ui,details,"%.1f OVR · $%d / %s · %s %d"%[Attributes.overall(Attributes.ensure(p.duplicate(true))),int(deal.get("daily",0))*7,"нед.","до дня",int(deal.get("end",0))],D.WHITE)

@@ -28,6 +28,15 @@ static func match_card(result: Dictionary) -> Dictionary:
 			elif RatingV2.valid_number(v): p[key]=v
 		if raw.has("rating_model_version"): p["rating_model_version"]=RatingV2.recorded_version(raw)
 		elif result.has("rating_model_version"): p["rating_model_version"]=RatingV2.recorded_version(result)
+		var match_lobby: Variant=result.get("lobby",{})
+		var public_tag:=str(raw.get("club_at_match",""))
+		if public_tag.is_empty() and match_lobby is Dictionary:
+			var chat: Variant=match_lobby.get("_faceit_chat_v1",{})
+			if chat is Dictionary:
+				var stamp: Variant=chat.get(id,{})
+				if stamp is Dictionary: public_tag=str(stamp.get("public_club",""))
+		if not public_tag.is_empty() and not id.begins_with("npc_alt_"):
+			p["club_at_match"]=public_tag.left(32)
 		rows.append(p)
 	if sides!=[5,5]: return {}
 	if not RatingV2.valid_count(result.get("our_score"),1000000.0) or not RatingV2.valid_count(result.get("enemy_score"),1000000.0): return {}
