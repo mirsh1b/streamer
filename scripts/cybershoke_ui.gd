@@ -738,13 +738,18 @@ static func _build_records(ui,root: Control) -> void:
 	for i in range(1,11):
 		levels.append("Уровень %d"%i)
 	var level_picker := _record_picker(filters,levels,"DMRecordLevel",int(saved[3]))
-	var tree := _table(box,["Игрок","ELO","Карта","Оружие","K","D","K/D","HS%","День"],"DMRecords",180)
+	level_picker.tooltip_text="Фильтр по официальным уровням FACEIT 1–10. Уровни 11–20 — расширенные игровые ранги внутри уровня 10."
+	var tree := _table(box,["Игрок","FACEIT / ELO","Карта","Оружие","K","D","K/D","HS%","День"],"DMRecords",180)
 	tree.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	studio_tree(tree)
 	tree.select_mode=Tree.SELECT_ROW
 	ProfileHover.attach_tree(tree,0,GREEN,false)
 	tree.set_column_expand_ratio(0,3)
 	for col in range(1,tree.columns): tree.set_column_expand_ratio(col,1)
+	# Reserve space for the badge and four-digit ELO without shifting the
+	# column indices used by profile clicks, comparison and saved filters.
+	tree.set_column_custom_minimum_width(1,108)
+	tree.set_column_expand_ratio(1,1)
 	var summary := label("",14,PURPLE,true)
 	summary.name="DMRecordsSummary"
 	box.add_child(summary)
@@ -814,7 +819,21 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 		var record: Dictionary = best[rank_index]
 		for col in range(tree.columns): item.set_selectable(col,str(record.get("id",""))!="you")
 		item.set_icon(0,Art.account_avatar(ui.career,str(record.get("id",""))))
-		item.set_icon_max_width(0,22)
+		item.set_icon_max_width(0,24)
+		# Display the historical ELO of this record, not the current account ELO.
+		var recorded_elo:=int(record.get("elo",0))
+		var ru: bool=ui.ui_language=="ru"
+		if recorded_elo>0:
+			item.set_icon(1,LevelBadge.texture(recorded_elo))
+			item.set_icon_max_width(1,28)
+			item.set_custom_color(1,Color("#dce8f8") if str(record.get("id",""))!="you" else PURPLE)
+			var hint:=LevelBadge.description(recorded_elo,ru)
+			hint+="\n"+("ELO на момент рекорда" if ru else "ELO when the record was set")
+			item.set_tooltip_text(1,hint)
+		else:
+			item.set_text(1,"—")
+			item.set_custom_color(1,MUTED)
+			item.set_tooltip_text(1,"ELO не сохранён" if ru else "ELO not recorded")
 		if rank_index<3 or str(record.get("id",""))=="you":
 			for col in range(tree.columns): item.set_custom_bg_color(col,Color("#283649"))
 		item.set_metadata(0,record)
