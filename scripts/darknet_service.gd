@@ -335,7 +335,7 @@ static func customer_action(c: Dictionary,kind: String,uid: String,target: int,p
 			for candidate in customer_bids(staged,pool):
 				if str(candidate["id"])!=uid or bool(candidate["flexible"])!=(target==1): continue
 				if not expected.is_empty() and (int(expected.get("quote",-1))!=int(candidate["quote"]) or int(expected.get("due",-1))!=int(candidate["due"])): continue
-				ok=assign_npc(staged,job,uid,day,choose_helper(staged,job,uid,day,pool["helpers"]),bool(candidate["flexible"]))
+				ok=assign_npc(staged,job,uid,day,choose_helper(staged,job,uid,day,pool["helpers"],int(candidate["quote"])),bool(candidate["flexible"]))
 				break
 	elif kind in ["auto","manual"]:
 		var job:=customer_order(staged)
@@ -573,58 +573,108 @@ static func _restore_customer(c: Dictionary,a: Dictionary,active: Dictionary,day
 		ac["active"]=slot
 		ac["signed_in"]=false
 
+# Paid cooperation is not a friendship request. Both paths use the same
+# consent and real account checks; no new friendship or account is created.
+static func _helper_base_allowed(c: Dictionary,offer: Dictionary,owner: String,day: int) -> bool:
+	if owner.is_empty() or owner in ["you",str(offer.get("client",""))]: return false
+	var s:=state(c)
+	var person:=Trade.person(c,owner)
+	if person.is_empty() or not Trade.eligible(c,owner,day) or worker_tier(c,person)!="" or Work.paused(s,owner,day) or s["posted_clients"].has(owner) or Wallet.wallet(c,owner).is_empty() or actual_busy(c,owner): return false
+	return not bool(person.get("faceit_no_account",false)) and float(person.get("condition",{}).get("fatigue",0.0))<55.0 and Balance.skill_elo(float(person.get("skill",34.0)))>=int(offer.get("target",5001))
+
+static func helper_account(c: Dictionary,owner: String,slot: String) -> Dictionary:
+	if owner.is_empty() or slot.is_empty() or Accounts.owner_id(slot)!=owner: return {}
+	var p:=Trade.person(c,owner)
+	if p.is_empty() or bool(p.get("faceit_no_account",false)): return {}
+	var a: Dictionary=p if slot==owner else c.get("faceit_accounts",{}).get("npc",{}).get(slot,{})
+	if a.is_empty() or bool(a.get("locked",false)) or bool(a.get("darknet_contract",false)) or a.has("retired_day"): return {}
+	if slot!=owner and str(a.get("owner",""))!=owner: return {}
+	var uid:=str(a.get("faceit_account_uid","faceit_primary_"+owner)) if slot==owner else str(a.get("account_uid",slot))
+	if uid.is_empty() or c.get("darknet_market",{}).get("listings",{}).has(uid) or Ledger.posted_uid_claimed(c.get("darknet_service",{}),uid): return {}
+	return {"slot":slot,"uid":uid,"elo":int(a.get("elo",650))}
+
+static func _partner_valid(c: Dictionary,active: Dictionary) -> bool:
+	var owner:=str(active.get("helper",""))
+	if owner.is_empty(): return true
+	var slot:=str(active.get("helper_account",owner))
+	var a:=helper_account(c,owner,slot)
+	return not a.is_empty() and str(a["uid"])==str(active.get("helper_uid",a["uid"]))
+
+static func helper_share(offer: Dictionary,price: int=-1) -> int:
+	var gross:=int(offer.get("escrow",offer.get("price",0))) if price<0 else price
+	return Ledger.share(gross-Terms.fee(gross,order_tariff_version(offer)),true)
+
 static func _can_offer_helper(c: Dictionary,id: String) -> bool:
 	var active: Dictionary=state(c)["active"]
-	if active.is_empty() or active.get("kind","")!="BOOST" or Accounts.session_busy(c) or Accounts.active_id(c)!=str(active["slot"]) or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty(): return false
-	if int(active.get("escrow",0))-Terms.fee(int(active.get("escrow",0)),int(active.get("tariff_version",Terms.LEGACY_TARIFF_VERSION)))<2: return false
+	if active.is_empty() or not Policy.is_boost(active) or Accounts.session_busy(c) or Accounts.active_id(c)!=str(active["slot"]) or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty(): return false
+	if progress(c).get("status")!="ACTIVE" or helper_share(active)<=0 or not Accounts.signed_in(c): return false
 	var owner:=Accounts.owner_id(id)
-	var person:=Trade.person(c,owner)
 	var day:=int(c.get("day",1))
-	var s:=state(c)
-	if owner==str(active["client"]) or person.is_empty() or s["npc_active"].has(owner) or s["npc_clients"].has(owner) or s["npc_helpers"].has(owner) or s["posted_clients"].has(owner) or not worker_allowed(c,person,day) or Wallet.wallet(c,owner).is_empty() or actual_busy(c,owner): return false
-	if float(person.get("condition",{}).get("fatigue",0.0))>=55.0 or Balance.skill_elo(float(person.get("skill",34.0)))<int(active["target"]): return false
-	return true
+	if not _helper_base_allowed(c,active,owner,day): return false
+	var account:=helper_account(c,owner,id)
+	if account.is_empty() or Moderation.banned(c,id,day) or absi(int(account["elo"])-int(c.get("elo",650)))>Duo.MAX_GAP: return false
+	var rules=load("res://scripts/faceit_rules.gd")
+	var minute:=int(c.get("calendar",{}).get("minute",1140))
+	return bool(rules.party_rating_compatible(c,account)) and bool(rules.can_message(c,id)) and bool(rules.available(c,id,day,minute))
 
-# Display only actual available workers. Their private character skill is never
-# published. They can refuse a paid invitation through normal social consent.
-static func helper_candidates(c: Dictionary,limit: int=6) -> Array:
+# Public cards expose only actual account rating, claimed rating and prior
+# contract results, not private skill, wallet, hidden consent roll or identity.
+static func helper_candidates(c: Dictionary,limit: int=8) -> Array:
 	var result: Array=[]
 	var active: Dictionary=state(c)["active"]
-	if active.is_empty() or active.get("kind","")!="BOOST" or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty() or Accounts.active_id(c)!=str(active["slot"]): return result
-	if int(active.get("escrow",0))-Terms.fee(int(active.get("escrow",0)),int(active.get("tariff_version",Terms.LEGACY_TARIFF_VERSION)))<2: return result
-	var rules=load("res://scripts/faceit_rules.gd")
+	if active.is_empty() or not Policy.is_boost(active) or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty() or Accounts.active_id(c)!=str(active["slot"]) or helper_share(active)<=0 or progress(c).get("status")!="ACTIVE": return result
 	var day:=int(c.get("day",1))
-	var minute:=int(c.get("calendar",{}).get("minute",1140))
 	var elo:=int(c.get("elo",650))
+	var s:=state(c)
+	var links: Dictionary=Work.profile(s,"you").get("partners",{})
 	for p in c.get("faceit_players",[]):
 		var owner:=str(p.get("id",""))
-		if not worker_allowed(c,p,day): continue
+		if Balance.skill_elo(float(p.get("skill",34.0)))<int(active["target"]) or not _helper_base_allowed(c,active,owner,day): continue
 		var id:=helper_slot(c,owner,elo)
-		if id.is_empty() or not _can_offer_helper(c,id) or not bool(rules.available(c,id,day,minute)) or not bool(rules.can_message(c,id)): continue
+		if id.is_empty() or not _can_offer_helper(c,id): continue
 		result.append(id)
-	var totals:=state(c)
 	result.sort_custom(func(a,b):
-		var ar:=rating(totals,Accounts.owner_id(str(a)))
-		var br:=rating(totals,Accounts.owner_id(str(b)))
+		var aa:=Accounts.owner_id(str(a))
+		var bb:=Accounts.owner_id(str(b))
+		var ar:=float(rating(s,aa))+Work.affinity(links,aa)
+		var br:=float(rating(s,bb))+Work.affinity(links,bb)
 		return ar>br if ar!=br else str(a)<str(b))
-	return result.slice(0,limit)
+	return result.slice(0,clampi(limit,0,16))
 
 static func invite_helper(c: Dictionary,id: String) -> bool:
-	if not _can_offer_helper(c,id): return false
-	var rules=load("res://scripts/faceit_rules.gd")
-	var party: Array=[]
-	if str(rules.chat_party(c,id,party))!="PARTY INVITATION ACCEPTED": return false
-	return id in party and add_helper(c,id)
+	return add_helper(c,id)
 
 static func add_helper(c: Dictionary,id: String) -> bool:
 	if not _can_offer_helper(c,id): return false
-	var active: Dictionary=state(c)["active"]
+	var s:=state(c)
+	var active: Dictionary=s["active"]
 	var owner:=Accounts.owner_id(id)
 	var day:=int(c.get("day",1))
+	var p:=Trade.person(c,owner)
 	var rules=load("res://scripts/faceit_rules.gd")
-	if not str(rules.party_reason(c,id)).is_empty() or not bool(rules.available(c,id,day,int(c.get("calendar",{}).get("minute",1140)))): return false
+	var dialogue=load("res://scripts/social_dialogue.gd")
+	var bond: Dictionary=dialogue.bond(rules.social(c),id)
+	var affinity:=Work.affinity(Work.profile(s,"you").get("partners",{}),owner)
+	var familiar:=bool(rules.is_friend(c,id)) or affinity>0.0
+	if int(bond.get("tension",0))>=30 or affinity<0.0: return false
+	var needed:=Policy.estimated_maps(active,player_claimed_elo(c))
+	var chance:=Duo.consent_chance(helper_share(active),needed,int(Market.funds(c,owner)["available"]),familiar,int(bond.get("trust",40)),affinity,worker_allowed(c,p,day))
+	if not Duo.accepts(str(active["id"]),owner,day,chance): return false
+	var account:=helper_account(c,owner,id)
+	if account.is_empty(): return false
 	active["helper"]=owner
 	active["helper_account"]=id
+	active["helper_uid"]=account["uid"]
+	active["helper_since"]=day
+	return true
+
+# No earnings exist before the first credited map. Releasing a partner at
+# that point is safe; after work starts keep the original escrow split.
+static func release_helper(c: Dictionary) -> bool:
+	var active: Dictionary=state(c)["active"]
+	var owner:=str(active.get("helper",""))
+	if owner.is_empty() or int(active.get("completed_maps",0))!=0 or int(active.get("ready_day",0))>0 or Accounts.session_busy(c) or actual_busy(c,owner): return false
+	for field in ["helper","helper_account","helper_uid","helper_since"]: active.erase(field)
 	return true
 
 static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_due: int=-1, flexible: bool=false) -> bool:
@@ -744,7 +794,7 @@ static func progress(c: Dictionary) -> Dictionary:
 	if not Policy.is_boost(active): status="SERVICE_REMOVED"
 	elif Moderation.banned(c,"you") or Moderation.banned(c,str(active["client"])) or (not str(active.get("helper","")).is_empty() and Moderation.banned(c,str(active["helper"]))): status="BANNED"
 	elif int(active.get("ready_day",0))>0: status="READY"
-	elif player_tier(c)=="T1" or (not str(active.get("helper","")).is_empty() and (worker_tier(c,Trade.person(c,str(active["helper"])))=="T1" or bool(Trade.person(c,str(active["helper"])).get("faceit_no_account",false)))): status="INELIGIBLE"
+	elif not _partner_valid(c,active) or player_tier(c)=="T1" or (not str(active.get("helper","")).is_empty() and (worker_tier(c,Trade.person(c,str(active["helper"])))=="T1" or bool(Trade.person(c,str(active["helper"])).get("faceit_no_account",false)))): status="INELIGIBLE"
 	elif int(c.get("day",1))>int(active["deadline"]): status="EXPIRED"
 	elif reached: status="READY"
 	var settlement := Terms.settlement(active,done,status=="READY",status in ["BANNED","SERVICE_REMOVED"])
@@ -860,7 +910,7 @@ static func action(c: Dictionary, kind: String, token: String, persist: Callable
 		var action_allowed := (kind == "register" and not registered) or (kind == "update_claim" and registered)
 		ok = action_allowed and token.is_valid_int() and set_player_profile(staged, token.to_int())
 	else:
-		ok = compete(staged,token,kind=="bid_flexible") if kind in ["bid","bid_flexible"] else accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else invite_helper(staged,token) if kind=="invite_duo" else request_extension(staged,state(staged)["active"],"you",int(staged.get("day",1))) if kind=="extend" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
+		ok = compete(staged,token,kind=="bid_flexible") if kind in ["bid","bid_flexible"] else accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else invite_helper(staged,token) if kind=="invite_duo" else release_helper(staged) if kind=="release_duo" else request_extension(staged,state(staged)["active"],"you",int(staged.get("day",1))) if kind=="extend" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
 	if ok and kind=="extend":
 		var row: Dictionary=state(staged)["active"]
 		var day:=int(staged.get("day",1))
@@ -981,83 +1031,82 @@ static func risk(c: Dictionary,contract: Dictionary,executor: String,day: int) -
 static func helper_slot(c: Dictionary,owner: String,elo: int) -> String:
 	var p:=Trade.person(c,owner)
 	if p.is_empty() or bool(p.get("faceit_no_account",false)): return ""
-	var lots: Dictionary=Trade.state(c)["listings"]
+	var parties=load("res://scripts/npc_parties.gd")
 	var best:=""
 	var gap:=Duo.MAX_GAP+1
-	var primary_gap:=absi(int(p.get("elo",650))-elo)
-	if not bool(p.get("locked",false)) and primary_gap<gap and not lots.has(str(p.get("faceit_account_uid","faceit_primary_"+owner))):
-		best=owner
-		gap=primary_gap
-	for a in Accounts.aliases_for(c,owner):
-		if bool(a.get("locked",false)) or bool(a.get("darknet_contract",false)) or lots.has(str(a.get("account_uid",a["id"]))): continue
-		var distance:=absi(int(a.get("elo",650))-elo)
-		if distance<gap:
-			best=str(a["id"])
+	var slots: Array=[owner]
+	for alias in Accounts.aliases_for(c,owner): slots.append(str(alias["id"]))
+	for slot in slots:
+		var a:=helper_account(c,owner,str(slot))
+		if a.is_empty() or Moderation.banned(c,str(slot),int(c.get("day",1))): continue
+		var rating_elo:=int(a["elo"])
+		var distance:=absi(rating_elo-elo)
+		if distance<gap and bool(parties.rating_compatible(elo,rating_elo)):
+			best=str(slot)
 			gap=distance
 	return best
 
-static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,helper: String,day: int) -> bool:
-	if helper.is_empty() or helper in [executor,str(offer["client"]),"you"]: return false
+static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,helper: String,day: int,agreed_price: int=-1) -> bool:
+	if not Policy.is_boost(offer) or helper==executor or not _helper_base_allowed(c,offer,helper,day): return false
 	var s:=state(c)
-	if s["npc_active"].has(helper) or s["npc_clients"].has(helper) or s["npc_helpers"].has(helper) or s["posted_clients"].has(helper): return false
-	if helper in [str(s["active"].get("client","")),str(s["active"].get("helper",""))]: return false
 	var p:=Trade.person(c,helper)
 	var lead:=Trade.person(c,executor)
-	if p.is_empty() or lead.is_empty() or not Trade.eligible(c,helper,day) or worker_tier(c,p)!="" or Wallet.wallet(c,helper).is_empty() or Trade.busy(c,helper): return false
-	# Low-rated acquaintances may help only on exceptional weeks as well.
-	if int(p.get("elo",650))<1500 and not worker_allowed(c,p,day): return false
-	if Work.paused(s,helper,day): return false
-	if bool(p.get("faceit_no_account",false)) or float(p.get("condition",{}).get("fatigue",0.0))>=55.0: return false
-	if Balance.skill_elo(float(p.get("skill",34.0)))<int(offer["target"]) or helper_slot(c,helper,int(offer["start"])).is_empty(): return false
-	if int(offer["price"])-Terms.fee(int(offer["price"]),order_tariff_version(offer))<2 or offer["kind"]!="BOOST": return false
+	if lead.is_empty() or Trade.busy(c,helper) or helper_slot(c,helper,int(offer["start"])).is_empty(): return false
+	var share:=helper_share(offer,agreed_price)
+	if share<=0: return false
 	var parties=load("res://scripts/npc_parties.gd")
 	var bond: Dictionary=parties.bond(lead,p)
 	var reverse: Dictionary=parties.bond(p,lead)
-	# An established, mutually trusted teammate can agree to one paid session
-	# without independently deciding to become a solo booster that week.
-	var friends: bool=parties.friends(lead,p) and parties.friends(p,lead)
-	var trust:=mini(int(bond["trust"]),int(reverse["trust"]))
-	var known_teammate: bool=parties.compatible(lead,p,bond) and parties.compatible(p,lead,reverse) and mini(int(bond["games"]),int(reverse["games"]))>=3 and trust>=55
-	var professional_bond:=Work.affinity(Work.profile(s,executor).get("partners",{}),helper)>0.0 and Work.affinity(Work.profile(s,helper).get("partners",{}),executor)>0.0
-	var familiar:=friends or known_teammate or professional_bond
-	# A real worker may accept a first paid collaboration, without granting
-	# friendship or inventing shared games. Hostile contacts never qualify.
-	if not familiar and (not worker_allowed(c,p,day) or not parties.compatible(lead,p,bond) or not parties.compatible(p,lead,reverse)): return false
+	if not parties.compatible(lead,p,bond) or not parties.compatible(p,lead,reverse): return false
 	if maxi(int(bond["tension"]),int(reverse["tension"]))>=30 or maxi(int(bond["cooldown"]),int(reverse["cooldown"]))>day: return false
-	var available:=int(Market.funds(c,helper)["available"])
-	var chance:=clampi(trust+(15 if professional_bond else 0)-(25 if available>=250 else 5),10,85) if familiar else clampi(20+floori(float(rating(s,executor))/5.0)-(10 if available>=250 else 0),10,40)
-	return posmod(hash(str(offer["id"])+"/"+helper+"/"+str(day)),100)<chance
+	var affinity:=minf(Work.affinity(Work.profile(s,executor).get("partners",{}),helper),Work.affinity(Work.profile(s,helper).get("partners",{}),executor))
+	if affinity<0.0: return false
+	var friends: bool=parties.friends(lead,p,bond) and parties.friends(p,lead,reverse)
+	var trust:=mini(int(bond["trust"]),int(reverse["trust"]))
+	var familiar:=friends or affinity>0.0 or (mini(int(bond["games"]),int(reverse["games"]))>=3 and trust>=55)
+	var needed:=Policy.estimated_maps(offer,int(lead.get("elo",650)))
+	var chance:=Duo.consent_chance(share,needed,int(Market.funds(c,helper)["available"]),familiar,trust,affinity,worker_allowed(c,p,day))
+	return Duo.accepts(str(offer["id"]),helper,day,chance)
 
-static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: int,workers: Array) -> String:
-	# Established working pairs seek each other more often; new duos remain rare.
-	if offer["kind"]!="BOOST": return ""
+static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: int,workers: Array,agreed_price: int=-1) -> String:
+	if not Policy.is_boost(offer) or helper_share(offer,agreed_price)<=0: return ""
 	var person:=Trade.person(c,executor)
-	if worker_tier(c,person)!="": return ""
+	if person.is_empty() or worker_tier(c,person)!="": return ""
+	var s:=state(c)
 	var life: Dictionary=person.get("career_life",{})
 	var known: Dictionary={}
 	for id in life.get("relations",{}): known[id]=true
 	for id in life.get("social_bonds",{}): known[id]=true
-	# Rehire a proven partner first, but still require normal consent and eligibility.
-	var partners: Dictionary=Work.profile(c.get("darknet_service",{}),executor).get("partners",{})
+	var partners: Dictionary=Work.profile(s,executor).get("partners",{})
 	var established:=false
 	for id in partners:
 		if Work.affinity(partners,str(id))>0.0: established=true; break
-	if posmod(hash(str(offer["id"])+"/duo"),100)>=(75 if established else 30): return ""
-	if not partners.is_empty():
-		var preferred:=workers.filter(func(w):return Work.affinity(partners,str(w["id"]))>0.0)
-		preferred.sort_custom(func(a,b):return Work.affinity(partners,str(a["id"]))>Work.affinity(partners,str(b["id"])) if Work.affinity(partners,str(a["id"]))!=Work.affinity(partners,str(b["id"])) else str(a["id"])<str(b["id"]))
-		for w in preferred:
-			var partner:=str(w["id"])
-			if helper_allowed(c,offer,executor,partner,day) and Work.duo_schedule(person,Trade.person(c,partner),day,c,Terms.distance(offer)): return partner
+	# A lead is more likely to share a valuable or demanding contract;
+	# do not pair every cheap job or manufacture social relationships.
+	var share:=helper_share(offer,agreed_price)
+	var chance:=clampi(18+mini(35,share*3)+mini(15,Terms.distance(offer)/25)+(30 if established else 0),15,85)
+	if posmod(hash(str(offer["id"])+"/duo/"+executor),100)>=chance: return ""
+	var shortlist: Array=[]
 	for w in workers:
-		var helper:=str(w["id"])
-		if known.has(helper) and helper_allowed(c,offer,executor,helper,day) and Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer)): return helper
-	# Only actual, willing marketplace workers may be introduced to strangers.
-	# The cheap rating check avoids full relationship evaluation for the roster.
-	for w in workers:
-		var helper:=str(w["id"])
-		if known.has(helper) or not bool(w.get("worker",false)): continue
-		if helper_allowed(c,offer,executor,helper,day) and Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer)): return helper
+		var id:=str(w.get("id",""))
+		if id==executor or id==str(offer.get("client","")) or id.is_empty(): continue
+		var candidate:=Trade.person(c,id)
+		if candidate.is_empty() or Balance.skill_elo(float(candidate.get("skill",34.0)))<int(offer["target"]): continue
+		if not _helper_base_allowed(c,offer,id,day): continue
+		var familiar:=known.has(id) or Work.affinity(partners,id)>0.0
+		# A first paid introduction does not require the helper to register
+		# as a solo worker. Prefer actual acquaintances and proven partners.
+		var score:=float(rating(s,id))+Work.affinity(partners,id)+(50.0 if familiar else 0.0)+(10.0 if bool(w.get("worker",false)) else 0.0)
+		score+=float(posmod(hash(str(offer["id"])+"/rank/"+id),21))
+		shortlist.append({"id":id,"score":score})
+	shortlist.sort_custom(func(a,b):return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
+	var checked:=0
+	for entry in shortlist:
+		var helper:=str(entry["id"])
+		if not helper_allowed(c,offer,executor,helper,day,agreed_price): continue
+		checked+=1
+		if Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer)): return helper
+		if checked>=8: break
 	return ""
 
 static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="",flexible: bool=false) -> bool:
@@ -1072,7 +1121,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 		var posted: Dictionary=s["posted"].get(str(offer.get("id","")),{})
 		if posted.is_empty() or posted!=offer or not bool(posted.get("reserved",false)) or int(posted.get("escrow",0))!=int(posted.get("price",0)) or not _valid_post(c,posted,day): return false
 	if executor==str(s["active"].get("helper","")) or s["posted_clients"].has(executor) or s["npc_helpers"].has(executor): return false
-	if not helper.is_empty() and (worker_tier(c,person)!="" or not helper_allowed(c,offer,executor,helper,day)): return false
+	if not helper.is_empty() and worker_tier(c,person)!="": return false
 	if float(person.get("condition",{}).get("fatigue",0.0))>=55.0: return false
 	if executor==client or s["npc_active"].size()>=NPC_CAP or s["npc_active"].has(executor) or s["npc_clients"].has(executor) or not worker_allowed(c,person,day,priority.has(executor)): return false
 	if s["npc_clients"].has(client) or s["npc_active"].has(client) or not Trade.eligible(c,client,day) or Trade.busy(c,client) or Trade.busy(c,executor): return false
@@ -1092,7 +1141,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var negotiated:=int(terms["quote"])
 	if negotiated>cost: return false
 	var partner_slot:=helper_slot(c,helper,int(offer["start"])) if not helper.is_empty() else ""
-	if not helper.is_empty() and (negotiated-Terms.fee(negotiated,order_tariff_version(offer))<2 or partner_slot.is_empty() or not Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer))): return false
+	if not helper.is_empty() and (not helper_allowed(c,offer,executor,helper,day,negotiated) or partner_slot.is_empty() or not Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer))): return false
 	var refund:=cost-negotiated
 	var capacity_curve:=npc_capacity(c,person,day,28,Terms.distance(offer))
 	var return_meta: Dictionary={}
@@ -1131,6 +1180,9 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	active["completion_forecast"]=Business.forecast(offer,int(advertised["claimed"]),int(active["scheduled_maps"]),int(active["deadline"])-day+1,Business.evidence(s,executor))
 	active["helper"]=helper
 	active["helper_account"]=partner_slot
+	if not helper.is_empty():
+		active["helper_uid"]=helper_account(c,helper,partner_slot).get("uid","")
+		active["helper_since"]=day
 	Work.plan(active,day,person,Trade.person(c,helper) if not helper.is_empty() else {},int(c.get("calendar",{}).get("minute",0)),c)
 	active["account_profile_v2"]=true
 	Ledger.begin_contract(s,active)
@@ -1148,7 +1200,7 @@ static func npc_progress(c: Dictionary,active: Dictionary,day: int) -> String:
 	var helper:=str(active.get("helper",""))
 	if Moderation.banned(c,executor,day) or Moderation.banned(c,str(active["client"]),day) or (not helper.is_empty() and Moderation.banned(c,helper,day)): return "BANNED"
 	if int(active.get("ready_day",0))>0: return "READY"
-	if not helper.is_empty() and (worker_tier(c,Trade.person(c,helper))=="T1" or bool(Trade.person(c,helper).get("faceit_no_account",false))): return "INELIGIBLE"
+	if not _partner_valid(c,active) or (not helper.is_empty() and (worker_tier(c,Trade.person(c,helper))=="T1" or bool(Trade.person(c,helper).get("faceit_no_account",false)))): return "INELIGIBLE"
 	if worker_tier(c,Trade.person(c,executor))=="T1": return "INELIGIBLE"
 	if day>int(active["deadline"]): return "EXPIRED"
 	var elo := int(a["data"]["elo"])
@@ -1391,7 +1443,7 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 				var parties=load("res://scripts/npc_parties.gd")
 				var bond: Dictionary=parties.bond(person,Trade.person(c,client))
 				if int(bond.get("tension",0))>=45: continue
-			var helper:=choose_helper(c,job,str(worker["id"]),day,helpers)
+			var helper:=choose_helper(c,job,str(worker["id"]),day,helpers,int(worker["quote"]))
 			if assign_npc(c,job,str(worker["id"]),day,helper,bool(worker["flexible"])):
 				helper=str(s["npc_active"][str(worker["id"])].get("helper",""))
 				workers=workers.filter(func(w):return str(w["id"])!=str(worker["id"]))

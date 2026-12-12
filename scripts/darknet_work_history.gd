@@ -269,8 +269,8 @@ static func _slots(person: Dictionary,day: int,c: Dictionary={},from_minute: int
 
 # A pair needs sustainable common hours, not merely one overlapping session.
 # Use the same calendar windows and sustainable work time as solo play.
-static func duo_schedule(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={},distance: int=200) -> bool:
-	if lead.is_empty() or partner.is_empty(): return false
+static func duo_capacity(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={},distance: int=200) -> Dictionary:
+	if lead.is_empty() or partner.is_empty(): return {"solo":0,"shared":0,"days":0}
 	var a:=lead.duplicate()
 	var b:=partner.duplicate()
 	for p in [a,b]:
@@ -289,7 +289,13 @@ static func duo_schedule(lead: Dictionary,partner: Dictionary,day: int,c: Dictio
 		solo+=a_maps
 		together+=shared
 		common_days+=int(shared>0)
-	return common_days>=2 and together>=3 and together*5>=solo*3
+	return {"solo":solo,"shared":together,"days":common_days}
+
+static func duo_schedule(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={},distance: int=200) -> bool:
+	var capacity:=duo_capacity(lead,partner,day,c,distance)
+	# One common slot can be enough for a short job. Longer work should have
+	# reasonable shared availability, not a mandatory number of matches.
+	return int(capacity["shared"])>0 and (distance<=75 or int(capacity["shared"])*3>=int(capacity["solo"]))
 
 static func overlap(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={}) -> bool:
 	if lead.is_empty() or partner.is_empty(): return false
