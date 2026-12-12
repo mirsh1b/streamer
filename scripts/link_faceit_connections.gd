@@ -275,6 +275,23 @@ static func _owns_slot(snapshot: Dictionary,person_id: String,slot: String,uid: 
 	var entry: Dictionary=snapshot["accounts"].get(uid,{})
 	return entry.get("owner_id")==person_id and entry.get("holder_id")==person_id and entry.get("slot")==slot and not bool(entry.get("loan",false))
 
+# The verified ownership snapshot already rejects duplicate active person IDs.
+# In that scope the permanent catalog slot can safely bypass the linear search.
+# Generation successors and reordered/legacy rosters still use exact live IDs.
+static func _verified_person(c: Dictionary,id: String) -> Dictionary:
+	var players: Variant=c.get("faceit_players",[])
+	if not players is Array: return {}
+	var number := id.trim_prefix("npc_")
+	if id.begins_with("npc_") and number.is_valid_int():
+		var slot := int(number)
+		if slot>=900000: slot=1000+slot-900000
+		if slot>=0 and slot<players.size():
+			var row: Variant=players[slot]
+			if row is Dictionary and row.get("id")==id: return row
+	for row in players:
+		if row is Dictionary and row.get("id")==id: return row
+	return {}
+
 static func eligible(c: Dictionary, person_id: String, slot: String, uid: String, verification: Variant=null) -> bool:
 	if uid.is_empty() or uid!=uid.strip_edges() or person_id.is_empty() or slot.is_empty(): return false
 	var snapshot: Dictionary=verification if verification is Dictionary else _verified_snapshot(c)
@@ -286,16 +303,14 @@ static func eligible(c: Dictionary, person_id: String, slot: String, uid: String
 	if slot!=person_id:
 		var alias := _alias_row(c,person_id,slot,uid)
 		return not alias.is_empty() and not recipient_uid(c,person_id).is_empty() and not bool(alias.get("locked",false)) and not bool(alias.get("darknet_contract",false)) and not alias.has("retired_day") and not bool(alias.get("retired",false))
-	for raw in c.get("faceit_players",[]):
-		if not raw is Dictionary or raw.get("id")!=person_id: continue
-		return not raw.has("retired_day") and not bool(raw.get("retired",false)) and not bool(raw.get("locked",false)) and not bool(raw.get("darknet_contract",false)) and not bool(raw.get("faceit_no_account",false)) and primary_uid(raw)==uid and not Identity.npc_identity(raw).is_empty()
-	return false
+	var raw := _verified_person(c,person_id)
+	return not raw.is_empty() and not raw.has("retired_day") and not bool(raw.get("retired",false)) and not bool(raw.get("locked",false)) and not bool(raw.get("darknet_contract",false)) and not bool(raw.get("faceit_no_account",false)) and primary_uid(raw)==uid and not Identity.npc_identity(raw).is_empty()
 
-static func own_connected(c: Dictionary, slot: String) -> bool:
+static func own_connected(c: Dictionary, slot: String,verification: Variant=null) -> bool:
 	var account: Variant=c.get("faceit_accounts",{}).get("own",{}).get(slot)
 	if not account is Dictionary: return false
 	var uid: Variant=account.get("account_uid")
-	return uid is String and account.get("link_private_uid")==uid and not Identity.player_author(c.get("link_channels",{})).is_empty() and eligible(c,"you",slot,uid)
+	return uid is String and account.get("link_private_uid")==uid and not Identity.player_author(c.get("link_channels",{})).is_empty() and eligible(c,"you",slot,uid,verification)
 
 static func own_has_connection(c: Dictionary) -> bool:
 	var own: Variant=c.get("faceit_accounts",{}).get("own",{})
@@ -349,17 +364,20 @@ static func can_delete_own_account(c: Dictionary, slot: String) -> bool:
 	if own_connected(c,slot): return can_disconnect_own(c,slot)
 	return true
 
-static func _current_npc(c: Dictionary, person: Dictionary) -> Dictionary:
+static func _current_npc(c: Dictionary, person: Dictionary,verification: Variant=null) -> Dictionary:
 	var id := str(person.get("id",""))
 	if id=="you" or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)): return {}
+	if verification is Dictionary and not verification.is_empty():
+		var row := _verified_person(c,id)
+		return row if not row.is_empty() and primary_uid(row)==primary_uid(person) else {}
 	for raw in c.get("faceit_players",[]):
 		if raw is Dictionary and raw.get("id")==id and primary_uid(raw)==primary_uid(person): return raw
 	return {}
 
-static func public_npc(c: Dictionary, person: Dictionary) -> bool:
-	var current := _current_npc(c,person)
+static func public_npc(c: Dictionary, person: Dictionary,verification: Variant=null) -> bool:
+	var current := _current_npc(c,person,verification)
 	var id := str(current.get("id",""))
-	return npc_connected(current) and eligible(c,id,id,primary_uid(current))
+	return npc_connected(current) and eligible(c,id,id,primary_uid(current),verification)
 
 static func change_own(c: Dictionary, slot: String, uid: String, action: String) -> bool:
 	var state: Dictionary=c.get("faceit_accounts",{})
@@ -459,12 +477,13 @@ static func share_own(c: Dictionary, slot: String, uid: String, recipient: Strin
 # Legacy public adoption is preserved; explicit NPC consent is a separate
 # action for future social decisions, not a new random disclosure roll.
 static func npc_visible(c: Dictionary, person: Dictionary, viewer: String,verification: Variant=null) -> bool:
-	var current := _current_npc(c,person)
+	var current := _current_npc(c,person,verification)
 	var id := str(current.get("id",""))
 	var uid := primary_uid(current)
-	if not eligible(c,id,id,uid,verification): return false
-	if npc_connected(current): return true
-	return current.get("link_faceit_private_uid")==uid and (viewer==id or _shared_with(c,current,uid,viewer))
+	# Negative consent does not require rebuilding the entire ownership ledger.
+	# Every positive visibility decision still passes the same ownership gate.
+	var disclosed: bool=npc_connected(current) or (not uid.is_empty() and current.get("link_faceit_private_uid")==uid and (viewer==id or _shared_with(c,current,uid,viewer)))
+	return disclosed and eligible(c,id,id,uid,verification)
 
 static func change_npc(c: Dictionary, id: String, uid: String, action: String) -> bool:
 	for raw in c.get("faceit_players",[]):
@@ -557,11 +576,11 @@ static func _alias_row(c: Dictionary,id: String,slot: String,uid: String) -> Dic
 	if not row is Dictionary or row.get("owner")!=id or row.get("id")!=slot or row.get("account_uid",slot)!=uid: return {}
 	return row
 
-static func npc_alt_visible(c: Dictionary,id: String,slot: String,uid: String,viewer: String) -> bool:
+static func npc_alt_visible(c: Dictionary,id: String,slot: String,uid: String,viewer: String,verification: Variant=null) -> bool:
 	var row := _alias_row(c,id,slot,uid)
 	if row.is_empty() or row.get("link_consent_owner")!=id or row.get("link_private_uid")!=uid: return false
-	if not eligible(c,id,slot,uid): return false
-	return viewer==id or row.get("link_public_uid")==uid or _shared_with(c,row,uid,viewer)
+	if not (viewer==id or row.get("link_public_uid")==uid or _shared_with(c,row,uid,viewer)): return false
+	return eligible(c,id,slot,uid,verification)
 
 static func change_npc_alt(c: Dictionary,id: String,slot: String,uid: String,action: String) -> bool:
 	var row := _alias_row(c,id,slot,uid)
@@ -684,7 +703,7 @@ static func linked_alias_person(c: Dictionary,profile: Dictionary,viewer: String
 	return id if npc_alt_visible(c,id,slot,uid,viewer) else ""
 
 # Detached presentation rows: no owner fields, grant maps or unlinked aliases.
-static func visible_npc_alts(c: Dictionary,id: String,viewer: String) -> Array:
+static func visible_npc_alts(c: Dictionary,id: String,viewer: String,verification: Variant=null) -> Array:
 	var out: Array=[]
 	var state: Variant=c.get("faceit_accounts",{})
 	if not state is Dictionary or not state.get("npc") is Dictionary: return out
@@ -693,7 +712,11 @@ static func visible_npc_alts(c: Dictionary,id: String,viewer: String) -> Array:
 		if not row is Dictionary or row.get("owner")!=id: continue
 		var slot := str(key)
 		var uid := str(row.get("account_uid",slot))
-		if not npc_alt_visible(c,id,slot,uid,viewer): continue
+		# Reuse one verified ledger for every candidate in this synchronous read.
+		if row.get("link_consent_owner")!=id or row.get("link_private_uid")!=uid: continue
+		if not (viewer==id or row.get("link_public_uid")==uid or _shared_with(c,row,uid,viewer)): continue
+		if not verification is Dictionary: verification=_verified_snapshot(c)
+		if not npc_alt_visible(c,id,slot,uid,viewer,verification): continue
 		out.append({"slot":slot,"uid":uid,"name":str(row.get("name","FACEIT")),"elo":int(row.get("elo",650)),"matches":int(row.get("matches",0)),"public":row.get("link_public_uid")==uid})
 	return out
 

@@ -1196,8 +1196,11 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		label(memory,"Прошлое знание не даёт доступ к скрытым, проданным или отозванным аккаунтам.",12,MUTED)
 	label(parent,"Игровые площадки",22,INK)
 	label(parent,"Рейтинги и история каждой площадки учитываются отдельно.",13,MUTED)
-	var primary_visible := LinkConnections.npc_visible(ui.career,p,"you")
-	var disclosed_alts := LinkConnections.visible_npc_alts(ui.career,id,"you")
+	# This platform block is synchronous. Do not retain verification in UI
+	# callbacks: subsequent account/consent changes must be checked afresh.
+	var platform_verification := LinkConnections.visibility_snapshot(ui.career)
+	var primary_visible := LinkConnections.npc_visible(ui.career,p,"you",platform_verification)
+	var disclosed_alts := LinkConnections.visible_npc_alts(ui.career,id,"you",platform_verification)
 	var has_faceit := primary_visible or not disclosed_alts.is_empty()
 	# Compact equal-width platform summaries when no FACEIT account is
 	# disclosed. Retain the wider match dashboard when there is real data.
@@ -1214,7 +1217,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		cards.add_child(stack)
 		other_modes=stack
 	if primary_visible:
-		var published := LinkConnections.public_npc(ui.career,p)
+		var published := LinkConnections.public_npc(ui.career,p,platform_verification)
 		chip(face,"Публичная привязка" if published else "Раскрыт вам лично",CYAN if published else PURPLE)
 		var face_rating: Variant=p.get("elo",null)
 		var rating_row := HBoxContainer.new()
@@ -1634,8 +1637,9 @@ static func _comparison_card(ui,parent: Control,id: String,p: Dictionary) -> voi
 		var own := World.profile(c,"you")
 		var slot := Accounts.active_id(c)
 		var account: Variant=c.get("faceit_accounts",{}).get("own",{}).get(slot)
-		var own_public := account is Dictionary and LinkConnections.own_public(account) and LinkConnections.own_connected(c,slot)
-		var npc_public := LinkConnections.public_npc(c,p)
+		var verification := LinkConnections.visibility_snapshot(c)
+		var own_public := account is Dictionary and LinkConnections.own_public(account) and LinkConnections.own_connected(c,slot,verification)
+		var npc_public := LinkConnections.public_npc(c,p,verification)
 		var face_note := "Текущий аккаунт · последние 20 матчей"
 		if not own_public or not npc_public:
 			face_note+=" · "+"Скрытые аккаунты: —"
