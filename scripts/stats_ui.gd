@@ -148,25 +148,6 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 			line.set_content_margin_all(4)
 			label.add_theme_stylebox_override("normal",line)
 			label.add_theme_color_override("font_color",tint if not heading else Color("#b5b8c2"))
-		if table.has_meta("faceit_archive"):
-			var col:=table.get_child_count()%table.columns
-			var row_index:=floori(float(table.get_child_count())/float(table.columns))
-			var skin:=Layout.surface(Color("#252a33") if heading else (Color("#181e27") if row_index%2==0 else Color("#202630")),Color("#353e49"),0)
-			skin.set_border_width_all(0)
-			skin.border_width_bottom=1
-			skin.set_content_margin_all(4)
-			label.add_theme_stylebox_override("normal",skin)
-			label.custom_minimum_size.y=32 if heading else 36
-			label.add_theme_font_size_override("font_size",13 if heading else 14)
-			label.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT if col in [1,2] else HORIZONTAL_ALIGNMENT_CENTER
-			label.tooltip_text=str(values[i])
-			label.mouse_filter=Control.MOUSE_FILTER_PASS
-			var ink:=MUTED if heading else WHITE
-			if not heading and col in [3,4]: ink=Color("#83d8a2") if color==GREEN else Color("#ff8c90")
-			if not heading and col==9:
-				var delta:=str(values[i]).to_int()
-				ink=Color("#83d8a2") if delta>0 else Color("#ff8c90") if delta<0 else MUTED
-			label.add_theme_color_override("font_color",ink)
 		table.add_child(label)
 
 static func _metric(ui, parent: Control, name: String, value: String, note: String) -> void:
@@ -531,20 +512,302 @@ static func build_stats(ui) -> void:
 	build_scoreboard(ui, last_page, career.get("last_match", {}))
 	ui._finish_sections("SUMMARY")
 
-# Single archived-match renderer. FACEIT history has its own route and
-# the career statistics page retains the legacy embedded route.
+# FACEIT has an independent, data-first archive. The career stats route retains
+# its existing table and pagination. All values and detail links are saved evidence.
+const ArchiveArt = preload("res://scripts/visual_assets.gd")
+const ArchivePages = preload("res://scripts/virtual_history_page.gd")
+const ARCHIVE_INK := Color("#f0f0f0")
+const ARCHIVE_MUTED := Color("#aaaaaa")
+const ARCHIVE_WIN := Color("#75d7a1")
+const ARCHIVE_LOSS := Color("#f08085")
+const ARCHIVE_ORANGE := Color("#ff803d")
+
+static func _archive_text(ui,parent: Control,value: String,px: int=13,tint: Color=ARCHIVE_INK,strong: bool=false,width: float=0.0,center: bool=false,wrap: bool=false) -> Label:
+	var label: Label=ui._label(value,px,tint,strong)
+	label.add_theme_font_size_override("font_size",px)
+	label.add_theme_color_override("font_color",tint)
+	label.custom_minimum_size.x=width
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
+	label.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING if wrap else TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if center else HORIZONTAL_ALIGNMENT_LEFT
+	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	label.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
+
+static func _archive_stack(parent: Control,width: float=0.0,expand: bool=false) -> VBoxContainer:
+	var stack:=VBoxContainer.new()
+	stack.custom_minimum_size.x=width
+	stack.add_theme_constant_override("separation",2)
+	stack.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	if expand: stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	parent.add_child(stack)
+	return stack
+
+static func _archive_skin(fill: Color,edge: Color,radius: int=6,padding: int=8) -> StyleBoxFlat:
+	var skin:=StyleBoxFlat.new()
+	skin.bg_color=fill
+	skin.border_color=edge
+	skin.set_border_width_all(1)
+	skin.set_corner_radius_all(radius)
+	skin.set_content_margin_all(padding)
+	return skin
+
+static func _archive_panel(parent: Control,fill: Color=Color("#1c1c1c"),padding: int=10) -> VBoxContainer:
+	var frame:=PanelContainer.new()
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	frame.add_theme_stylebox_override("panel",_archive_skin(fill,Color("#343434"),7,padding))
+	parent.add_child(frame)
+	var body:=VBoxContainer.new()
+	body.add_theme_constant_override("separation",8)
+	frame.add_child(body)
+	return body
+
+static func _archive_metric(ui,parent: Control,title: String,value: String,note: String,tint: Color,elo: int=-1) -> void:
+	var box:=_archive_panel(parent,Color("#202020"),10)
+	box.add_theme_constant_override("separation",3)
+	_archive_text(ui,box,title,11,ARCHIVE_MUTED,true)
+	var main:=_row(box,7)
+	if elo>=100: main.add_child(LevelBadge.make(elo,ui.ui_language=="ru",32.0))
+	_archive_text(ui,main,value,25,tint,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_archive_text(ui,box,note,11,ARCHIVE_MUTED,false,0.0,false,true)
+
+static func _archive_option(parent: Control,options: Array) -> OptionButton:
+	var option:=OptionButton.new()
+	option.fit_to_longest_item=false
+	option.custom_minimum_size=Vector2(0,36)
+	option.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	option.add_theme_font_size_override("font_size",13)
+	for value in options: option.add_item(str(value))
+	option.select(0)
+	parent.add_child(option)
+	return option
+
+static func _archive_head(ui,parent: Control,ru: bool) -> void:
+	var frame:=PanelContainer.new()
+	frame.add_theme_stylebox_override("panel",_archive_skin(Color("#262626"),Color("#343434"),5,8))
+	parent.add_child(frame)
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",8)
+	frame.add_child(row)
+	_archive_text(ui,row,"КАРТА / МАТЧ" if ru else "MAP / MATCH",11,ARCHIVE_MUTED,true,142)
+	_archive_text(ui,row,"СОПЕРНИК / ВРЕМЯ" if ru else "OPPONENT / TIME",11,ARCHIVE_MUTED,true,140).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_archive_text(ui,row,"РЕЗУЛЬТАТ" if ru else "RESULT",11,ARCHIVE_MUTED,true,104,true)
+	_archive_text(ui,row,"K / D / A",11,ARCHIVE_MUTED,true,88,true)
+	_archive_text(ui,row,"ADR",11,ARCHIVE_MUTED,true,54,true)
+	_archive_text(ui,row,"RATING",11,ARCHIVE_MUTED,true,64,true)
+	_archive_text(ui,row,"ELO / Δ",11,ARCHIVE_MUTED,true,100,true)
+	_archive_text(ui,row,"",11,ARCHIVE_MUTED,false,12)
+
+static func _archive_score(ui,parent: Control,item: Dictionary,ru: bool,width: float) -> void:
+	var score:=_archive_stack(parent,width)
+	var tint:=ARCHIVE_WIN if bool(item["won"]) else ARCHIVE_LOSS
+	_archive_text(ui,score,str(item["score"]),23,tint,true,0.0,true)
+	_archive_text(ui,score,("ПОБЕДА" if item["won"] else "ПОРАЖЕНИЕ") if ru else ("WIN" if item["won"] else "LOSS"),11,tint,true,0.0,true)
+
+static func _archive_stat(ui,parent: Control,caption: String,value: String,width: float,tint: Color=ARCHIVE_INK,compact: bool=false) -> void:
+	var box:=_archive_stack(parent,width,compact)
+	if compact: _archive_text(ui,box,caption,10,ARCHIVE_MUTED,true,0.0,true)
+	_archive_text(ui,box,value,15,tint,true,0.0,true)
+
+static func _archive_elo(ui,parent: Control,item: Dictionary,ru: bool,compact: bool) -> void:
+	var box:=_archive_stack(parent,58.0 if compact else 100.0,compact)
+	var elo:=int(item["elo"])
+	var delta:=int(item["delta"])
+	var tint:=ARCHIVE_WIN if delta>0 else ARCHIVE_LOSS if delta<0 else ARCHIVE_MUTED
+	_archive_text(ui,box,str(elo)+(" ELO" if compact else ""),15,ARCHIVE_INK,true,0.0,true)
+	_archive_text(ui,box,"%+d ELO"%delta if not compact else "%+d"%delta,12,tint,true,0.0,true)
+
+static func _archive_match_row(ui,parent: Control,item: Dictionary,index: int,wide: bool,ru: bool) -> void:
+	var timed:=MatchDetails.timed_entry(ui.career,"you",item)
+	var map_name:=str(item["map"]).strip_edges().to_upper()
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",8)
+	var main: Control=row
+	if not wide: main=_archive_stack(row,0.0,true)
+	var identity:=HBoxContainer.new()
+	identity.add_theme_constant_override("separation",6)
+	if wide:
+		identity.custom_minimum_size.x=142
+	else:
+		identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	main.add_child(identity)
+	var image:=ArchiveArt.view(ArchiveArt.map_art(map_name) if map_name in ArchiveArt.MAPS else null,Vector2(64,43))
+	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	identity.add_child(image)
+	var map_info:=_archive_stack(identity,0.0,true)
+	_archive_text(ui,map_info,map_name,15,ARCHIVE_INK,true)
+	_archive_text(ui,map_info,"#%d"%int(item["number"]),11,ARCHIVE_MUTED)
+	var opponent: VBoxContainer
+	if wide:
+		opponent=_archive_stack(row,140,true)
+	else:
+		opponent=map_info
+	_archive_text(ui,opponent,str(item["opponent"]),13,ARCHIVE_INK,true)
+	if wide:
+		_archive_text(ui,opponent,MatchDate.display_lines(timed,ru),11,ARCHIVE_MUTED,false,0.0,false,true)
+		_archive_score(ui,row,item,ru,104)
+	else:
+		_archive_score(ui,identity,item,ru,86)
+		_archive_text(ui,main,MatchDate.display_lines(timed,ru),11,ARCHIVE_MUTED,false,0.0,false,true)
+	var metrics: Control=row
+	if not wide:
+		metrics=_row(main,4)
+		metrics.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var rating:=float(item["rating"])
+	var rating_tint:=ARCHIVE_WIN if rating>=1.15 else ARCHIVE_LOSS if rating<0.85 else ARCHIVE_INK
+	_archive_stat(ui,metrics,"K / D / A","%d / %d / %d"%[int(item["kills"]),int(item["deaths"]),int(item["assists"])],88 if wide else 65,ARCHIVE_INK,not wide)
+	_archive_stat(ui,metrics,"ADR","%.1f"%float(item["adr"]),54 if wide else 43,ARCHIVE_INK,not wide)
+	_archive_stat(ui,metrics,"RATING","%.2f"%rating,64 if wide else 48,rating_tint,not wide)
+	_archive_elo(ui,metrics,item,ru,not wide)
+	MatchDetails.wrap(ui,parent,row,{"id":"you","name":ui.career.get("player_name","You")},timed,index,70.0 if wide else 116.0)
+	var hit:=parent.get_child(parent.get_child_count()-1) as Button
+	hit.name="FaceitArchiveMatch%d"%index
+	var tint:=ARCHIVE_WIN if bool(item["won"]) else ARCHIVE_LOSS
+	for mode in ["normal","hover","pressed","hover_pressed"]:
+		var active:=mode!="normal"
+		var fill:=Color("#292929") if active else (Color("#202020") if index%2==0 else Color("#1b1b1b"))
+		var skin:=_archive_skin(fill,ARCHIVE_ORANGE if active else Color("#353535"),6,0)
+		skin.border_width_left=3
+		# The narrow outcome rail belongs to the whole clickable row.
+		if not active: skin.border_color=Color("#353535").lerp(tint,0.44)
+		hit.add_theme_stylebox_override(mode,skin)
+	hit.tooltip_text=("Открыть статистику матча" if ru else "Open match statistics")+"\n"+map_name+" · "+str(item["opponent"])+"\n"+MatchDate.description(timed,ru)
+
+static func _faceit_match_archive(ui,parent: Control,archive: Array) -> int:
+	var ru: bool=ui.ui_language=="ru"
+	var wide:=Design.width(ui)>=890.0
+	var root:=VBoxContainer.new()
+	root.name="FaceitMatchArchive"
+	root.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	root.add_theme_constant_override("separation",10)
+	parent.add_child(root)
+	var wins:=0
+	var rating_sum:=0.0
+	for entry in archive:
+		wins+=int(bool(entry["won"]))
+		rating_sum+=float(entry["rating"])
+	var summary:=GridContainer.new()
+	summary.columns=4 if wide else 2
+	summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	summary.add_theme_constant_override("h_separation",8)
+	summary.add_theme_constant_override("v_separation",8)
+	root.add_child(summary)
+	var total:=archive.size()
+	var elo:=int(ui.career.get("elo",650))
+	_archive_metric(ui,summary,"МАТЧИ" if ru else "MATCHES",str(total),"В детальном архиве" if ru else "Detailed archive",ARCHIVE_INK)
+	_archive_metric(ui,summary,"ВИНРЕЙТ" if ru else "WIN RATE","%.0f%%"%(100.0*wins/total) if total>0 else "—","%d W / %d L"%[wins,total-wins],ARCHIVE_WIN)
+	_archive_metric(ui,summary,"СР. РЕЙТИНГ" if ru else "AVG RATING","%.2f"%(rating_sum/total) if total>0 else "—","По архиву" if ru else "Archive only",ARCHIVE_INK)
+	_archive_metric(ui,summary,"ТЕКУЩИЙ ELO" if ru else "CURRENT ELO",str(elo),"Уровень %d"%LevelBadge.level(elo) if ru else "Level %d"%LevelBadge.level(elo),ARCHIVE_ORANGE,elo)
+	var panel:=_archive_panel(root)
+	if archive.is_empty():
+		var legacy: Array=ui.career.get("faceit_history",[])
+		_archive_text(ui,panel,("Детальные матчи пока недоступны" if ru else "No detailed matches yet") if not legacy.is_empty() else ("Сыграй первый матч" if ru else "Play your first match"),20,ARCHIVE_INK,true)
+		_archive_text(ui,panel,("Старые результаты доступны ниже." if ru else "Older results are available below.") if not legacy.is_empty() else ("Здесь появятся результаты, рейтинг и статистика." if ru else "Results, rating and statistics will appear here."),13,ARCHIVE_MUTED,false,0.0,false,true)
+		if legacy.is_empty():
+			var play: Button=ui._button("К матчмейкингу" if ru else "Go to matchmaking",Callable(ui,"_faceit_open_play"),true)
+			play.disabled=ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running
+			panel.add_child(play)
+		return 0
+	var recent:=_row(panel,4)
+	_archive_text(ui,recent,"ФОРМА" if ru else "FORM",11,ARCHIVE_MUTED,true)
+	for i in range(total-1,maxi(-1,total-(10 if wide else 5)-1),-1):
+		var won:=bool(archive[i]["won"])
+		var tint:=ARCHIVE_WIN if won else ARCHIVE_LOSS
+		var chip:=PanelContainer.new()
+		chip.add_theme_stylebox_override("panel",_archive_skin(Color("#222222").lerp(tint,0.10),tint.darkened(0.55),4,3))
+		recent.add_child(chip)
+		_archive_text(ui,chip,"W" if won else "L",12,tint,true,18,true)
+	_archive_text(ui,recent,"Новые → старые" if ru else "Newest → oldest",11,ARCHIVE_MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var filters: BoxContainer=HBoxContainer.new() if wide else VBoxContainer.new()
+	filters.add_theme_constant_override("separation",6)
+	panel.add_child(filters)
+	var search:=LineEdit.new()
+	search.name="ArchiveSearch"
+	search.placeholder_text="Поиск команды или #матча" if ru else "Search team or #match"
+	search.custom_minimum_size=Vector2(0,36)
+	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	search.clear_button_enabled=true
+	search.add_theme_font_size_override("font_size",13)
+	filters.add_child(search)
+	var selectors:=_row(filters,6)
+	selectors.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var map_names: Array[String]=[]
+	for item in archive:
+		var map_name:=str(item["map"]).strip_edges().to_upper()
+		if not map_names.has(map_name): map_names.append(map_name)
+	map_names.sort()
+	var map_options: Array=["Все карты" if ru else "All maps"]
+	map_options.append_array(map_names)
+	var maps:=_archive_option(selectors,map_options)
+	maps.name="ArchiveMapFilter"
+	var result:=_archive_option(selectors,["Все исходы","Победы","Поражения"] if ru else ["All results","Wins","Losses"])
+	result.name="ArchiveResultFilter"
+	var sort:=_archive_option(selectors,["Сначала новые","Сначала старые","Рейтинг ↓","ADR ↓","Δ ELO ↓"] if ru else ["Newest first","Oldest first","Rating ↓","ADR ↓","ELO gain ↓"])
+	sort.name="ArchiveSort"
+	var status:=_archive_text(ui,panel,"",12,ARCHIVE_MUTED,true)
+	var list:=VBoxContainer.new()
+	list.add_theme_constant_override("separation",5)
+	panel.add_child(list)
+	var state: Dictionary={"page":maxi(0,int(ui.stats_page))}
+	var rebuild:=func(reset: bool):
+		if not is_instance_valid(list): return
+		if reset: state["page"]=0
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
+		var matches: Array[int]=[]
+		var needle:=search.text.strip_edges().to_lower()
+		for i in range(total-1,-1,-1):
+			var item: Dictionary=archive[i]
+			if maps.selected>0 and str(item["map"]).strip_edges().to_upper()!=map_names[maps.selected-1]: continue
+			if result.selected==1 and not bool(item["won"]): continue
+			if result.selected==2 and bool(item["won"]): continue
+			if not needle.is_empty() and not (str(item["opponent"]).to_lower().contains(needle) or ("#%d"%int(item["number"])).contains(needle) or str(item["map"]).to_lower().contains(needle)): continue
+			matches.append(i)
+		if sort.selected==1:
+			matches.reverse()
+		elif sort.selected>=2:
+			var field: String=["rating","adr","delta"][sort.selected-2]
+			matches.sort_custom(func(a: int,b: int) -> bool:
+				var av:=float(archive[a][field])
+				var bv:=float(archive[b][field])
+				return a>b if av==bv else av>bv)
+		status.text=("НАЙДЕНО %d ИЗ %d  ·  Нажми на строку, чтобы открыть матч" if ru else "%d OF %d  ·  Select a row to open the match")%[matches.size(),total]
+		status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		if matches.is_empty():
+			_archive_text(ui,list,"Нет матчей по выбранным фильтрам" if ru else "No matches for these filters",16,ARCHIVE_MUTED,true,0.0,false,true)
+			return
+		if wide: _archive_head(ui,list,ru)
+		var pager:=ArchivePages.new()
+		list.add_child(pager)
+		var page_size:=10 if wide and ui.get_viewport_rect().size.y>=900.0 else (7 if wide else 5)
+		pager.setup(matches.size(),page_size,func(body: VBoxContainer,first: int,last: int):
+			for position in range(first,last):
+				var i: int=matches[position]
+				_archive_match_row(ui,body,archive[i],i,wide,ru))
+		pager.select_page(int(state["page"]))
+		state["page"]=pager.page
+		ui.stats_page=pager.page
+		var remember:=func():
+			state["page"]=pager.page
+			ui.stats_page=pager.page
+		pager.previous.pressed.connect(remember)
+		pager.next.pressed.connect(remember)
+	search.text_changed.connect(func(_value: String): rebuild.call(true))
+	for option in [maps,result,sort]:
+		option.item_selected.connect(func(_index: int): rebuild.call(true))
+	rebuild.call(false)
+	return total
+
+# Shared entry point; only the FACEIT presentation is replaced.
 static func build_match_archive(ui,parent: Control,return_page: String="STATS") -> int:
 	var archive := Schema.detailed_archive(ui.career.get("match_archive", []))
+	if return_page=="FACEIT": return _faceit_match_archive(ui,parent,archive)
 	var history_card: VBoxContainer = ui._card(parent, "MATCH ARCHIVE", "LAST 200 DETAILED MATCHES / NEWEST FIRST", 0)
-	if return_page=="FACEIT":
-		var summary:=_row(history_card,10)
-		var wins:=0
-		for entry in archive: wins+=int(bool(entry.get("won",false)))
-		_metric(ui,summary,"MATCHES",str(archive.size()),"Сохранённые матчи" if ui.ui_language=="ru" else "Recorded matches")
-		_metric(ui,summary,"WIN RATE","%.0f%%"%(100.0*float(wins)/float(archive.size())) if not archive.is_empty() else "—","По архиву" if ui.ui_language=="ru" else "Archive only")
-		_metric(ui,summary,"ELO",str(int(ui.career.get("elo",650))),"Текущий рейтинг" if ui.ui_language=="ru" else "Current rating")
 	var history_table := _grid(history_card, 10)
-	if return_page=="FACEIT": history_table.set_meta("faceit_archive",true)
 	_cells(ui, history_table, ["MATCH", "MAP", "OPPONENT", "RESULT", "SCORE", "K / D / A", "ADR", "RATING", "ELO", "CHANGE"], MUTED, true)
 	var page_size := 7 if ui.get_viewport_rect().size.y<820.0 else (10 if ui.get_viewport_rect().size.y<1000.0 else 12)
 	var pages := maxi(1, ceili(float(archive.size()) / float(page_size)))
@@ -554,24 +817,7 @@ static func build_match_archive(ui,parent: Control,return_page: String="STATS") 
 		var item: Dictionary = archive[i]
 		_cells(ui, history_table, ["#%d" % int(item["number"]), item["map"], item["opponent"], "WIN" if item["won"] else "LOSS", item["score"], "%d / %d / %d" % [int(item["kills"]), int(item["deaths"]), int(item["assists"])], "%.1f" % float(item["adr"]), "%.2f" % float(item["rating"]), str(int(item["elo"])), "%+d" % int(item["delta"])], GREEN if item["won"] else RED,false,"",false,false,"",-1,0,item)
 	if archive.is_empty():
-		if return_page=="FACEIT":
-			var empty:=VBoxContainer.new()
-			empty.custom_minimum_size.y=150
-			empty.alignment=BoxContainer.ALIGNMENT_CENTER
-			history_card.add_child(empty)
-			var heading: Label=ui._label("Сыграй первый матч" if ui.ui_language=="ru" else "Play your first match",22,WHITE,true)
-			heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			empty.add_child(heading)
-			var note: Label=ui._label("Play a match to unlock detailed statistics.",14,MUTED,false)
-			note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-			empty.add_child(note)
-			var play: Button=ui._button("К матчмейкингу" if ui.ui_language=="ru" else "Go to matchmaking",Callable(ui,"_faceit_open_play"),true)
-			play.disabled=ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running
-			play.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-			empty.add_child(play)
-		else:
-			history_card.add_child(ui._label("Play a match to unlock detailed statistics.", 14, MUTED, false))
+		history_card.add_child(ui._label("Play a match to unlock detailed statistics.", 14, MUTED, false))
 	var nav := _row(history_card)
 	var prev: Button = ui._button("PREVIOUS", func():
 		ui.stats_page -= 1
