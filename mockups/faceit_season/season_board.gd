@@ -31,7 +31,16 @@ var sort_key := "rank"
 var descending := false
 var sort_picker: OptionButton
 var sort_direction: Button
-const SORT_KEYS := ["rank","elo","gain","played","wins","winrate","adr","avg_kills","kdr"]
+const SORT_KEYS := ["rank","elo","gain","played","wins","winrate","adr","avg_kills","kdr","name","role","level","gap","losses"]
+const SORT_NAMES := ["Место","ELO","Прирост ELO","Матчи","Победы","Процент побед","ADR","AVG KILLS","KDR","Игрок","Роль","Уровень","До лидера","Поражения"]
+const TOP_LIMITS := [50,100,200]
+var top_limit := 200
+var limit_picker: OptionButton
+var header_buttons: Dictionary = {}
+var header_captions: Dictionary = {}
+var header_hints: Dictionary = {}
+var jump_button: Button
+var rail_jump: Button
 func skin(bg: Color, edge: Color = EDGE, radius: int = 8, pad: int = 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color=bg
@@ -141,6 +150,50 @@ func portrait(parent: Control, p: Dictionary, extent: int) -> void:
 	photo.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	parent.add_child(photo)
 
+# A single sort state drives both the header buttons and the compact selector.
+func select_sort(key: String, toggle: bool = true) -> void:
+	if not key in SORT_KEYS: return
+	if sort_key==key and toggle:
+		descending=not descending
+	else:
+		sort_key=key
+		descending=not key in ["rank","name","role","gap"]
+	sync_sort_controls()
+	filter_rows()
+
+func sync_sort_controls() -> void:
+	sort_picker.select(SORT_KEYS.find(sort_key))
+	sort_direction.text="↓" if descending else "↑"
+	for key in header_buttons:
+		var b: Button=header_buttons[key]
+		var selected: bool=key==sort_key
+		b.text=str(header_captions[key])+(" ↓" if descending else " ↑") if selected else str(header_captions[key])
+		b.add_theme_color_override("font_color",ORANGE if selected else MUTED)
+		b.tooltip_text=str(header_hints[key])+" · нажми для сортировки"+(" · "+("по убыванию" if descending else "по возрастанию") if selected else "")
+
+func sort_header(parent: Control, caption: String, key: String, width: int, hint: String, expand: bool = false) -> void:
+	var b:=Button.new()
+	b.text=caption
+	b.custom_minimum_size=Vector2(width,28)
+	b.clip_text=true
+	b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT if expand else HORIZONTAL_ALIGNMENT_CENTER
+	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL if expand else Control.SIZE_FILL
+	b.add_theme_font_size_override("font_size",12)
+	b.add_theme_font_override("font",bold)
+	b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("hover",skin(Color("#303030"),EDGE,4,0))
+	b.add_theme_stylebox_override("pressed",skin(Color("#35271f"),ORANGE,4,0))
+	b.add_theme_stylebox_override("focus",skin(Color.TRANSPARENT,ORANGE,4,0))
+	b.add_theme_color_override("font_hover_color",INK)
+	b.add_theme_color_override("font_pressed_color",ORANGE)
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	b.pressed.connect(func(): select_sort(key))
+	parent.add_child(b)
+	header_buttons[key]=b
+	header_captions[key]=caption
+	header_hints[key]=hint
+
 func configure(data: Array, context: Dictionary) -> void:
 	rows=data.slice(0,200)
 	season=context
@@ -191,33 +244,39 @@ func configure(data: Array, context: Dictionary) -> void:
 	search.text=str(season.get("view_state",{}).get("query",""))
 	search.text_changed.connect(func(_value: String): filter_rows())
 	tools.add_child(search)
-	var jump:=btn(tools,"Моё место",func(): jump_to_me())
-	jump.disabled=int(season.get("personal",{}).get("rank",0))<1 or int(season.get("personal",{}).get("rank",0))>rows.size()
+	jump_button=btn(tools,"Моё место",func(): jump_to_me())
+	jump_button.disabled=int(season.get("personal",{}).get("rank",0))<1 or int(season.get("personal",{}).get("rank",0))>rows.size()
 	var sorting:=hbox(table,6)
 	txt(sorting,"Сортировка",12,MUTED,0,true)
 	sort_picker=OptionButton.new()
 	sort_picker.custom_minimum_size=Vector2(156,30)
 	sort_picker.add_theme_font_size_override("font_size",13)
-	for caption in ["Место","ELO","Прирост ELO","Матчи","Победы","Процент побед","ADR","AVG KILLS","KDR"]: sort_picker.add_item(caption)
+	for caption in SORT_NAMES: sort_picker.add_item(caption)
 	var saved: Dictionary=season.get("view_state",{})
+	top_limit=int(saved.get("top_limit",200))
+	if not top_limit in TOP_LIMITS: top_limit=200
 	sort_key=str(saved.get("sort","rank"))
 	if not sort_key in SORT_KEYS: sort_key="rank"
 	descending=bool(saved.get("descending",sort_key!="rank"))
 	sort_picker.select(SORT_KEYS.find(sort_key))
 	sorting.add_child(sort_picker)
 	sort_direction=btn(sorting,"↓" if descending else "↑",func():
-		descending=not descending
-		sort_direction.text="↓" if descending else "↑"
-		filter_rows(),false,38)
+		select_sort(sort_key),false,38)
 	sort_direction.custom_minimum_size.y=30
 	sort_direction.tooltip_text="Изменить направление сортировки"
-	sort_picker.item_selected.connect(func(index: int):
-		sort_key=SORT_KEYS[index]
-		descending=sort_key!="rank"
-		sort_direction.text="↓" if descending else "↑"
-		filter_rows())
+	sort_picker.item_selected.connect(func(index: int): select_sort(SORT_KEYS[index],false))
 	flex(sorting)
-	txt(sorting,"Места по ELO не меняются",12,MUTED)
+	txt(sorting,"Показать",12,MUTED,0,true)
+	limit_picker=OptionButton.new()
+	limit_picker.custom_minimum_size=Vector2(116,30)
+	limit_picker.add_theme_font_size_override("font_size",13)
+	for limit in TOP_LIMITS: limit_picker.add_item("Топ-%d"%limit,limit)
+	limit_picker.select(TOP_LIMITS.find(top_limit))
+	limit_picker.tooltip_text="Ограничить рейтинг первыми местами по ELO, затем сортировать выбранных игроков"
+	limit_picker.item_selected.connect(func(index: int):
+		top_limit=TOP_LIMITS[index]
+		filter_rows())
+	sorting.add_child(limit_picker)
 	var status:=txt(table,str(season.get("status","Статистика за доступные матчи сезона · * неполные данные")),12,MUTED)
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	table_scroll=ScrollContainer.new()
@@ -226,16 +285,11 @@ func configure(data: Array, context: Dictionary) -> void:
 	var grid:=vbox(table_scroll,4)
 	grid.custom_minimum_size.x=925
 	var header := hbox(grid,6)
-	txt(header,"#",12,MUTED,46,true)
-	var player := txt(header,"ИГРОК",12,MUTED,145,true)
-	player.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	player.size_flags_stretch_ratio=2.2
-	for col in [["РОЛЬ",74],["LVL",34],["ELO",66],["ДО ЛИД.",74],["± ELO",56],["ИГРЫ",44],["W/L",72],["ADR",56],["AVG K",60],["KDR",54]]:
-		var heading:=txt(header,col[0],12,MUTED,col[1],true)
-		heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		if str(col[0])!="LVL":
-			heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			heading.size_flags_stretch_ratio=0.8
+	sort_header(header,"#","rank",46,"Место в официальном рейтинге")
+	sort_header(header,"ИГРОК","name",145,"Никнейм",true)
+	for col in [["РОЛЬ","role",80,"Игровая роль"],["LVL","level",46,"Уровень FACEIT"],["ELO","elo",66,"Рейтинг ELO"],["ДО ЛИД.","gap",78,"Отставание от лидера"],["± ELO","gain",64,"Прирост ELO"],["ИГРЫ","played",54,"Матчи сезона"],["W/L","winrate",76,"Доля побед по доступным результатам; отдельно победы и поражения в меню сортировки"],["ADR","adr",58,"Урон за раунд"],["AVG K","avg_kills",70,"Убийств за матч"],["KDR","kdr",58,"Убийства / смерти"]]:
+		sort_header(header,str(col[0]),str(col[1]),int(col[2]),str(col[3]))
+	sync_sort_controls()
 	body=vbox(grid,1)
 	counter=txt(table,"",13,MUTED)
 	pager=hbox(table,5)
@@ -264,11 +318,22 @@ func configure(data: Array, context: Dictionary) -> void:
 	for p in rows.slice(0,3):
 		var r := hbox(podium,8)
 		txt(r,"#%d"%int(p.rank),17,medal(int(p.rank)),28,true)
-		portrait(r,p,30)
-		var name := txt(r,str(p.name),14,INK,0,true)
-		name.clip_text=true
-		name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var factory: Callable=season.get("profile_factory",Callable())
+		if factory.is_valid():
+			var leader_button: Button=factory.call(p)
+			leader_button.custom_minimum_size=Vector2(0,32)
+			leader_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			leader_button.add_theme_font_size_override("font_size",14)
+			leader_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+			leader_button.add_theme_stylebox_override("hover",skin(Color("#333333"),ORANGE,4,0))
+			leader_button.clip_text=true
+			r.add_child(leader_button)
+		else:
+			portrait(r,p,30)
+			var name := txt(r,str(p.name),14,INK,0,true)
+			name.clip_text=true
+			name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		txt(r,str(p.elo),16,ORANGE,0,true)
 	var mine := card(rail,8,ORANGE.darkened(0.5))
 	txt(mine,"МОЯ ПОЗИЦИЯ",12,ORANGE,0,true)
@@ -281,9 +346,9 @@ func configure(data: Array, context: Dictionary) -> void:
 	personal_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	txt(identity_copy,"#%s"%str(p.get("rank","—")),30,INK,0,true)
 	txt(mine,"%s ELO   ·   %+d"%[str(p.get("elo","—")),int(p.get("gain",0))],16,GREEN,0,true)
-	var show_me:=btn(mine,"Показать меня в рейтинге",func(): jump_to_me(),true)
-	show_me.disabled=int(p.get("rank",0))<1 or int(p.get("rank",0))>rows.size()
-	if show_me.disabled: txt(mine,"Нет места в этой таблице",12,MUTED)
+	rail_jump=btn(mine,"Показать меня в рейтинге",func(): jump_to_me(),true)
+	rail_jump.disabled=int(p.get("rank",0))<1 or int(p.get("rank",0))>rows.size()
+	if rail_jump.disabled: txt(mine,"Нет места в этой таблице",12,MUTED)
 	var info := card(rail,7)
 	txt(info,"КАК РАБОТАЕТ РЕЙТИНГ",12,MUTED,0,true)
 	var note := txt(info,"Топ-200 — таблица.\nНаграды остаются для топ-20.\nПри равном ELO действуют\nправила текущего сезона.",13,MUTED)
@@ -308,6 +373,12 @@ func adapt() -> void:
 	page=floori(float(first)/per_page)
 	filter_rows(false)
 func sort_value(p: Dictionary) -> Variant:
+	if sort_key=="name": return str(p.get("name","")).to_lower()
+	if sort_key=="role": return str(p.get("role","—")) if str(p.get("role","—"))!="—" else null
+	if sort_key=="gap": return int(rows[0].elo)-int(p.elo) if not rows.is_empty() else null
+	if sort_key=="level":
+		var factory: Callable=season.get("level_factory",Callable())
+		return factory.call(int(p.elo)) if factory.is_valid() else level(int(p.elo))
 	if sort_key=="winrate":
 		if not p.has("wins") or not p.has("losses"): return null
 		var games:=int(p["wins"])+int(p["losses"])
@@ -318,21 +389,34 @@ func filter_rows(reset: bool = true) -> void:
 		page=0
 		table_scroll.scroll_vertical=0
 	var q := search.text.strip_edges().to_lower()
-	filtered=rows.filter(func(p): return q.is_empty() or str(p.name).to_lower().contains(q) or str(p.rank)==q.trim_prefix("#"))
+	var scope:=rows.slice(0,top_limit)
+	filtered=scope.filter(func(p): return q.is_empty() or str(p.name).to_lower().contains(q) or str(p.rank)==q.trim_prefix("#"))
 	filtered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		var av: Variant=sort_value(a)
 		var bv: Variant=sort_value(b)
 		if av==null: return bv==null and int(a.rank)<int(b.rank)
 		if bv==null: return true
 		if av==bv: return int(a.rank)<int(b.rank)
+		if av is String and bv is String:
+			var cmp: int=av.naturalnocasecmp_to(bv)
+			if cmp==0: return int(a.rank)<int(b.rank)
+			return cmp>0 if descending else cmp<0
 		return av>bv if descending else av<bv)
 	render_page()
 func jump_to_me() -> void:
+	var own_rank:=int(season.get("personal",{}).get("rank",0))
+	if own_rank<1 or own_rank>rows.size(): return
+	# Expand only when necessary so a top-50 filter cannot hide the player's jump.
+	if own_rank>top_limit:
+		for limit in TOP_LIMITS:
+			if own_rank<=limit:
+				top_limit=limit
+				break
+		limit_picker.select(TOP_LIMITS.find(top_limit))
 	search.text=""
 	sort_key="rank"
 	descending=false
-	sort_picker.select(0)
-	sort_direction.text="↑"
+	sync_sort_controls()
 	filter_rows()
 	for i in range(filtered.size()):
 		if bool(filtered[i].get("active",filtered[i].get("own",false))):
@@ -351,8 +435,9 @@ func render_page() -> void:
 	var first := page*per_page
 	var last := mini(first+per_page,filtered.size())
 	var save_view: Callable=season.get("save_view",Callable())
-	if save_view.is_valid(): save_view.call({"offset":first,"query":search.text,"sort":sort_key,"descending":descending})
-	counter.text="Показано %d–%d из %d  ·  %d на странице"%[first+1 if last>0 else 0,last,filtered.size(),per_page]
+	if save_view.is_valid(): save_view.call({"offset":first,"query":search.text,"sort":sort_key,"descending":descending,"top_limit":top_limit})
+	title.text="ТОП-%d FACEIT"%top_limit
+	counter.text="Показано %d–%d из %d · топ-%d · %d на странице"%[first+1 if last>0 else 0,last,filtered.size(),top_limit,per_page]
 	for i in range(first,last):
 		var p: Dictionary=filtered[i]
 		var frame := PanelContainer.new()
@@ -387,7 +472,6 @@ func render_page() -> void:
 		name.add_theme_constant_override("h_separation",7)
 		name.add_theme_color_override("icon_disabled_color",Color.WHITE)
 		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		name.size_flags_stretch_ratio=2.2
 		name.add_theme_font_size_override("font_size",14)
 		name.add_theme_font_override("font",bold)
 		name.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
@@ -395,26 +479,26 @@ func render_page() -> void:
 		name.add_theme_color_override("font_color",ORANGE if own else INK)
 		r.add_child(name)
 		var role := str(p.get("role","—"))
-		txt(r,role,11,p.get("role_color",Color("#af9be8")),74,true)
+		txt(r,role,11,p.get("role_color",Color("#af9be8")),80,true)
 		var rank_box := hbox(r,0)
-		rank_box.custom_minimum_size.x=34
+		rank_box.custom_minimum_size.x=46
 		rank_box.size_flags_horizontal=Control.SIZE_FILL
 		rank_box.alignment=BoxContainer.ALIGNMENT_CENTER
 		badge(rank_box,int(p.elo))
 		txt(r,str(p.elo),16,ORANGE,66,true)
 		var delta := int(rows[0].elo)-int(p.elo) if not rows.is_empty() else 0
-		txt(r,"Лидер" if delta==0 else "−%d"%delta,12,GOLD if delta==0 else MUTED,74)
-		txt(r,"%+d"%int(p.gain),13,GREEN if int(p.gain)>=0 else RED,56,true)
-		txt(r,str(p.played),13,MUTED,44)
+		txt(r,"Лидер" if delta==0 else "−%d"%delta,12,GOLD if delta==0 else MUTED,78)
+		txt(r,"%+d"%int(p.gain),13,GREEN if int(p.gain)>=0 else RED,64,true)
+		txt(r,str(p.played),13,MUTED,54)
 		var sample:=int(p.get("sample",0))
 		var partial:=sample<int(p.played)
 		var suffix: String="*" if partial else ""
 		var wl_suffix: String="" if bool(p.get("wl_full",false)) else suffix
 		var adr_suffix: String="*" if int(p.get("adr_sample",sample))<int(p.played) else ""
-		var wl:=txt(r,"%d/%d%s"%[int(p.get("wins",0)),int(p.get("losses",0)),wl_suffix] if p.has("wins") else "—",12,INK,72)
-		var adr:=txt(r,"%.1f%s"%[float(p["adr"]),adr_suffix] if p.get("adr")!=null else "—",13,INK,56)
-		var avg:=txt(r,"%.1f%s"%[float(p["avg_kills"]),suffix] if p.get("avg_kills")!=null else "—",13,INK,60)
-		var kd:=txt(r,"%.2f%s"%[float(p["kdr"]),suffix] if p.get("kdr")!=null else "—",13,INK,54)
+		var wl:=txt(r,"%d/%d%s"%[int(p.get("wins",0)),int(p.get("losses",0)),wl_suffix] if p.has("wins") else "—",12,INK,76)
+		var adr:=txt(r,"%.1f%s"%[float(p["adr"]),adr_suffix] if p.get("adr")!=null else "—",13,INK,58)
+		var avg:=txt(r,"%.1f%s"%[float(p["avg_kills"]),suffix] if p.get("avg_kills")!=null else "—",13,INK,70)
+		var kd:=txt(r,"%.2f%s"%[float(p["kdr"]),suffix] if p.get("kdr")!=null else "—",13,INK,58)
 		wl.tooltip_text="Победы / поражения. Доступно: %d / %d матчей."%[int(p.played) if bool(p.get("wl_full",false)) else sample,int(p.played)]
 		adr.tooltip_text="Средний урон за раунд. Матчей с уроном: %d / %d."%[int(p.get("adr_sample",sample)),int(p.played)]
 		avg.tooltip_text="Убийств за матч. Доступно: %d / %d."%[sample,int(p.played)]
@@ -423,8 +507,7 @@ func render_page() -> void:
 			if cell is Label and cell!=rank_label:
 				cell.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 				cell.clip_text=true
-				cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-				cell.size_flags_stretch_ratio=0.8
+				cell.size_flags_horizontal=Control.SIZE_FILL
 	if filtered.is_empty():
 		var empty:=txt(body,"Пока нет участников" if rows.is_empty() else "По запросу ничего не найдено",17,MUTED)
 		empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER

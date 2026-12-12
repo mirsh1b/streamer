@@ -170,10 +170,12 @@ static func build(ui) -> void:
 		return ui._profile_button("you" if bool(p["own"]) else id,title,30,145,"FACEIT")
 	var badge_factory:=func(elo: int) -> TextureRect:
 		return Badge.make(elo,true,31)
+	var level_factory:=func(elo: int) -> int:
+		return Badge.level(elo)
 	var view_key: String="season_board_%d_%s"%[number,active_key.sha256_text().left(16)]
 	var view_state: Dictionary=ui.get_meta(view_key,{})
 	var save_view:=func(data: Dictionary): ui.set_meta(view_key,data)
-	board.configure(display,{"embedded":true,"number":number,"live":number==current,"days_left":Rules.season_days_left(c) if number==current else 0,"days_total":Rules.SEASON_DAYS,"eligible":rows.size() if number==current else int(archive.get("eligible",rows.size())),"personal":personal,"status":status,"viewport_height":ui.get_viewport_rect().size.y,"profile_factory":profile_factory,"badge_factory":badge_factory,"avatar_factory":avatar_factory,"view_state":view_state,"save_view":save_view})
+	board.configure(display,{"embedded":true,"number":number,"live":number==current,"days_left":Rules.season_days_left(c) if number==current else 0,"days_total":Rules.SEASON_DAYS,"eligible":rows.size() if number==current else int(archive.get("eligible",rows.size())),"personal":personal,"status":status,"viewport_height":ui.get_viewport_rect().size.y,"profile_factory":profile_factory,"badge_factory":badge_factory,"level_factory":level_factory,"avatar_factory":avatar_factory,"view_state":view_state,"save_view":save_view})
 	var mine: VBoxContainer = ui._card(own_page, "YOUR SEASON RESULT", Accounts.nickname(c), 0)
 	skin(ui,mine,Color("#f28a45"))
 	if personal.is_empty():
