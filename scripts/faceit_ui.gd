@@ -42,6 +42,7 @@ const DisclosureHistory = preload("res://scripts/identity_disclosure_history.gd"
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Art = preload("res://scripts/visual_assets.gd")
+const RivalLevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const GREEN := Color(0.76, 0.96, 0.28)
 const WHITE := Color(0.91, 0.94, 0.97)
 const MUTED := Color(0.60, 0.65, 0.71)
@@ -3987,10 +3988,26 @@ static func _rival_list(ui,s: Dictionary, parent: Control = null) -> void:
 		var bp := int(br.get("played",0))
 		if ap != bp: return ap>bp
 		return str(a["id"])<str(b["id"]))
+	# Count opponents, not global matches: one match can include multiple rivals.
+	var leading := 0
+	var trailing := 0
+	for entry in rows:
+		var record: Dictionary = entry["record"]
+		var played := int(record.get("played",0))
+		var wins := clampi(int(record.get("wins",0)),0,played)
+		if wins>played-wins: leading+=1
+		elif wins<played-wins: trailing+=1
+	var overview := HFlowContainer.new()
+	overview.add_theme_constant_override("h_separation",8)
+	overview.add_theme_constant_override("v_separation",4)
+	card.add_child(overview)
+	_rival_metric(ui,overview,"Соперников",str(rows.size()),Portal.ORANGE)
+	_rival_metric(ui,overview,"Ведёте по победам",str(leading),Color("#65db9a"))
+	_rival_metric(ui,overview,"Равный счёт",str(rows.size()-leading-trailing),WHITE)
+	_rival_metric(ui,overview,"Уступаете",str(trailing),Color("#ff737b"))
 	var toolbar := HFlowContainer.new()
 	toolbar.add_theme_constant_override("h_separation",8)
 	card.add_child(toolbar)
-	toolbar.add_child(ui._label(("Соперников: %d" if ru else "Rivals: %d") % rows.size(),14,Portal.ORANGE,true))
 	var find: Button = ui._button("НАЙТИ ИГРОКОВ",Callable(ui,"_show_page").bind("LADDER"),false)
 	find.custom_minimum_size.y = 30
 	toolbar.add_child(find)
@@ -4023,7 +4040,7 @@ static func _rival_list(ui,s: Dictionary, parent: Control = null) -> void:
 	next.name = "RivalNext"
 	nav.add_child(next)
 	# Only build one visible page of avatar/profile controls. No lost records.
-	var page_size := 7 if ui.get_viewport_rect().size.y<820.0 else 10
+	var page_size := 6 if ui.get_viewport_rect().size.y<820.0 else 8
 	var pages := maxi(1,ceili(float(rows.size())/float(page_size)))
 	var page := clampi(int(ui.get_meta("rival_list_page_"+Accounts.active_id(ui.career),0)),0,pages-1)
 	var show_page := func(index: int):
@@ -4045,37 +4062,133 @@ static func _rival_list(ui,s: Dictionary, parent: Control = null) -> void:
 	next.pressed.connect(func(): show_page.call(int(nav.get_meta("page",0))+1))
 	show_page.call(page)
 
+# Keep each metric together when the workspace becomes narrower.
+static func _rival_column(ui, parent: Control, title: String, width: float) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.custom_minimum_size.x = width
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	col.add_theme_constant_override("separation",2)
+	parent.add_child(col)
+	col.add_child(ui._label(title,11,MUTED,true))
+	return col
+
 static func _rival_row(ui,parent: Control,s: Dictionary,entry: Dictionary) -> void:
 	var id := str(entry["id"])
 	var r: Dictionary = entry["record"]
-	var ru: bool = ui.ui_language=="ru"
 	var p := World.profile(ui.career,id)
 	var nickname := str(p.get("name",r.get("name",id)))
-	var surface := PanelContainer.new()
-	surface.add_theme_stylebox_override("panel",RuntimeUI.surface(Color("#17273a"),Color("#2d4661"),5))
-	parent.add_child(surface)
-	var row: BoxContainer = HBoxContainer.new() if ui.page_scroll.size.x>=650.0 else VBoxContainer.new()
-	row.add_theme_constant_override("separation",8)
-	surface.add_child(row)
-	if p.is_empty():
-		row.add_child(ui._label(nickname,14,WHITE,true))
-	else:
-		var button: Button = ui._profile_button(id,nickname,27,176,"RIVAL")
-		button.name = "RivalProfile_"+id
-		button.custom_minimum_size.y = 30
-		row.add_child(button)
-	var played := int(r.get("played",0))
+	var played := maxi(0,int(r.get("played",0)))
 	var wins := clampi(int(r.get("wins",0)),0,played)
-	var record: Label = ui._label(("%d побед / %d пораж." if ru else "%d W / %d L")%[wins,played-wins],13,GREEN if wins>played-wins else WHITE,true)
-	record.custom_minimum_size.x = 145
-	record.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(record)
-	var kd: Label = ui._label("K/D %d/%d"%[int(r.get("kills",0)),int(r.get("deaths",0))] if int(r.get("tracked",0))>0 else "K/D —",12,MUTED,false)
-	kd.custom_minimum_size.x = 92
-	kd.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(kd)
-	var status: Label = ui._label(_rival_status_text(ui,s,id),12,Portal.ORANGE,true)
-	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var losses := played-wins
+	var tracked := clampi(int(r.get("tracked",0)),0,played)
+	var status_key := Memories.rivalry_status(s,id,int(ui.career.get("day",1)))
+	var status_tint := Portal.ORANGE
+	match status_key:
+		"TENSE": status_tint = Color("#ff737b")
+		"FRIEND", "RESPECT": status_tint = Color("#65db9a")
+		"DORMANT", "BLOCKED": status_tint = MUTED
+	var surface := PanelContainer.new()
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color("#211d1b")
+	skin.border_color = status_tint.darkened(0.52)
+	skin.set_border_width_all(1)
+	skin.border_width_left = 3
+	skin.set_corner_radius_all(8)
+	skin.content_margin_left = 12
+	skin.content_margin_right = 12
+	skin.content_margin_top = 8
+	skin.content_margin_bottom = 8
+	surface.add_theme_stylebox_override("panel",skin)
+	parent.add_child(surface)
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation",16)
+	row.add_theme_constant_override("v_separation",8)
+	surface.add_child(row)
+	var identity := _rival_column(ui,row,"СОПЕРНИК",220)
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if p.is_empty():
+		var missing := HBoxContainer.new()
+		identity.add_child(missing)
+		missing.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(46,46)))
+		var caption: Label = ui._label(nickname,15,WHITE,true)
+		caption.custom_minimum_size.x = 145
+		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		caption.tooltip_text = nickname
+		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		missing.add_child(caption)
+	else:
+		var button: Button = ui._profile_button(id,nickname,56,220,"RIVAL")
+		button.name = "RivalProfile_"+id
+		button.custom_minimum_size.y = 52
+		button.add_theme_font_size_override("font_size",15)
+		identity.add_child(button)
+	var rating := _rival_column(ui,row,"FACEIT · ELO",136)
+	var elo := int(p.get("elo",0))
+	if elo>0:
+		var rank_row := HBoxContainer.new()
+		rank_row.add_theme_constant_override("separation",7)
+		rating.add_child(rank_row)
+		rank_row.add_child(RivalLevelBadge.make(elo,true,36.0))
+		var values := VBoxContainer.new()
+		values.add_theme_constant_override("separation",0)
+		rank_row.add_child(values)
+		var number: Label = ui._label(str(elo),20,WHITE,true)
+		number.name = "RivalElo"
+		values.add_child(number)
+		var own_elo := int(ui.career.get("elo",0))
+		if own_elo>0:
+			var diff := elo-own_elo
+			var delta: Label = ui._label(("%+d" % diff) if diff!=0 else "0",12,Portal.ORANGE if diff>0 else MUTED,true)
+			delta.tooltip_text = "Разница ELO с вашим текущим аккаунтом"
+			values.add_child(delta)
+	else:
+		rating.add_child(ui._label("—",20,MUTED,true))
+		rating.add_child(ui._label("Нет данных",11,MUTED,false))
+	var record := _rival_column(ui,row,"ОЧНЫЕ МАТЧИ · %d"%played,145)
+	var result := HBoxContainer.new()
+	result.add_theme_constant_override("separation",6)
+	record.add_child(result)
+	result.add_child(ui._label("%d В"%wins,17,Color("#65db9a"),true))
+	result.add_child(ui._label("/",14,MUTED,false))
+	result.add_child(ui._label("%d П"%losses,17,Color("#ff737b"),true))
+	var winrate := roundi(100.0*float(wins)/float(maxi(1,played)))
+	record.add_child(ui._label("%d%% побед"%winrate,12,Color("#65db9a") if wins>losses else (Color("#ff737b") if wins<losses else WHITE),true))
+	var kd := _rival_column(ui,row,"ЛИЧНЫЕ K/D",112)
+	var kills := maxi(0,int(r.get("kills",0)))
+	var deaths := maxi(0,int(r.get("deaths",0)))
+	kd.add_child(ui._label("%d / %d"%[kills,deaths] if tracked>0 else "—",17,WHITE if tracked>0 else MUTED,true))
+	var coverage: Label = ui._label("%d из %d карт"%[tracked,played] if tracked>0 else "Нет статистики",11,MUTED,false)
+	coverage.tooltip_text = "Убийства и смерти только против этого соперника"
+	kd.add_child(coverage)
+	var form := _rival_column(ui,row,"ПОСЛЕДНИЕ ВСТРЕЧИ",142)
+	var recent := Memories.array(r.get("recent"))
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation",3)
+	form.add_child(chips)
+	for raw in recent.slice(maxi(0,recent.size()-5)):
+		if not raw is Dictionary or not raw.has("won"): continue
+		var won := bool(raw.get("won",false))
+		var chip := PanelContainer.new()
+		chip.custom_minimum_size = Vector2(23,23)
+		var chip_skin := StyleBoxFlat.new()
+		chip_skin.bg_color = Color("#19392b") if won else Color("#45242b")
+		chip_skin.set_corner_radius_all(4)
+		chip.add_theme_stylebox_override("panel",chip_skin)
+		chip.tooltip_text = ("Победа" if won else "Поражение")+" · "+str(raw.get("map",""))+" · "+str(raw.get("score",""))
+		chips.add_child(chip)
+		var letter: Label = ui._label("В" if won else "П",12,Color("#76e6a8") if won else Color("#ff8990"),true)
+		letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		chip.add_child(letter)
+	if chips.get_child_count()==0: chips.add_child(ui._label("Нет истории",12,MUTED,false))
+	var last_day := int(r.get("last_day",0))
+	form.add_child(ui._label("Последняя: день %d"%last_day if last_day>0 else "Дата неизвестна",11,MUTED,false))
+	var relation := _rival_column(ui,row,"ОТНОШЕНИЯ",190)
+	relation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var status: Label = ui._label(_rival_status_text(ui,s,id),13,status_tint,true)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	row.add_child(status)
+	status.tooltip_text = status.text
+	relation.add_child(status)
+	if not p.is_empty():
+		relation.add_child(ui._label("Нажмите на ник для истории",11,MUTED,false))
