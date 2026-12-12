@@ -677,7 +677,7 @@ func _open() -> void:
 	var before := {}
 	for key in ["own","stock","flow","case_minted","case_last","case_last_batch","player_history"]: before[key]=market[key].duplicate(true)
 	for key in ["treasury","case_total","case_npc","case_spent","case_player_day","case_player_count","case_player_total","case_player_spent"]: before[key]=market[key]
-	for key in ["account_items","account_case_results"]: before[key]=market.get(key,{}).duplicate(true)
+	for key in ["account_items","account_case_results","earned_skin_owners"]: before[key]=market.get(key,{}).duplicate(true)
 	var cash := Market.wallet(host.career)
 	var results := Cases.open_batch(host.career,index,count,expected)
 	if results.is_empty():

@@ -846,7 +846,7 @@ func _trade() -> void:
 		return
 	var market := Market.state(ui.career)
 	AccountCases.account_inventory(ui.career)
-	var previous := {"account_items":market.get("account_items",{}).duplicate(true)}
+	var previous := {"account_items":market.get("account_items",{}).duplicate(true),"earned_skin_owners":market.get("earned_skin_owners",{}).duplicate(true)}
 	for key in ["own","stock","flow","recent","player_history","player_listings"]:
 		previous[key] = market[key].duplicate(true)
 	for key in ["treasury","volume","transactions"]:
@@ -1050,7 +1050,7 @@ func _settle_peer() -> void:
 	var old_npc: Dictionary = market["npc"][owner].duplicate(true)
 	var old_listing: Dictionary = market["listings"].get(owner,{}).duplicate(true)
 	var before := {}
-	for key in ["own","recent","friend_offer","player_history","player_listings"]: before[key]=market[key].duplicate(true)
+	for key in ["own","recent","friend_offer","player_history","player_listings","earned_skin_owners"]: before[key]=market[key].duplicate(true)
 	for key in ["transactions","volume","direct_count","direct_volume"]: before[key]=market[key]
 	var cash := Market.wallet(ui.career)
 	var ok := false
@@ -1443,7 +1443,9 @@ static func build_owned_index(career: Dictionary) -> Dictionary:
 		var owner := str(lot.get("owner",""))
 		var id := str(lot.get("id",""))
 		if not owner.is_empty() and not id.is_empty() and int(lot.get("ask",0))>0:
-			lots[owner]={id:int(lot["ask"])}
+			var by_item := {}
+			by_item[id]=int(lot["ask"])
+			lots[owner]=by_item
 	var finance: Dictionary=market.get("npc",{}) if market.get("npc",{}) is Dictionary else {}
 	var seen := {}
 	var generations: Dictionary=career.get("npc_generations",{}) if career.get("npc_generations",{}) is Dictionary else {}
@@ -1586,7 +1588,13 @@ func _show_registry_item() -> void:
 		inspector.add_child(stock_note)
 	inspector.add_child(HSeparator.new())
 	inspector.add_child(_label("Владельцы · %d"%owners.size(),17,INK))
+	var owner_query := query.text.strip_edges().to_lower()
+	var prioritize_owner := not owner_query.is_empty() and not str(item.get("name",id)).to_lower().contains(owner_query)
 	owners.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if prioritize_owner:
+			var am := str(a["name"]).to_lower().contains(owner_query)
+			var bm := str(b["name"]).to_lower().contains(owner_query)
+			if am!=bm: return am
 		if int(a["ask"])>0 and int(b["ask"])<=0: return true
 		if int(a["ask"])<=0 and int(b["ask"])>0: return false
 		if bool(a["self"])!=bool(b["self"]): return bool(a["self"])
@@ -1600,8 +1608,6 @@ func _show_registry_item() -> void:
 		inspector.add_child(empty)
 	var pages := maxi(1,ceili(float(owners.size())/OWNER_PAGE_SIZE))
 	owner_page=clampi(owner_page,0,pages-1)
-	for owner in owners.slice(owner_page*OWNER_PAGE_SIZE,(owner_page+1)*OWNER_PAGE_SIZE):
-		_add_registry_owner(owner)
 	if pages>1:
 		var nav := HBoxContainer.new()
 		inspector.add_child(nav)
@@ -1612,7 +1618,7 @@ func _show_registry_item() -> void:
 		previous.disabled=owner_page==0
 		previous.pressed.connect(_step_owner_page.bind(-1))
 		nav.add_child(previous)
-		var indicator := _label("%d / %d"%[owner_page+1,pages],12,MUTED)
+		var indicator := _label("%d–%d / %d"%[owner_page*OWNER_PAGE_SIZE+1,mini((owner_page+1)*OWNER_PAGE_SIZE,owners.size()),owners.size()],12,MUTED)
 		indicator.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		indicator.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		indicator.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -1624,6 +1630,8 @@ func _show_registry_item() -> void:
 		next.disabled=owner_page>=pages-1
 		next.pressed.connect(_step_owner_page.bind(1))
 		nav.add_child(next)
+	for owner in owners.slice(owner_page*OWNER_PAGE_SIZE,(owner_page+1)*OWNER_PAGE_SIZE):
+		_add_registry_owner(owner)
 	var offers := int(record["stock"])+int(record["npc_listed"])
 	var browse := Button.new()
 	browse.name="SkinOwnedGoToMarket"
