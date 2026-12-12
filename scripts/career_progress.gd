@@ -32,30 +32,36 @@ static func faceit_rejection_reason(career: Dictionary, pending_lobby: Dictionar
 		var value: Variant=result.get(field)
 		if not (value is int or value is float) or not is_finite(float(value)): return "INVALID_FIELD:" + field
 	if not result.get("won") is bool or not result.get("map") is String or not result.get("opponent") is String: return "INVALID_RESULT"
+	if not FaceitWorld.ranked_result_matches_lobby(pending_lobby,result): return "INCOMPLETE_OR_FOREIGN_RESULT"
 	if not MuseumAccounts.matches_session(career,pending_lobby): return "PLAYER_ACCOUNT_CHANGED"
 	var mismatch := FaceitWorld.npc_session_mismatch(career,pending_lobby)
 	if not mismatch.is_empty(): return "NPC_ACCOUNT_CHANGED:" + mismatch
 	return ""
 
+static func _preserve_faceit_rejection(career: Dictionary,result: Dictionary,rejection: String) -> void:
+	push_warning("FACEIT settlement rejected: " + rejection)
+	if rejection=="ALREADY_ARCHIVED": return
+	var recovery: Array = career.get("recovery_faceit_results",[]) if career.get("recovery_faceit_results",[]) is Array else []
+	var record := result.duplicate(true)
+	record["_settlement_error"] = rejection
+	record["_settlement_day"] = int(career.get("day",1))
+	record["_settlement_minute"] = int(career.get("calendar",{}).get("minute",0))
+	recovery.append(record)
+	career["recovery_faceit_results"]=recovery
+
 static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, result: Dictionary) -> bool:
 	var rejection := faceit_rejection_reason(career,pending_lobby,result)
 	if not rejection.is_empty():
-		push_warning("FACEIT settlement rejected: " + rejection)
-		# Preserve rejected results for diagnosis, never as played matches.
-		# An already archived result has been settled; do not duplicate it.
-		if rejection != "ALREADY_ARCHIVED":
-			var recovery: Array = career.get("recovery_faceit_results",[]) if career.get("recovery_faceit_results",[]) is Array else []
-			var record := result.duplicate(true)
-			record["_settlement_error"] = rejection
-			record["_settlement_day"] = int(career.get("day",1))
-			record["_settlement_minute"] = int(career.get("calendar",{}).get("minute",0))
-			recovery.append(record)
-			career["recovery_faceit_results"]=recovery
+		_preserve_faceit_rejection(career,result,rejection)
 		return false
 	var board: Array = result["scoreboard"]
-	# A completed match spends the one-shot warm-up; simulation previews do not.
-	Form.clear_dm_warmup(career)
 	FaceitRules.sync_season(career)
+	# Commit the real archive before awarding player counters. The world
+	# settlement returns false without mutating match counters on rejection.
+	if not FaceitWorld.apply_match(career,pending_lobby,result,false):
+		_preserve_faceit_rejection(career,result,"ARCHIVE_OR_SETTLEMENT_REJECTED")
+		return false
+	Form.clear_dm_warmup(career)
 	career["matches"] = int(career.get("matches", 0)) + 1
 	if bool(result["won"]):
 		career["wins"] = int(career.get("wins", 0)) + 1
@@ -64,7 +70,6 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 		career["losses"] = int(career.get("losses", 0)) + 1
 		career["streak"] = mini(0, int(career.get("streak", 0)) - 1)
 
-	FaceitWorld.apply_match(career, pending_lobby, result, false)
 	# Publish a Papich reaction from the actual settled NPC history before the
 	# news snapshot is captured. The daily feed still owns cooldown/queue rules.
 	var special_griefed := false

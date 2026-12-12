@@ -219,6 +219,9 @@ func reconcile_restored_rooms(career: Dictionary) -> void:
 					complete = false
 					break
 				owners[owner]=true
+		if complete and not World.matches_npc_sessions(career,game["lobby"]):
+			complete=false
+			game["recovery_reason"]="RESTORED_ACCOUNT_MISMATCH"
 		if complete:
 			valid.append(game)
 			claimed_rooms[room_id]=true
@@ -394,6 +397,17 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			anchors=World.ranked_anchors(career,candidates,duo_loans,absolute,explicit_groups,entry_view)
 			cursor=0
 			continue
+		# Identity evidence must come from the authoritative selected profiles,
+		# not reduced combat snapshots (which intentionally omit private UIDs).
+		var npc_identity_lobby := {}
+		if not controller_match:
+			npc_identity_lobby={"ours":ours,"theirs":theirs}
+			MatchIdentity.freeze(career,npc_identity_lobby,assembled["ours"],assembled["theirs"])
+			if not World.matches_npc_sessions(career,npc_identity_lobby):
+				push_warning("LIVE offer has stale or incomplete account evidence; not consuming queue.")
+				continue
+			npc_identity_lobby.erase("ours")
+			npc_identity_lobby.erase("theirs")
 		if controller_match:
 			Queue.publish_offer(career,player_lobby)
 			controller_rooms+=1
@@ -434,7 +448,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		frozen_lobby["overtime_rules_version"] = Simulator.ScoreRules.CURRENT
 		frozen_lobby["ranked_grief_v1"] = true
 		frozen_lobby["grief_day"] = day
-		MatchIdentity.freeze(career,frozen_lobby,frozen_lobby["ours"],frozen_lobby["theirs"])
+		frozen_lobby.merge(npc_identity_lobby,true)
 		Accounts.freeze_alt_motives(career,frozen_lobby,day,[frozen_lobby["ours"],frozen_lobby["theirs"]])
 		Chemistry.freeze(career,frozen_lobby,day)
 		CSMeta.freeze(frozen_lobby,day)
@@ -454,7 +468,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var followed := PackedStringArray()
 		var followed_accounts: Array = s["following"]
 		for member in ours+theirs:
-			var uid := match_follow_uid(lobby,str(member["id"]))
+			var uid := match_follow_uid(frozen_lobby,str(member["id"]))
 			if not uid.is_empty() and uid in followed_accounts:
 				followed.append(str(member["name"]))
 		if not followed.is_empty():

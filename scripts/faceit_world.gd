@@ -1630,7 +1630,41 @@ static func npc_session_mismatch(career: Dictionary, lobby: Dictionary) -> Strin
 			if not MatchIdentity.matches_npc(career,lobby,id,person): return id if not id.is_empty() else "EMPTY_SLOT"
 	return ""
 
-static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionary, simulate_background: bool = true) -> void:
+# One preflight for interactive, scheduled and direct ranked settlement.
+# Reject malformed/foreign scoreboards before any counters or archive mutate.
+static func ranked_result_matches_lobby(lobby: Dictionary,result: Dictionary) -> bool:
+	if not Batch._valid_result(result): return false
+	var expected := {}
+	var owners := {}
+	var human_count := 0
+	for side in range(2):
+		var team: Variant = lobby.get("ours" if side==0 else "theirs")
+		if not team is Array or team.size()!=5: return false
+		for member in team:
+			if not member is Dictionary: return false
+			var id := str(member.get("id",""))
+			var owner := Accounts.owner_id(id)
+			if id.is_empty() or owner.is_empty() or expected.has(id) or owners.has(owner): return false
+			expected[id]=side
+			owners[owner]=true
+			if id=="you":
+				if side!=0: return false
+				human_count+=1
+	if human_count!=1 or result["scoreboard"][0].get("id")!="you": return false
+	if str(result.get("map",""))!=str(lobby.get("map","")): return false
+	var played_lobby: Variant = result.get("lobby",{})
+	if not played_lobby is Dictionary: return false
+	if lobby.has(MatchIdentity.KEY) and played_lobby.get(MatchIdentity.KEY)!=lobby[MatchIdentity.KEY]: return false
+	if lobby.has("match_start") and played_lobby.get("match_start")!=lobby["match_start"]: return false
+	for row in result["scoreboard"]:
+		var id: String = row["id"]
+		if not expected.has(id) or int(row["team"])!=int(expected[id]): return false
+		expected.erase(id)
+	return expected.is_empty() and not NewsSnapshot.match_card(result).is_empty()
+
+static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionary, simulate_background: bool = true) -> bool:
+	if not str(result.get("profile_match_id","")).is_empty() or not ranked_result_matches_lobby(lobby,result): return false
+	if not Accounts.matches_session(career,lobby) or not matches_npc_sessions(career,lobby): return false
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var details := {}
@@ -1639,6 +1673,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 	var result_lobby: Variant=result.get("lobby",{})
 	var started_at: Variant=lobby.get("match_start",result_lobby.get("match_start",-1) if result_lobby is Dictionary else -1)
 	var match_id := MatchArchive.record(career,result,int(career.get("day",1)),int(career.get("calendar",{}).get("minute",-1)))
+	if match_id.is_empty(): return false
 	result["profile_match_id"] = match_id
 	var news_card := NewsSnapshot.match_card(result) if board.any(func(p): return int(p.get("kills",0))>=35) else {}
 	var recorded_times:=MatchDate.stamps(career.get("profile_match_archive",{}).get("maps",{}).get(match_id,{}))
@@ -1719,6 +1754,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 	LinkChannels.observe(career,str(match_id),result,by_id,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
 	if simulate_background:
 		advance_world(career, details.keys(), int(career.get("day", 1)) + 1)
+	return true
 
 static func advance_world(career: Dictionary, excluded: Array = [], target_day: int = -1, tree: SceneTree = null, clock_driven: bool = false) -> void:
 	# Daily life, transfers, ranked settlement and chronicle all belong to
@@ -2122,7 +2158,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		by_id={}
 		for p in career["faceit_players"]:
 			by_id[p["id"]] = p
-	if not Batch._valid_result(result): return false
+	if not str(result.get("profile_match_id","")).is_empty() or not Batch._valid_result(result): return false
 	var delta := int(result["elo_delta"])
 	var teams := [[], []]
 	var records := {}
@@ -2144,6 +2180,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	var match_id := MatchArchive.record(career,result,day,end_minute if end_minute>=0 else int(career.get("calendar",{}).get("minute",-1)))
 	# No Elo recycling, progress or statistics without a real archived map.
 	if match_id.is_empty(): return false
+	result["profile_match_id"]=match_id
 	var deltas := Balance.npc_deltas(teams[0], teams[1], delta)
 	Generations.recycle_win(career,deltas,teams[0] if delta>0 else teams[1])
 	var news_card := NewsSnapshot.match_card(result) if result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}

@@ -803,6 +803,7 @@ static func prepare_live(c: Dictionary,trial_match: bool,seed_value: int=-1,cloc
 	}
 
 static func finish_live(c: Dictionary,session: Dictionary,advance_day: bool=true) -> bool:
+	if bool(session.get("_settled",false)): return false
 	var simulator: Variant=session.get("simulator",null)
 	if simulator==null or not bool(simulator.finished): return false
 	if int(session.get("day",-1))!=int(c.get("day",0)): return false
@@ -812,6 +813,15 @@ static func finish_live(c: Dictionary,session: Dictionary,advance_day: bool=true
 	if deal.is_empty() or str(deal.get("tag",""))!=str(session.get("tag","")): return false
 	var result: Dictionary=simulator.result
 	if result.is_empty() or not result.get("scoreboard",[]) is Array or result["scoreboard"].size()!=10: return false
+	if result["scoreboard"][0].get("id")!="you" or int(result["scoreboard"][0].get("team",-1))!=0: return false
+	var ours: Dictionary=session["ours"]
+	var theirs: Dictionary=session["theirs"]
+	var own_players: Array=session["own_players"]
+	var enemy_players: Array=session["enemy_players"]
+	# Official archive validation must succeed before rewards, condition,
+	# contract counters and team statistics can change.
+	if not trial_match and not ProStats.record(c,result,int(session["day"]),str(ours["tag"]),str(theirs["tag"]),str(ours["tier"]),"OFFICIAL",own_players,enemy_players): return false
+	session["_settled"]=true
 	result["opponent"]=str(session.get("opponent","OPPONENT"))
 	if not result.get("anticheat_evidence",{}).is_empty():
 		var moderation: Script=load("res://scripts/faceit_moderation.gd")
@@ -823,12 +833,7 @@ static func finish_live(c: Dictionary,session: Dictionary,advance_day: bool=true
 		s["last_manual_duration"]=duration
 		session["duration"]=duration
 	Chemistry.record(c,result)
-	var ours: Dictionary=session["ours"]
-	var theirs: Dictionary=session["theirs"]
-	var own_players: Array=session["own_players"]
-	var enemy_players: Array=session["enemy_players"]
 	if not trial_match:
-		ProStats.record(c,result,int(session["day"]),str(ours["tag"]),str(theirs["tag"]),str(ours["tier"]),"OFFICIAL",own_players,enemy_players)
 		_market_script().record_map(c,str(ours["tag"]),result["scoreboard"],bool(result["won"]),int(session["day"]))
 		_market_script().record_map(c,str(theirs["tag"]),result["scoreboard"],not bool(result["won"]),int(session["day"])+1)
 		_life_script().record_pro(c,str(ours["tag"]),own_players,bool(result["won"]),result["scoreboard"],str(session["map"]),"TEAM",int(session["day"]),result["rounds"].size())

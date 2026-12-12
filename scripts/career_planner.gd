@@ -315,18 +315,29 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 					World.claim_shared(c,lobby)
 					SharedQueue.reserve_human(c,lobby,true)
 					lobby["auto_role_seed"] = seed_value
-					Roles.prepare(lobby,str(c.get("preferred_role","ENTRY")),false,"",map_name)
-					var result := Simulator.new().simulate_match(c,map_name,seed_value,lobby)
-					var excluded: Array = []
+					var excluded: Array = SharedQueue.reserved(c).duplicate()
 					for side in ["ours","theirs"]:
 						for member in lobby[side]:
-							if member["id"]!="you":
+							if member["id"]!="you" and not str(member["id"]) in excluded:
 								excluded.append(str(member["id"]))
-					# Same game-time reservation used by the manual calendar. Long
-					# overtime is compressed into its reserved 90-minute slot.
-					await advance.call(mini(duration,10+2*result["rounds"].size()),true,excluded)
+					# Same warm-up and absolute match start as the interactive room.
+					await advance.call(10,true,excluded)
+					lobby["match_start"]=Form.dm_clock(c)
+					lobby["warmup_policy"]=Simulator.RoundV4.WARMUP_POLICY
+					Roles.prepare(lobby,str(c.get("preferred_role","ENTRY")),false,"",map_name)
+					var result := Simulator.new().simulate_match(c,map_name,seed_value,lobby)
+					var version := Simulator.ScoreRules.version_of(result)
+					var count: int = result["rounds"].size()
+					var elapsed_minutes := count*Simulator.ScoreRules.ROUND_MINUTES if version>=Simulator.ScoreRules.CURRENT else count*2
+					if version<Simulator.ScoreRules.CURRENT:
+						for round_index in range(1,count):
+							if round_index==Simulator.ScoreRules.half(version) or Simulator.ScoreRules.overtime_reset(round_index,version):
+								elapsed_minutes+=5
+					# Never compress overtime or release participants before settlement.
+					await advance.call(elapsed_minutes,true,excluded)
+					var settled := Progress.apply_faceit_result(c,lobby,result)
 					SharedQueue.release_human(c)
-					if not Progress.apply_faceit_result(c,lobby,result):
+					if not settled:
 						return "WAIT"
 					Calendar.record(c,"FACEIT",start,"%s  %d:%d" % [result["map"],result["our_score"],result["enemy_score"]])
 					return "FACEIT"

@@ -3745,9 +3745,10 @@ func _finish_match(result: Dictionary) -> void:
 		room_result["_settlement_error"] = rejection if not rejection.is_empty() else "UNKNOWN"
 		room_round = room_result.get("rounds",[]).size() if room_result.get("rounds",[]) is Array else 0
 		room_open = true
-		var recovery_saved: bool = SaveManager.queue_autosave(career)
+		var recovery_queued: bool = SaveManager.queue_social_save(career)
+		_request_chat_read_save()
 		match_status = "Матч завершён, но результат не засчитан."
-		if not recovery_saved: match_status += " Не удалось сохранить диагностику."
+		if not recovery_queued: match_status += " Диагностика в памяти, сохранение будет повторено."
 		_show_page("FACEIT")
 		return
 	PartySessions.record_match(career,pending_lobby.get("party_ids",[]),int(result["our_score"])>int(result["enemy_score"]))
@@ -3760,11 +3761,11 @@ func _finish_match(result: Dictionary) -> void:
 	section_preferences["MATCH"]="CHAT" if section_preferences.get("MATCH")=="CHAT" else "OVERVIEW"
 	pending_lobby = {}
 	room_round = result["rounds"].size()
-	var saved: bool = SaveManager.stage_career(career)
-	if saved: _request_chat_read_save()
-	match_status = "Match complete: %d - %d  |  %s ELO" % [int(result["our_score"]), int(result["enemy_score"]), _signed(int(result["elo_delta"]))]
-	if not saved:
-		match_status += "  |  Save failed. Progress is only in memory."
+	var queued: bool = SaveManager.queue_social_save(career)
+	_request_chat_read_save()
+	match_status = "Матч завершён: %d - %d  |  %s ELO" % [int(result["our_score"]), int(result["enemy_score"]), _signed(int(result["elo_delta"]))]
+	if not queued:
+		match_status += "  |  Сохранение будет повторено."
 	# Completion must not close the finished room via a different active tab.
 	_show_page("FACEIT")
 
@@ -5071,6 +5072,10 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 	var excluded: Array = aim_busy_ids.duplicate()
 	excluded.append_array(extra_excluded)
 	excluded.append_array(party_ids)
+	excluded.append_array(SharedQueue.reserved(career))
+	for id in excluded.duplicate():
+		var owner := FaceitAccounts.owner_id(str(id))
+		if not excluded.has(owner): excluded.append(owner)
 	var started := Time.get_ticks_usec()
 	var interrupt := Callable(self,"_planner_stop_requested") if not occupied or interrupt_sleep else Callable()
 	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),Callable(self,"_advance_live_segment").bind(get_tree()),planner_profile,Callable(),interrupt)

@@ -1165,9 +1165,10 @@ static func prepare_ranked_session(c: Dictionary,id: String,mode: String,seed_va
 	return session
 
 static func settle_ranked_session(c: Dictionary,session: Dictionary) -> Dictionary:
-	if str(session.get("session_kind",""))!="RANKED": return {}
+	if str(session.get("session_kind",""))!="RANKED" or bool(session.get("_settled",false)): return {}
 	var result: Dictionary = duel_result(session)
 	if result.is_empty() or World.profile(c,str(result["b"])).is_empty(): return {}
+	session["_settled"]=true
 	_remember(c,result,true)
 	return result
 
@@ -1192,11 +1193,12 @@ static func prepare_challenge_session(c: Dictionary,id: String,seed_value: int) 
 	return session
 
 static func settle_challenge_session(c: Dictionary,session: Dictionary) -> Dictionary:
-	if str(session.get("session_kind",""))!="CHALLENGE": return {}
+	if str(session.get("session_kind",""))!="CHALLENGE" or bool(session.get("_settled",false)): return {}
 	var id := str(session.get("challenge_id",session.get("b","")))
 	var p := World.profile(c,id)
 	var result: Dictionary = duel_result(session)
 	if p.is_empty() or result.is_empty(): return {}
+	session["_settled"]=true
 	result["friendly_challenge"] = true
 	result["a_name"] = str(c.get("player_name","You"))
 	Rules.close_duel_offer(c,id,"PLAYED")
@@ -1617,13 +1619,14 @@ static func prepare_money_session(c: Dictionary,seed_value: int) -> Dictionary:
 	return session
 
 static func settle_money_session(c: Dictionary,session: Dictionary) -> Dictionary:
-	if str(session.get("session_kind",""))!="MONEY": return {}
+	if str(session.get("session_kind",""))!="MONEY" or bool(session.get("_settled",false)): return {}
 	var offer: Dictionary = session.get("money_offer",{})
 	var id := str(offer.get("id",session.get("b","")))
 	var stake := int(offer.get("stake",0))
 	var p := World.profile(c,id)
 	var result: Dictionary = duel_result(session)
 	if p.is_empty() or result.is_empty() or not _money_settle(c,"you",id,stake,bool(result["won"])): return {}
+	session["_settled"]=true
 	result["money_stake"] = stake
 	result["money_profit"] = stake*(1 if result["won"] else -1)
 	result["friendly_challenge"] = true
