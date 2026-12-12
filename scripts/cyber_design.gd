@@ -22,7 +22,7 @@ const EXTERNAL_PAGES := ["FACEIT","AIM"]
 const WORKSPACES := {
 	"OVERVIEW":["#101722","#182635","#23384a","#79dce9"],
 	"NEWS":["#171420","#272034","#382941","#d2adf6"],
-	"TRAINING":["#201810","#30241b","#443326","#ffb36e"],
+	"TRAINING":["#0b1524","#14243a","#1e3550","#79bdff"],
 	"CALENDAR":["#101a2b","#1a2c45","#263d59","#8abaff"],
 	"CAREER":["#1e1b14","#30291d","#453a28","#f2ca7b"],
 	"ROSTER":["#161d29","#242e40","#323f55","#aabfff"],
@@ -66,7 +66,15 @@ static func workspace_card(page: String,accent: Color,featured: bool=false) -> S
 	var skin:=BaseUI.surface(page_panel(page).lerp(accent,0.07 if featured else 0.02),page_edge(page),9)
 	skin=SurfacePolish.card(skin,accent,featured)
 	if page in ["NEWS","INBOX","SOCIAL"]: skin.set_corner_radius_all(12)
-	elif page in ["TRAINING","PRO_LIVE","PRO_STATS"]:
+	elif page=="TRAINING":
+		# Blue chrome throughout; discipline colors are confined to a slim edge.
+		skin.bg_color=page_panel(page).lerp(page_accent(page),0.035 if featured else 0.0)
+		skin.border_color=page_edge(page).lerp(page_accent(page),0.16 if featured else 0.0)
+		skin.set_corner_radius_all(9)
+		skin.set_border_width_all(1)
+		skin.border_width_left=3 if featured else 1
+		skin.shadow_size=0
+	elif page in ["PRO_LIVE","PRO_STATS"]:
 		skin.set_corner_radius_all(4)
 		skin.border_width_left=3 if featured else 1
 	elif page in ["CAREER","MARKET","AWARDS"]:
@@ -130,9 +138,13 @@ static func navigation(selected: bool, hover: bool, accent: Color=CYAN) -> Style
 static func action(button: Button, primary: bool, color: Color = CYAN,page: String="") -> void:
 	var raised:=page_raised(page)
 	var edge:=page_edge(page)
-	var normal := BaseUI.surface(color.darkened(0.64) if primary else raised,color.darkened(0.28) if primary else edge,5)
+	# The training workspace uses a stable blue action surface even for warm
+	# disciplines (clutch, team play). Semantic warning labels remain independent.
+	if page=="TRAINING":
+		color=page_accent(page)
+	var normal := BaseUI.surface(color.darkened(0.64) if primary else raised,color.darkened(0.28) if primary else edge,7 if page=="TRAINING" else 5)
 	if primary: normal.border_width_bottom = 2
-	var hover := BaseUI.surface(color.darkened(0.51) if primary else raised.lerp(color,0.16),color,5)
+	var hover := BaseUI.surface(color.darkened(0.51) if primary else raised.lerp(color,0.16),color,7 if page=="TRAINING" else 5)
 	hover.shadow_color = Color.TRANSPARENT
 	hover.shadow_size = 0
 	button.add_theme_stylebox_override("normal", normal)
@@ -276,7 +288,7 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 	row.add_child(box)
 	var section: Label = ui._label(kicker, 11, accent, true)
 	box.add_child(section)
-	var title_label: Label = ui._label(str(ui._t(title)), 26, WHITE, true)
+	var title_label: Label = ui._label(str(ui._t(title)), 30 if page=="TRAINING" else 26, WHITE, true)
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(title_label)
 	if not description.is_empty():

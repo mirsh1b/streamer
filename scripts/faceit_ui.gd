@@ -3058,8 +3058,9 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool, compac
 		var role_panel := PanelContainer.new()
 		role_panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var shell := StyleBoxFlat.new()
-		shell.bg_color=Color("#202020") if is_preferred else Color("#1b1b1b")
-		shell.border_color=Color(tint.r,tint.g,tint.b,0.40) if is_preferred else Color("#343434")
+		var training_view: bool=str(ui.active_page)=="TRAINING" and not ui.faceit_workspace
+		shell.bg_color=(Color("#1c3650") if is_preferred else Color("#14243a")) if training_view else (Color("#202020") if is_preferred else Color("#1b1b1b"))
+		shell.border_color=(Color("#79bdff") if is_preferred else Color("#304b66")) if training_view else (Color(tint.r,tint.g,tint.b,0.40) if is_preferred else Color("#343434"))
 		shell.set_border_width_all(1)
 		shell.set_corner_radius_all(8)
 		shell.content_margin_left=9
@@ -3308,8 +3309,8 @@ static func _attribute_group(ui,parent: Control,state: Dictionary,group: String)
 		var label: Label=ui._label(str(Attributes.LABELS.get(key,key)),12,WHITE,false)
 		label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		line.add_child(label)
-		line.add_child(ui._label("%.1f"%float(values[key]),12,GREEN,true))
-		var meter: ProgressBar=ui._progress(float(values[key]),GREEN)
+		line.add_child(ui._label("%.1f"%float(values[key]),12,Color("#a9d8ff") if str(ui.active_page)=="TRAINING" and not ui.faceit_workspace else GREEN,true))
+		var meter: ProgressBar=ui._progress(float(values[key]),Color("#79bdff") if str(ui.active_page)=="TRAINING" and not ui.faceit_workspace else GREEN)
 		meter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		meter.custom_minimum_size.x=45
 		line.add_child(meter)
@@ -3726,7 +3727,28 @@ static func condition_card(ui, parent: Control, profile: Dictionary, editable: b
 		injury_label.name = "ConditionInjuryStatus"
 		injury_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.add_child(injury_label)
-	card.add_child(ui._label(ui._t("%s · %.1f OVR / %.1f readiness · %+.1f power") % [ui._t(Form.label(state)),base,effective,modifier],16,GREEN if modifier>=0.0 else RED,true))
+	var training_view: bool=str(ui.active_page)=="TRAINING" and not ui.faceit_workspace
+	if training_view:
+		card.add_theme_constant_override("separation",9)
+		var status: Label=ui._label(ui._t(Form.label(state)),14,GREEN if modifier>=0.0 else RED,true)
+		card.add_child(status)
+		var readings := HFlowContainer.new()
+		readings.add_theme_constant_override("h_separation",8)
+		readings.add_theme_constant_override("v_separation",6)
+		card.add_child(readings)
+		var ru: bool=ui.ui_language=="ru"
+		for item in [[("БАЗОВЫЙ OVR" if ru else "BASE OVR"),"%.1f"%base,Color("#79bdff")],[("ГОТОВНОСТЬ" if ru else "READINESS"),"%.1f"%effective,Color("#79bdff")],[("ВЛИЯНИЕ ФОРМЫ" if ru else "FORM EFFECT"),"%+.1f"%modifier,GREEN if modifier>=0.0 else RED]]:
+			var tile: VBoxContainer=ui._card(readings,"","",0)
+			tile.add_theme_constant_override("separation",3)
+			var padding := tile.get_parent() as MarginContainer
+			padding.add_theme_constant_override("margin_top",5)
+			padding.add_theme_constant_override("margin_bottom",5)
+			padding.add_theme_constant_override("margin_left",8)
+			padding.add_theme_constant_override("margin_right",8)
+			tile.add_child(ui._label(str(item[0]),11,MUTED,true))
+			tile.add_child(ui._label(str(item[1]),24,item[2],true))
+	else:
+		card.add_child(ui._label(ui._t("%s · %.1f OVR / %.1f readiness · %+.1f power") % [ui._t(Form.label(state)),base,effective,modifier],16,GREEN if modifier>=0.0 else RED,true))
 	for key in ["form","fatigue","confidence"]:
 		var row := HBoxContainer.new()
 		card.add_child(row)

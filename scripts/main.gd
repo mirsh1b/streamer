@@ -1699,19 +1699,33 @@ func _build_training() -> void:
 	var condition_page := _section_content("CONDITION")
 	var skills := _section_content("SKILLS")
 	var roles := _section_content("ROLES")
-	var condition_row := CyberDesign.row(condition_page,CyberDesign.width(self)>=740.0)
+	var condition_row := CyberDesign.row(condition_page,CyberDesign.width(self)>=880.0,12)
 	var development := Attributes.ensure(career)
 	var ledger := Attributes.progress_state(development)
 	var overview := _card(condition_row, "PLAYER OVR", "CURRENT PLAYER DEVELOPMENT", 0)
-	overview.add_child(_label("%.1f / 99" % Attributes.overall(development), 31, ACCENT, true))
-	overview.add_child(_progress(Attributes.overall(development), ACCENT))
+	overview.add_theme_constant_override("separation",9)
+	var training_blue := CyberDesign.page_accent("TRAINING")
+	var rating_line := HBoxContainer.new()
+	rating_line.add_theme_constant_override("separation",8)
+	overview.add_child(rating_line)
+	var rating := _label("%.1f" % Attributes.overall(development), 44, training_blue, true)
+	rating_line.add_child(rating)
+	var rating_max := _label("/ 99 OVR",16,CyberDesign.MUTED,true)
+	rating_max.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	rating_line.add_child(rating_max)
+	var rating_bar := _progress(Attributes.overall(development),training_blue)
+	rating_bar.custom_minimum_size.y=8
+	overview.add_child(rating_bar)
 	var forecast := _label("%s %d · %s %d · %s %.1f" % [_t("AGE"), int(development["age"]), _t("PROJECTED PEAK AGE"), int(development["peak_age"]), _t("AGE CEILING"), Attributes.age_ceiling(development)], 13, MUTED, true)
 	forecast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	overview.add_child(forecast)
-	var load_label := _label("%s %.2f / %.1f · %s %.0f%%" % [_t("DAILY PRACTICE LOAD"), float(ledger["used"]), Attributes.DAILY_PRACTICE_LIMIT, _t("LEARNING EFFICIENCY"), Attributes.practice_quality(career)*100.0], 12, ACCENT, true)
-	load_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	overview.add_child(load_label)
-	overview.add_child(_progress(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT*100.0, ACCENT))
+	var load_strip := HBoxContainer.new()
+	load_strip.add_theme_constant_override("separation",8)
+	overview.add_child(load_strip)
+	VisualKit.metric(self,load_strip,_t("DAILY PRACTICE LOAD"),"%.2f / %.1f"%[float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],training_blue)
+	VisualKit.metric(self,load_strip,_t("LEARNING EFFICIENCY"),"%.0f%%"%(Attributes.practice_quality(career)*100.0),training_blue)
+	var load_ratio := float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT*100.0
+	overview.add_child(_progress(load_ratio,CyberDesign.RED if load_ratio>=99.999 else (CyberDesign.GOLD if load_ratio>=75.0 else training_blue)))
 	var training_reason := Calendar.reason(career,"TRAINING")
 	# At 720p keep the session overview and all three visible drills above the fold.
 	var training_width: float = CyberDesign.width(self)
@@ -1729,6 +1743,8 @@ func _build_training() -> void:
 		recent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		overview.add_child(recent)
 	var source_row := HFlowContainer.new()
+	source_row.add_theme_constant_override("h_separation",10)
+	source_row.add_theme_constant_override("v_separation",4)
 	overview.add_child(source_row)
 	for source in ["FOCUS","ROLE","FACEIT","TEAM","TOURNAMENT","TRIAL","AMATEUR","AIM_DUEL"]:
 		if ledger["sources"].has(source):
@@ -1823,7 +1839,7 @@ func _toggle_training_history(bar: Control,current_roots: Array,historical_roots
 
 func _add_training_card(parent: Control, title: String, category: String, description: String, factor: float, reason: String) -> void:
 	var drill_tint := VisualKit.tint(category)
-	var card := CyberDesign.accent_card(self,parent,"","",drill_tint)
+	var card := CyberDesign.accent_card(self,parent,"","",CyberDesign.page_accent("TRAINING"))
 	card.name = "TrainingCard_"+category.replace(" ","_")
 	var margin := card.get_parent() as MarginContainer
 	var compact_layout := CyberDesign.width(self)<1050.0 or get_viewport_rect().size.y<820.0
@@ -1848,7 +1864,7 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	art.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var title_label := _label(title,20 if tiled and not wide else 16,CyberDesign.WHITE,true)
+	var title_label := _label(title,20 if tiled and not wide else 17,CyberDesign.WHITE,true)
 	title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	title_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -1856,7 +1872,7 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	var keys := PackedStringArray()
 	for key in Attributes.FOCUS[category]:
 		keys.append(_t(str(Attributes.LABELS[key])))
-	var target := _label(", ".join(keys),12,CyberDesign.MUTED,false)
+	var target := _label(", ".join(keys),12,drill_tint,false)
 	target.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(target)
 	if tiled and not wide:
@@ -4166,7 +4182,7 @@ func _progress(value: float, fill_color: Color) -> ProgressBar:
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 9)
 	bar.add_theme_stylebox_override("background", _make_style(FaceitPalette.FACEIT_RAISED,FaceitPalette.FACEIT_LINE,4) if faceit_workspace else (_make_style(CyberDesign.ALT, CyberDesign.LINE, 5) if CyberDesign.enabled(active_page) else _make_style(PANEL_ALT, PANEL_ALT, 5)))
-	var ink := FaceitPortal.ORANGE if faceit_workspace and fill_color==ACCENT else (CyberDesign.ink(fill_color) if not faceit_workspace and CyberDesign.enabled(active_page) else fill_color)
+	var ink := FaceitPortal.ORANGE if faceit_workspace and fill_color==ACCENT else (CyberDesign.ink(fill_color,active_page) if not faceit_workspace and active_page=="TRAINING" else (CyberDesign.ink(fill_color) if not faceit_workspace and CyberDesign.enabled(active_page) else fill_color))
 	bar.add_theme_stylebox_override("fill", InterfaceUI.SurfaceDetails.progress_fill(_make_style(ink, ink, 5),ink))
 	return bar
 
