@@ -13,6 +13,8 @@ const Market = preload("res://scripts/faceit_account_market.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const ContractView = preload("res://scripts/darknet_contract_panel.gd")
 const DuoTimeline = preload("res://scripts/darknet_duo_timeline.gd")
+const DuoStyle = preload("res://scripts/darknet_duo_style.gd")
+const DuoChart = preload("res://scripts/darknet_contract_chart.gd")
 const Room = preload("res://scripts/darknet_contract_room.gd")
 const FinanceChart = preload("res://scripts/darknet_finance_chart.gd")
 const MarketStatus = preload("res://scripts/darknet_market_status.gd")
@@ -44,6 +46,9 @@ var notice := ""
 var form_account := ""
 var root_body: VBoxContainer
 var boost_mode := "customer"
+var duo_view := "contract"
+var duo_directory_page := 0
+var duo_history_page := 0
 var job_page := 0
 var job_sort := 0
 var job_eligible := false
@@ -90,6 +95,10 @@ func setup(ui: Control) -> void:
 	finance_month=clampi(int(memory.get("finance_month",0)),0,12)
 	boost_mode=str(memory.get("boost_mode","customer"))
 	if not boost_mode in ["customer","work","duo"]: boost_mode="customer"
+	duo_view=str(memory.get("duo_view","contract"))
+	if not duo_view in ["contract","partners","history"]: duo_view="contract"
+	duo_directory_page=maxi(0,int(memory.get("duo_directory_page",0)))
+	duo_history_page=maxi(0,int(memory.get("duo_history_page",0)))
 	job_page=maxi(0,int(memory.get("job_page",0)))
 	job_sort=clampi(int(memory.get("job_sort",0)),0,2)
 	job_eligible=bool(memory.get("job_eligible",false))
@@ -97,7 +106,7 @@ func setup(ui: Control) -> void:
 	_render()
 
 func _remember() -> void:
-	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_elo":max_elo,"max_price":max_price,"needle":needle,"ascending":ascending,"market_sort":market_sort,"boost_mode":boost_mode,"job_page":job_page,"job_sort":job_sort,"job_eligible":job_eligible,"manual_order":manual_order,"finance_year":finance_year,"finance_month":finance_month})
+	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_elo":max_elo,"max_price":max_price,"needle":needle,"ascending":ascending,"market_sort":market_sort,"boost_mode":boost_mode,"duo_view":duo_view,"duo_directory_page":duo_directory_page,"duo_history_page":duo_history_page,"job_page":job_page,"job_sort":job_sort,"job_eligible":job_eligible,"manual_order":manual_order,"finance_year":finance_year,"finance_month":finance_month})
 
 func _clear(node: Node) -> void:
 	for child in node.get_children():
@@ -246,7 +255,7 @@ func _render() -> void:
 	if host.get_viewport_rect().size.x>=1200.0: Studio.art(top,"DARK",Vector2(74,40))
 	top.add_child(brand)
 	_label(brand,"DARKNET //",34,MARKET_ACCENT)
-	_label(brand,"PRIVATE MARKET  /  FICTIONAL NETWORK",12,AMBER)
+	_label(brand,"ЗАКРЫТЫЙ РЫНОК  /  ВЫМЫШЛЕННАЯ СЕТЬ",12,AMBER)
 	_label(brand,"РЫНОК КИБЕРСПОРТА  ·  АНОНИМНАЯ ЗОНА",11,MUTED)
 	var funds: Dictionary=Market.funds(c,"you")
 	_stat(top,"Баланс","$%d"%int(funds["balance"]),GREEN).name="DarknetLiveBalance"
@@ -826,19 +835,41 @@ func _duo_work() -> void:
 	var s:=Service.state(c)
 	var active: Dictionary=s["active"]
 	var day:=int(c.get("day",1))
-	var hero:=_box(root_body,Color("#172538"))
+	var hero:=DuoStyle.surface(root_body,Color("#16262c"),Color("#3b665f"),14)
 	hero.name="DarknetDuoPanel"
-	_label(hero,"DUO  /  СОВМЕСТНОЕ ИСПОЛНЕНИЕ",12,MARKET_ACCENT)
-	_label(hero,"Два исполнителя · одна цель",24,TEXT)
-	_label(hero,"Один аккаунт заказчика, один реальный аккаунт напарника. Только совместные матчи засчитываются в договор.",13,MUTED)
+	var head:=_flow(hero)
+	DuoStyle.monogram(head,"DUO",Color("#83d3a3"),54)
+	var intro:=VBoxContainer.new()
+	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	intro.add_theme_constant_override("separation",3)
+	head.add_child(intro)
+	_label(intro,"DARKNET / ПАРНЫЙ БУСТ",11,GREEN)
+	_label(intro,"Два исполнителя. Одна цель.",27,TEXT)
+	_label(intro,"Совместная работа · реальные матчи · общая выплата",12,MUTED)
+	DuoStyle.chip(head,"НЕТ АКТИВНОГО ДОГОВОРА" if active.is_empty() else ("ПАРА СОБРАНА" if not str(active.get("helper","")).is_empty() else "НУЖЕН НАПАРНИК"),MUTED if active.is_empty() else (GREEN if not str(active.get("helper","")).is_empty() else AMBER))
 	var summary:=_flow(hero)
-	_stat(summary,"Дуо NPC в работе",str(s["npc_helpers"].size()),GREEN)
+	DuoStyle.metric(summary,"Пар NPC в работе",str(s["npc_helpers"].size()),GREEN)
 	var partners: Dictionary=Service.Work.profile(s,"you").get("partners",{})
 	var trusted:=0
 	for id in partners:
 		if Service.Work.partner_signal(partners,str(id),day)["kind"]=="TRUSTED": trusted+=1
-	_stat(summary,"Проверенные напарники",str(trusted))
-	_stat(summary,"Доли после комиссии","50 / 50",MARKET_ACCENT)
+	DuoStyle.metric(summary,"Проверенные связи",str(trusted),TEXT)
+	DuoStyle.metric(summary,"Доли после комиссии","50 / 50",Color("#8ab9ef"))
+	var duo_rows: Array=[]
+	for row in s["history"]:
+		if row is Dictionary and not str(row.get("helper","")).is_empty(): duo_rows.append(row)
+	var nav:=_flow(root_body)
+	for tab in [["contract","Договор"],["partners","Напарники · %d"%partners.size()],["history","История · %d"%duo_rows.size()]]:
+		var item:=_button(nav,str(tab[1]),_set_duo_view.bind(str(tab[0])),duo_view==str(tab[0]))
+		item.name="DarknetDuoView_"+str(tab[0])
+		item.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		DuoStyle.button(item,duo_view==str(tab[0]))
+	if duo_view=="partners":
+		_duo_directory(s,day)
+		return
+	if duo_view=="history":
+		_duo_history(duo_rows)
+		return
 	if active.is_empty():
 		var own_order:=Service.customer_order(c)
 		var empty:=_box(root_body)
@@ -858,17 +889,24 @@ func _duo_work() -> void:
 		var full:=Service.duo_payment(active,Service.Terms.distance(active),true)
 		var share:=int(full["helper"])
 		var net:=int(full["lead"])+share
-		var contract:=_box(root_body)
-		_label(contract,"ТЕКУЩИЙ ДОГОВОР",12,MARKET_ACCENT)
-		_label(contract,"%d → %d ELO"%[int(active["start"]),int(active["target"])],24,TEXT)
+		var contract:=DuoStyle.surface(root_body,PANEL,Color("#34495a"),14)
+		var contract_head:=_flow(contract)
+		_label(contract_head,"ТЕКУЩИЙ ДОГОВОР",12,GREEN)
+		var status:=str(progress.get("status","MISSING"))
+		DuoStyle.chip(contract_head,DuoStyle.status_text(status),GREEN if status in ["ACTIVE","READY"] else AMBER)
+		var score:=_flow(contract)
+		DuoStyle.metric(score,"Начальный ELO",str(active["start"]),MUTED)
+		DuoStyle.metric(score,"Текущий ELO",str(progress.get("elo","—")),TEXT)
+		DuoStyle.metric(score,"Цель ELO",str(active["target"]),GREEN)
 		var cards:=_flow(contract)
-		_stat(cards,"Твоя доля при успехе","$%d"%(net-share),GREEN)
-		_stat(cards,"Доля напарника","$%d"%share,GREEN)
-		_stat(cards,"Матчей засчитано",str(progress.get("maps",0)))
-		_stat(cards,"Дней осталось",str(maxi(0,int(active["deadline"])-day)),AMBER)
+		DuoStyle.metric(cards,"Матчей засчитано",str(progress.get("maps","—")),TEXT)
+		DuoStyle.metric(cards,"Дней осталось",str(maxi(0,int(active["deadline"])-day)),AMBER)
+		DuoStyle.metric(cards,"Срок",_duo_date(int(active["deadline"])),TEXT)
 		var goal:=Service.Terms.distance(active)
 		var earned:=clampi(int(progress.get("achieved",0)),0,goal)
-		_label(contract,"Засчитано +%d из +%d ELO"%[earned,goal],13,GREEN)
+		var progress_head:=_flow(contract)
+		_label(progress_head,"Засчитано +%d из +%d ELO"%[earned,goal],14,GREEN)
+		DuoStyle.chip(progress_head,"%d%%"%roundi(100.0*earned/maxi(1,goal)),GREEN)
 		var meter:=ProgressBar.new()
 		meter.name="DarknetDuoEloProgress"
 		meter.max_value=maxi(1,goal)
@@ -878,24 +916,29 @@ func _duo_work() -> void:
 		meter.add_theme_stylebox_override("background",host._make_style(BG,EDGE,6))
 		meter.add_theme_stylebox_override("fill",host._make_style(GREEN,GREEN,6))
 		contract.add_child(meter)
-		_label(contract,"Выплаты указаны для парного договора при полном достижении цели. При провале — за реальный прогресс; при бане — возврат.",12,MUTED)
+		var recent: Array=active.get("recent_results",[])
+		if not recent.is_empty():
+			_label(contract,"Динамика ELO · последние матчи",12,MUTED)
+			var chart:=DuoChart.new()
+			contract.add_child(chart)
+			chart.setup(recent,int(active["target"]))
 		_duo_payment_panel(contract,active,progress,full,not partner.is_empty())
 		if not partner.is_empty():
-			var paired:=_box(root_body,Color("#162a29"))
-			_label(paired,"ПАРТНЁРСТВО СОГЛАСОВАНО",12,GREEN)
-			_label(paired,Data.alias(partner),22,TEXT)
+			var paired:=DuoStyle.surface(root_body,Color("#162a29"),Color("#365b50"),14)
+			_duo_identity(paired,partner,"Согласованный напарник",GREEN)
 			var account:=Service.helper_account(c,partner,slot)
 			var is_joined: bool=slot in host.party_ids
 			var rules=load("res://scripts/faceit_rules.gd")
 			var minute:=int(c.get("calendar",{}).get("minute",1140))
 			var available: bool=not account.is_empty() and bool(rules.available(c,slot,day,minute)) and not Service.actual_busy(c,partner)
 			var indicators:=_flow(paired)
-			_stat(indicators,"ELO аккаунта",str(account.get("elo","—")))
-			_stat(indicators,"Репутация","%d/100"%Service.rating(s,partner))
-			_stat(indicators,"Статус","В пати" if is_joined else ("Свободен" if available else "Недоступен"),GREEN if is_joined or available else AMBER)
+			DuoStyle.metric(indicators,"ELO аккаунта",str(account.get("elo","—")),TEXT)
+			DuoStyle.metric(indicators,"Репутация","%d/100"%Service.rating(s,partner),TEXT)
+			DuoStyle.chip(indicators,"В ПАТИ" if is_joined else ("СВОБОДЕН" if available else "НЕДОСТУПЕН"),GREEN if is_joined or available else AMBER)
 			_label(paired,"После входа в игру пригласи именно согласованный аккаунт. Обычные ограничения FACEIT и занятость продолжают действовать.",12,MUTED)
 			var join:=_button(paired,"Пригласить в пати" if not is_joined else "Напарник уже в пати",Callable(host,"_toggle_party").bind(true,slot),true)
 			join.name="DarknetDuoJoinParty"
+			DuoStyle.button(join,true)
 			join.disabled=is_joined or not available or progress.get("status")!="ACTIVE" or Accounts.active_id(c)!=str(active["slot"]) or not Accounts.signed_in(c)
 			if not is_joined and available and Accounts.active_id(c)==str(active["slot"]):
 				var candidate: Array=host.party_ids.duplicate()
@@ -904,6 +947,7 @@ func _duo_work() -> void:
 					join.disabled=true
 					_label(paired,"Приглашение пока недоступно: проверь состав пати, рейтинг или паузу после приглашения.",12,AMBER)
 			var release:=_button(paired,"Отказаться от партнёрства до первого матча",_confirm_duo_release)
+			DuoStyle.button(release,false,true)
 			release.name="DarknetDuoRelease"
 			release.disabled=Service.helper_has_started(c,active) or progress.get("status")!="ACTIVE" or Service.actual_busy(c,partner)
 			if not account.is_empty():
@@ -939,15 +983,18 @@ func _duo_work() -> void:
 						if outcome=="DECLINED": rejected+=1
 					if rejected>0: _label(search,"Отказались сегодня: %d. Новое предложение тем же исполнителям — завтра."%rejected,12,AMBER)
 				if candidates.is_empty(): _label(search,"Сейчас нет подходящих кандидатов. Загляни позже: у каждого свой график.",14,AMBER)
+				var candidate_grid:=_flow(search)
 				for raw in candidates:
 					var id:=str(raw)
 					var owner:=Accounts.owner_id(id)
 					var account:=Service.helper_account(c,owner,id)
 					if account.is_empty(): continue
-					var card:=_box(search,BG)
+					var card:=DuoStyle.surface(candidate_grid,BG,Color("#344655"),11,250)
+					_duo_identity(card,owner,"Доступен сейчас",GREEN)
 					var header:=_flow(card)
-					_label(header,Data.alias(owner),17,TEXT)
 					header.add_child(Badge.make(int(account["elo"]),true,40))
+					_label(header,"%d ELO"%int(account["elo"]),20,TEXT)
+					DuoStyle.chip(header,"Разница %d"%absi(int(account["elo"])-int(c.get("elo",650))),GREEN)
 					var link: Dictionary=partners.get(owner,{})
 					_label(card,"Репутация %d/100 · выполнено %d · не выполнено %d"%[Service.rating(s,owner),int(link.get("done",0)),int(link.get("failed",0))],12,MUTED)
 					var partner_status:=Service.Work.partner_signal(partners,owner,day)
@@ -957,28 +1004,91 @@ func _duo_work() -> void:
 					elif id in host.party_ids: _label(card,"Уже в твоей пати",12,GREEN)
 					var invite:=_button(card,"Предложить $%d за выполнение"%share,_confirm_duo_offer.bind(id,owner,share),true)
 					invite.name="DarknetDuoOffer_"+id
+					DuoStyle.button(invite,true)
 		_button(contract,"Вернуться к договору",_set_boost_mode.bind("work"))
-	_duo_directory(s,day)
-	var history:=_box(root_body)
-	_label(history,"История сотрудничества",20,TEXT)
-	var shown:=0
-	for row in s["history"]:
-		if str(row.get("helper","")).is_empty(): continue
-		var line:=_flow(history)
-		_label(line,"День %d · %s · %d матчей"%[int(row.get("closed",0)),Data.alias(str(row["helper"])),int(row.get("maps",0))],13,TEXT)
-		_label(line,"Тебе $%d · напарнику $%d · %s"%[int(row.get("paid",0)),int(row.get("helper_paid",0)), "Выполнено" if row.get("status")=="COMPLETED" else "Не выполнено"],13,GREEN if row.get("status")=="COMPLETED" else AMBER)
-		shown+=1
-		if shown>=8: break
-	if shown==0: _label(history,"Совместных завершённых договоров пока нет.",13,MUTED)
-	_label(history,"История сохраняет фактические выплаты и результаты, а не предполагаемый заработок.",12,MUTED)
+
+func _set_duo_view(mode: String) -> void:
+	if mode==duo_view: return
+	duo_view=mode
+	_render()
+	if Motion.enabled(host): Motion.reveal(root_body,0.12,0.86)
+
+func _duo_date(day: int) -> String:
+	var date:=Dates.date(maxi(1,day))
+	return "%02d.%02d.%04d"%[int(date["day"]),int(date["month"]),int(date["year"])]
+
+func _duo_identity(parent: Control,owner: String,subtitle: String,ink: Color) -> void:
+	var row:=_flow(parent)
+	var alias:=Data.alias(owner)
+	# Anonymous identicon: never leak the actual FACEIT nickname or portrait.
+	DuoStyle.monogram(row,alias.right(2).to_upper(),ink,44)
+	var details:=VBoxContainer.new()
+	details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	details.add_theme_constant_override("separation",3)
+	row.add_child(details)
+	_label(details,alias,17,TEXT)
+	_label(details,subtitle,12,ink)
+
+func _duo_page(which: String,delta: int) -> void:
+	if which=="partners": duo_directory_page=maxi(0,duo_directory_page+delta)
+	else: duo_history_page=maxi(0,duo_history_page+delta)
+	_render()
+
+func _duo_pager(parent: Control,which: String,page_index: int,total: int,limit: int) -> void:
+	if total<=limit: return
+	var line:=_flow(parent)
+	var pages:=maxi(1,ceili(float(total)/limit))
+	var back:=_button(line,"Назад",_duo_page.bind(which,-1))
+	back.disabled=page_index==0
+	DuoStyle.button(back)
+	DuoStyle.chip(line,"%d / %d"%[page_index+1,pages],MUTED)
+	var next:=_button(line,"Далее",_duo_page.bind(which,1))
+	next.disabled=page_index+1>=pages
+	DuoStyle.button(next)
+
+func _duo_history(rows: Array) -> void:
+	var history:=DuoStyle.surface(root_body,PANEL,EDGE,13)
+	history.name="DarknetDuoHistory"
+	_label(history,"История совместной работы",21,TEXT)
+	var done:=0
+	var lead_paid:=0
+	var helper_paid:=0
+	for row in rows:
+		done+=int(row.get("status")=="COMPLETED")
+		lead_paid+=int(row.get("paid",0))
+		helper_paid+=int(row.get("helper_paid",0))
+	var totals:=_flow(history)
+	DuoStyle.metric(totals,"Выполнено","%d / %d"%[done,rows.size()],GREEN)
+	DuoStyle.metric(totals,"Тебе","$%d"%lead_paid,GREEN)
+	DuoStyle.metric(totals,"Напарникам","$%d"%helper_paid,Color("#8ab9ef"))
+	_label(history,"Итоги по сохранённой истории сделок.",12,MUTED)
+	if rows.is_empty():
+		_label(history,"Совместных завершённых договоров пока нет.",13,MUTED)
+		return
+	duo_history_page=mini(duo_history_page,maxi(0,ceili(float(rows.size())/6.0)-1))
+	for row in rows.slice(duo_history_page*6,duo_history_page*6+6):
+		var success:=row.get("status")=="COMPLETED"
+		var card:=DuoStyle.surface(history,BG,EDGE,10)
+		var heading:=_flow(card)
+		_label(heading,_duo_date(int(row.get("closed",1))),12,MUTED)
+		DuoStyle.chip(heading,"ВЫПОЛНЕНО" if success else "НЕ ВЫПОЛНЕНО",GREEN if success else AMBER)
+		_duo_identity(card,str(row["helper"]),"Совместный договор",MUTED)
+		var figures:=_flow(card)
+		DuoStyle.metric(figures,"Матчей",str(row.get("maps",0)),TEXT)
+		DuoStyle.metric(figures,"Тебе","$%d"%int(row.get("paid",0)),GREEN)
+		DuoStyle.metric(figures,"Напарнику","$%d"%int(row.get("helper_paid",0)),Color("#8ab9ef"))
+	_duo_pager(history,"history",duo_history_page,rows.size(),6)
 
 func _duo_payment_panel(parent: Control,active: Dictionary,progress: Dictionary,full: Dictionary,paired: bool) -> void:
-	var box:=_box(parent,BG)
+	var box:=DuoStyle.surface(parent,BG,Color("#354a4c"),11)
 	box.name="DarknetDuoPayment"
-	_label(box,"РАСЧЁТ ВЫПЛАТ",12,MARKET_ACCENT)
+	_label(box,"Расчёт выплат",19,TEXT)
+	_label(box,"При полном выполнении в паре" if paired else "Если пригласить напарника и выполнить цель",12,MUTED)
 	var totals:=_flow(box)
-	_stat(totals,"В резерве","$%d"%int(full["escrow"]))
-	_stat(totals,"Комиссия при успехе","$%d"%int(full["fee"]))
+	DuoStyle.metric(totals,"В резерве","$%d"%int(full["escrow"]),TEXT)
+	DuoStyle.metric(totals,"Тебе","$%d"%int(full["lead"]),GREEN)
+	DuoStyle.metric(totals,"Напарнику","$%d"%int(full["helper"]),Color("#8ab9ef"))
+	DuoStyle.metric(totals,"Комиссия","$%d"%int(full["fee"]),AMBER)
 	var bar:=HBoxContainer.new()
 	bar.add_theme_constant_override("separation",2)
 	bar.custom_minimum_size.y=12
@@ -1000,10 +1110,10 @@ func _duo_payment_panel(parent: Control,active: Dictionary,progress: Dictionary,
 	var current:=Service.duo_payment(active,int(progress.get("achieved",0)),progress.get("status")=="READY",progress.get("status") in ["BANNED","SERVICE_REMOVED"],paired)
 	_label(box,"Если закрыть договор сейчас",16,TEXT)
 	var cells:=_flow(box)
-	_stat(cells,"Тебе","$%d"%int(current["lead"]),GREEN)
-	_stat(cells,"Напарнику","$%d"%int(current["helper"]))
-	_stat(cells,"Возврат клиенту","$%d"%int(current["refund"]),AMBER)
-	_stat(cells,"Комиссия","$%d"%int(current["fee"]))
+	DuoStyle.metric(cells,"Тебе","$%d"%int(current["lead"]),GREEN)
+	DuoStyle.metric(cells,"Напарнику","$%d"%int(current["helper"]),Color("#8ab9ef"))
+	DuoStyle.metric(cells,"Возврат клиенту","$%d"%int(current["refund"]),AMBER)
+	DuoStyle.metric(cells,"Комиссия","$%d"%int(current["fee"]),MUTED)
 	_label(box,"Предварительный расчёт, не выплата. Деньги перечисляются только при фактическом закрытии договора.",12,MUTED)
 
 func _confirm_duo_offer(id: String,owner: String,share: int) -> void:
@@ -1024,34 +1134,38 @@ func _duo_directory(s: Dictionary,day: int) -> void:
 	if rows.is_empty():
 		_label(box,"Здесь появятся люди, с которыми ты действительно выполнял заказы.",13,MUTED)
 		return
-	for row in rows:
+	duo_directory_page=mini(duo_directory_page,maxi(0,ceili(float(rows.size())/6.0)-1))
+	var cards:=_flow(box)
+	for row in rows.slice(duo_directory_page*6,duo_directory_page*6+6):
 		var id:=str(row["id"])
-		var card:=_box(box,BG)
+		var card:=DuoStyle.surface(cards,BG,EDGE,11,250)
+		_duo_identity(card,id,"Рабочая связь",MUTED)
 		var heading:=_flow(card)
-		_label(heading,Data.alias(id),17,TEXT)
 		var kind:=str(row["kind"])
 		var title: String=str({"TRUSTED":"Проверенный","KNOWN":"Знакомый","COOLDOWN":"Перерыв","RISK":"Риск","NEW":"Новый"}.get(kind,kind))
-		_label(heading,title,12,GREEN if kind in ["TRUSTED","KNOWN"] else AMBER)
+		DuoStyle.chip(heading,title,GREEN if kind in ["TRUSTED","KNOWN"] else AMBER)
 		var stats:=_flow(card)
-		_stat(stats,"Выполнено",str(row["done"]),GREEN)
-		_stat(stats,"Не выполнено",str(row["failed"]),AMBER)
+		DuoStyle.metric(stats,"Выполнено",str(row["done"]),GREEN)
+		DuoStyle.metric(stats,"Не выполнено",str(row["failed"]),AMBER)
 		if int(row["tracked"])>0:
-			_stat(stats,"Твой доход","$%d"%int(row["earned"]),GREEN)
-			_stat(stats,"Матчей",str(row["maps"]))
+			DuoStyle.metric(stats,"Твой доход","$%d"%int(row["earned"]),GREEN)
+			DuoStyle.metric(stats,"Матчей",str(row["maps"]),TEXT)
 		if int(row["tracked"])<int(row["done"])+int(row["failed"]):
 			_label(card,"Доход и матчи доступны только для договоров после обновления.",12,MUTED)
-		_label(card,"Последний договор: день %d"%int(row["last"]),12,MUTED)
+		_label(card,"Последний договор: "+_duo_date(int(row["last"])),12,MUTED)
 		if int(row["retry_day"])>day: _label(card,"Новое сотрудничество не раньше дня %d"%int(row["retry_day"]),12,AMBER)
+	_duo_pager(box,"partners",duo_directory_page,rows.size(),6)
 	_label(box,"Связи отражают только твой опыт. Рабочая репутация не создаёт дружбу в FACEIT или LINK.",12,MUTED)
 
 func _duo_schedule_panel(parent: Control,active: Dictionary,partner: String,day: int,minute: int) -> void:
-	var box:=_box(parent,BG)
-	_label(box,"ПРЕДЛАГАЕМЫЕ ОКНА ДЛЯ ИГРЫ",12,MARKET_ACCENT)
+	var box:=DuoStyle.surface(parent,BG,EDGE,11)
+	_label(box,"Окна для совместной игры",19,TEXT)
 	var rows:=Service.Work.helper_windows(Trade.person(c,partner),active,day,minute,c)
 	for row in rows:
 		var line:=_flow(box)
 		var offset:=int(row["day"])-day
-		_label(line,"Сегодня" if offset==0 else ("Завтра" if offset==1 else "День %d"%int(row["day"])),13,TEXT)
+		_label(line,("Сегодня" if offset==0 else ("Завтра" if offset==1 else "Послезавтра"))+" · "+_duo_date(int(row["day"])),13,TEXT)
+		DuoStyle.chip(line,"%d ч %02d мин"%[int(row.get("minutes",0))/60,int(row.get("minutes",0))%60],GREEN if int(row.get("minutes",0))>0 else MUTED)
 		if row["windows"].is_empty(): _label(line,"Нет полного свободного окна",12,AMBER)
 		for window in row["windows"]:
 			var start:=int(window["start"])
