@@ -170,7 +170,10 @@ static func build(ui) -> void:
 		return ui._profile_button("you" if bool(p["own"]) else id,title,30,145,"FACEIT")
 	var badge_factory:=func(elo: int) -> TextureRect:
 		return Badge.make(elo,true,31)
-	board.configure(display,{"embedded":true,"number":number,"live":number==current,"days_left":Rules.season_days_left(c) if number==current else 0,"days_total":Rules.SEASON_DAYS,"eligible":rows.size() if number==current else int(archive.get("eligible",rows.size())),"personal":personal,"status":status,"viewport_height":ui.get_viewport_rect().size.y,"profile_factory":profile_factory,"badge_factory":badge_factory,"avatar_factory":avatar_factory})
+	var view_key: String="season_board_%d_%s"%[number,active_key.sha256_text().left(16)]
+	var view_state: Dictionary=ui.get_meta(view_key,{})
+	var save_view:=func(data: Dictionary): ui.set_meta(view_key,data)
+	board.configure(display,{"embedded":true,"number":number,"live":number==current,"days_left":Rules.season_days_left(c) if number==current else 0,"days_total":Rules.SEASON_DAYS,"eligible":rows.size() if number==current else int(archive.get("eligible",rows.size())),"personal":personal,"status":status,"viewport_height":ui.get_viewport_rect().size.y,"profile_factory":profile_factory,"badge_factory":badge_factory,"avatar_factory":avatar_factory,"view_state":view_state,"save_view":save_view})
 	var mine: VBoxContainer = ui._card(own_page, "YOUR SEASON RESULT", Accounts.nickname(c), 0)
 	skin(ui,mine,Color("#f28a45"))
 	if personal.is_empty():
@@ -181,6 +184,15 @@ static func build(ui) -> void:
 		identity.add_child(Badge.make(int(personal["elo"]),ui.ui_language=="ru",48,int(personal["rank"])))
 		_line(ui,identity,"#%d   ·   %d ELO"%[int(personal["rank"]),int(personal["elo"])],ui.ACCENT)
 		_line(ui,mine,"За сезон: %+d ELO  ·  %d матчей"%[int(personal["gain"]),int(personal["played"])],ui.TEXT)
+		var stats_row:=HBoxContainer.new()
+		mine.add_child(stats_row)
+		var sample:=int(personal.get("sample",0))
+		var metrics: Array=[["W/L","%d/%d"%[int(personal["wins"]),int(personal["losses"])] if personal.has("wins") else "—"],["ADR","%.1f"%float(personal["adr"]) if personal.get("adr")!=null else "—"],["AVG KILLS","%.1f"%float(personal["avg_kills"]) if personal.get("avg_kills")!=null else "—"],["KDR","%.2f"%float(personal["kdr"]) if personal.get("kdr")!=null else "—"]]
+		for metric in metrics:
+			var tile: VBoxContainer=ui._card(stats_row,str(metric[0]),"",0)
+			(tile.get_parent().get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			_line(ui,tile,str(metric[1]),ui.TEXT)
+		_line(ui,mine,"Подробная статистика: %d из %d матчей."%[sample,int(personal["played"])],ui.MUTED)
 	profile(ui, mine, "you")
 	var personal_archive: VBoxContainer = ui._card(archive_page, "PERSONAL SEASON ARCHIVE", "", 0)
 	var history: Array = Rules.sync_season(c)["archive"]

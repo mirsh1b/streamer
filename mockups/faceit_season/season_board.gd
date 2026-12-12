@@ -27,6 +27,11 @@ var bold: FontVariation
 var ready_layout := false
 var rail_scroll: ScrollContainer
 var table_scroll: ScrollContainer
+var sort_key := "rank"
+var descending := false
+var sort_picker: OptionButton
+var sort_direction: Button
+const SORT_KEYS := ["rank","elo","gain","played","wins","winrate","adr","avg_kills","kdr"]
 func skin(bg: Color, edge: Color = EDGE, radius: int = 8, pad: int = 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color=bg
@@ -183,10 +188,36 @@ func configure(data: Array, context: Dictionary) -> void:
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	search.add_theme_font_size_override("font_size",14)
 	search.add_theme_stylebox_override("normal",skin(BG,EDGE,5,10))
+	search.text=str(season.get("view_state",{}).get("query",""))
 	search.text_changed.connect(func(_value: String): filter_rows())
 	tools.add_child(search)
 	var jump:=btn(tools,"Моё место",func(): jump_to_me())
 	jump.disabled=int(season.get("personal",{}).get("rank",0))<1 or int(season.get("personal",{}).get("rank",0))>rows.size()
+	var sorting:=hbox(table,6)
+	txt(sorting,"Сортировка",12,MUTED,0,true)
+	sort_picker=OptionButton.new()
+	sort_picker.custom_minimum_size=Vector2(156,30)
+	sort_picker.add_theme_font_size_override("font_size",13)
+	for caption in ["Место","ELO","Прирост ELO","Матчи","Победы","Процент побед","ADR","AVG KILLS","KDR"]: sort_picker.add_item(caption)
+	var saved: Dictionary=season.get("view_state",{})
+	sort_key=str(saved.get("sort","rank"))
+	if not sort_key in SORT_KEYS: sort_key="rank"
+	descending=bool(saved.get("descending",sort_key!="rank"))
+	sort_picker.select(SORT_KEYS.find(sort_key))
+	sorting.add_child(sort_picker)
+	sort_direction=btn(sorting,"↓" if descending else "↑",func():
+		descending=not descending
+		sort_direction.text="↓" if descending else "↑"
+		filter_rows(),false,38)
+	sort_direction.custom_minimum_size.y=30
+	sort_direction.tooltip_text="Изменить направление сортировки"
+	sort_picker.item_selected.connect(func(index: int):
+		sort_key=SORT_KEYS[index]
+		descending=sort_key!="rank"
+		sort_direction.text="↓" if descending else "↑"
+		filter_rows())
+	flex(sorting)
+	txt(sorting,"Места по ELO не меняются",12,MUTED)
 	var status:=txt(table,str(season.get("status","Статистика за доступные матчи сезона · * неполные данные")),12,MUTED)
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	table_scroll=ScrollContainer.new()
@@ -198,8 +229,13 @@ func configure(data: Array, context: Dictionary) -> void:
 	txt(header,"#",12,MUTED,46,true)
 	var player := txt(header,"ИГРОК",12,MUTED,145,true)
 	player.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	for col in [["РОЛЬ",74],["LVL",34],["ELO",66],["ДО ЛИД.",74],["± ELO",56],["ИГРЫ",44],["W/L",72],["ADR",56],["AVG K",60],["K/D",54]]:
-		txt(header,col[0],12,MUTED,col[1],true)
+	player.size_flags_stretch_ratio=2.2
+	for col in [["РОЛЬ",74],["LVL",34],["ELO",66],["ДО ЛИД.",74],["± ELO",56],["ИГРЫ",44],["W/L",72],["ADR",56],["AVG K",60],["KDR",54]]:
+		var heading:=txt(header,col[0],12,MUTED,col[1],true)
+		heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		if str(col[0])!="LVL":
+			heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			heading.size_flags_stretch_ratio=0.8
 	body=vbox(grid,1)
 	counter=txt(table,"",13,MUTED)
 	pager=hbox(table,5)
@@ -258,6 +294,9 @@ func configure(data: Array, context: Dictionary) -> void:
 		for row in rows:
 			if str(row.id)==id: detail.text="Выбран: %s · #%d"%[row.name,row.rank]; break)
 	ready_layout=true
+	per_page=10
+	if get_viewport_rect().size.y>=1000: per_page=20
+	page=floori(float(maxi(0,int(saved.get("offset",0))))/per_page)
 	resized.connect(adapt)
 	adapt()
 func adapt() -> void:
@@ -268,13 +307,32 @@ func adapt() -> void:
 	per_page=next
 	page=floori(float(first)/per_page)
 	filter_rows(false)
+func sort_value(p: Dictionary) -> Variant:
+	if sort_key=="winrate":
+		if not p.has("wins") or not p.has("losses"): return null
+		var games:=int(p["wins"])+int(p["losses"])
+		return float(p["wins"])/games if games>0 else null
+	return p.get(sort_key)
 func filter_rows(reset: bool = true) -> void:
-	if reset: page=0
+	if reset:
+		page=0
+		table_scroll.scroll_vertical=0
 	var q := search.text.strip_edges().to_lower()
 	filtered=rows.filter(func(p): return q.is_empty() or str(p.name).to_lower().contains(q) or str(p.rank)==q.trim_prefix("#"))
+	filtered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		var av: Variant=sort_value(a)
+		var bv: Variant=sort_value(b)
+		if av==null: return bv==null and int(a.rank)<int(b.rank)
+		if bv==null: return true
+		if av==bv: return int(a.rank)<int(b.rank)
+		return av>bv if descending else av<bv)
 	render_page()
 func jump_to_me() -> void:
 	search.text=""
+	sort_key="rank"
+	descending=false
+	sort_picker.select(0)
+	sort_direction.text="↑"
 	filter_rows()
 	for i in range(filtered.size()):
 		if bool(filtered[i].get("active",filtered[i].get("own",false))):
@@ -292,6 +350,8 @@ func render_page() -> void:
 	page=clampi(page,0,pages-1)
 	var first := page*per_page
 	var last := mini(first+per_page,filtered.size())
+	var save_view: Callable=season.get("save_view",Callable())
+	if save_view.is_valid(): save_view.call({"offset":first,"query":search.text,"sort":sort_key,"descending":descending})
 	counter.text="Показано %d–%d из %d  ·  %d на странице"%[first+1 if last>0 else 0,last,filtered.size(),per_page]
 	for i in range(first,last):
 		var p: Dictionary=filtered[i]
@@ -304,7 +364,8 @@ func render_page() -> void:
 		frame.custom_minimum_size.y=32
 		body.add_child(frame)
 		var r := hbox(frame,6)
-		txt(r,"#%03d"%rank,14,medal(rank),46,true)
+		var rank_label:=txt(r,"#%03d"%rank,14,medal(rank),46,true)
+		rank_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		var factory: Callable=season.get("profile_factory",Callable())
 		var name: Button
 		if factory.is_valid():
@@ -312,13 +373,21 @@ func render_page() -> void:
 		else:
 			name=Button.new()
 			name.text=str(p.name)
+			var avatar_factory: Callable=season.get("avatar_factory",Callable())
+			if avatar_factory.is_valid():
+				name.icon=avatar_factory.call(p)
+				name.expand_icon=true
+				name.add_theme_constant_override("icon_max_width",26)
 			name.pressed.connect(func(): player_selected.emit(str(p.id)))
 		if own: name.text+=" · ВЫ"
 		name.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		name.clip_text=true
 		name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		name.custom_minimum_size.x=145
+		name.add_theme_constant_override("h_separation",7)
+		name.add_theme_color_override("icon_disabled_color",Color.WHITE)
 		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		name.size_flags_stretch_ratio=2.2
 		name.add_theme_font_size_override("font_size",14)
 		name.add_theme_font_override("font",bold)
 		name.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
@@ -330,6 +399,7 @@ func render_page() -> void:
 		var rank_box := hbox(r,0)
 		rank_box.custom_minimum_size.x=34
 		rank_box.size_flags_horizontal=Control.SIZE_FILL
+		rank_box.alignment=BoxContainer.ALIGNMENT_CENTER
 		badge(rank_box,int(p.elo))
 		txt(r,str(p.elo),16,ORANGE,66,true)
 		var delta := int(rows[0].elo)-int(p.elo) if not rows.is_empty() else 0
@@ -349,13 +419,23 @@ func render_page() -> void:
 		adr.tooltip_text="Средний урон за раунд. Матчей с уроном: %d / %d."%[int(p.get("adr_sample",sample)),int(p.played)]
 		avg.tooltip_text="Убийств за матч. Доступно: %d / %d."%[sample,int(p.played)]
 		kd.tooltip_text="Убийства / смерти. Доступно: %d / %d."%[sample,int(p.played)]
-	if filtered.is_empty(): txt(body,"Игроки не найдены",17,MUTED)
+		for cell in r.get_children():
+			if cell is Label and cell!=rank_label:
+				cell.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+				cell.clip_text=true
+				cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				cell.size_flags_stretch_ratio=0.8
+	if filtered.is_empty():
+		var empty:=txt(body,"Пока нет участников" if rows.is_empty() else "По запросу ничего не найдено",17,MUTED)
+		empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		empty.custom_minimum_size.y=70
 	flex(pager)
 	btn(pager,"‹",func(): set_page(page-1),false,42).disabled=page==0
+	var previous_visible:=-1
 	for n in range(pages):
-		if pages>10 and n!=0 and n!=pages-1 and absi(n-page)>2:
-			if n==1 or n==pages-2: txt(pager,"…",14,MUTED)
-			continue
+		if pages>10 and n!=0 and n!=pages-1 and absi(n-page)>2: continue
+		if previous_visible>=0 and n>previous_visible+1: txt(pager,"…",14,MUTED)
 		btn(pager,str(n+1),func(): set_page(n),n==page,34)
+		previous_visible=n
 	btn(pager,"›",func(): set_page(page+1),false,42).disabled=page==pages-1
 	flex(pager)
