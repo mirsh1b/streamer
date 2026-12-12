@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1377,
+  "count": 1387,
   "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
@@ -10799,6 +10799,106 @@
         160,
         160
       ]
+    },
+    {
+      "id": "npc_900385",
+      "name": "ЛСП",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "19e5fb18ba1344e7469c071f6366091f24f0ad6e",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900386",
+      "name": "Oxxxymiron",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ce14ea32e79cbc6fcd4356060906e9e386920614",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900387",
+      "name": "Баста",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "fad5d85aea8fab08eaa905ed8a690dcd12bca834",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900388",
+      "name": "Кизару",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "559bee805af9967a8b2d9c171a4c65e279f7151f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900389",
+      "name": "Александр Пушной",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e82a1acceb7ac51715d94a29bc230dfcfeba7fd5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900390",
+      "name": "Forsen",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "18b1336d62b9fb423e8aa3a1260858132e852275",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900391",
+      "name": "3kliksphilip",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "efc40f4dab89f6db471888410ce591b61dac5114",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900392",
+      "name": "Jerma985",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "1a9677ca3cb0a0952ab04e871eac70e344ea9f73",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900393",
+      "name": "Sodapoppin",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a8cfd4dc078bc8c5ebbb00856e2b26e96ff8f591",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900394",
+      "name": "Disguised Toast",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "4b2a1ffa8aaa16976ab8343bcec5c0a9d44a8c32",
+      "size": [
+        160,
+        160
+      ]
     }
   ],
   "special_portraits": [
@@ -10844,5 +10944,5 @@
     }
   ],
   "special_portraits_count": 5,
-  "total_unique_portraits": 1382
+  "total_unique_portraits": 1392
 }
