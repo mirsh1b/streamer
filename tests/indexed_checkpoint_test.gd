@@ -30,6 +30,16 @@ func _run() -> void:
 	assert(Index.read_card(path,"2")==_card(2))
 	assert(Index.read_card(path,"1")==_card(1) and not Index.read_card(path,"1").has("identity"))
 	assert(Index.read_card(path,"missing").is_empty())
+	# A packed page is shareable only if it is an immutable scalar dictionary.
+	var prepared := Cold.prepare_for_write(career)
+	var packed_career: Dictionary=prepared["career"]
+	var packed_path := path+".packed"
+	var packed_first := Stream.new().write_checkpoint(packed_path,packed_career)
+	assert(Codec.verify_digest(packed_path,packed_first["digest"]))
+	var packed_second := Stream.new().write_checkpoint(packed_path+".next",packed_career,packed_path,packed_first,{},true)
+	assert(bool(packed_second.get("unchanged",false)) and int(packed_second.get("reused_pages",0))==2)
+	assert(not FileAccess.file_exists(packed_path+".next"))
+	DirAccess.remove_absolute(packed_path)
 	var same := Stream.new().write_checkpoint(path+".next",career,path,first,{},true)
 	assert(bool(same.get("unchanged",false)) and not FileAccess.file_exists(path+".next"))
 	# Inserting a lexicographically intermediate page shifts offsets but not

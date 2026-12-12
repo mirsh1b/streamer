@@ -4,6 +4,7 @@ extends RefCounted
 # read the result, including after a downgrade. Frame indexes are disposable
 # process-local acceleration data, never required to load or repair a save.
 const Codec = preload("res://scripts/career_save_codec.gd")
+const Cold = preload("res://scripts/cold_match_archive.gd")
 const FRAME_CHARS := 512 * 1024
 const LARGE_ROWS := 128
 # Bound the descriptor-only staging queue for unusually large careers.
@@ -30,6 +31,10 @@ var _out_offset := Codec.HEADER_BYTES
 var _deferred: Array[Dictionary] = []
 var _previous_by_digest: Dictionary = {}
 var _page_frames: Dictionary = {}
+var _page_sources: Dictionary = {}
+var _previous_page_frames: Dictionary = {}
+var _previous_page_sources: Dictionary = {}
+var _reused_pages := 0
 
 static func eligible(career: Dictionary) -> bool:
 	for key in career:
@@ -68,6 +73,9 @@ func write_checkpoint(path: String, career: Dictionary, source_path: String = ""
 	keys.sort()
 	var first := true
 	var old_sections: Dictionary = previous.get("sections",{}) if _source!=null else {}
+	if _source!=null:
+		_previous_page_frames=previous.get("page_frames",{})
+		_previous_page_sources=previous.get("page_sources",{})
 	for key in keys:
 		if not _ok: break
 		var prefix := ("" if first else ",")+JSON.stringify(key,"",true,true)+":"
@@ -111,7 +119,7 @@ func write_checkpoint(path: String, career: Dictionary, source_path: String = ""
 	if _ok and _file==null and _allow_noop and digest==previous.get("digest",""):
 		if _source!=null: _source.close()
 		_deferred.clear()
-		return {"digest":digest,"unchanged":true,"reused_frames":_reused_frames,"encoded_frames":0,"raw_bytes":_total}
+		return {"digest":digest,"unchanged":true,"reused_frames":_reused_frames,"encoded_frames":0,"raw_bytes":_total,"reused_pages":_reused_pages}
 	# An insertion/removal/reordering can change the total digest even when
 	# every individual frame was reused. Materialize the deferred frames.
 	if _ok and _file==null: _open_output()
@@ -124,7 +132,7 @@ func write_checkpoint(path: String, career: Dictionary, source_path: String = ""
 	if _file!=null: _file.close()
 	if _source!=null: _source.close()
 	if not _ok or digest.length()!=64: return {}
-	return {"digest":digest,"sections":_sections,"frozen_archive":frozen_archive,"reused_frames":_reused_frames,"encoded_frames":_encoded_frames,"frozen_reused":_frozen_reused,"raw_bytes":_total,"page_frames":_page_frames}
+	return {"digest":digest,"sections":_sections,"frozen_archive":frozen_archive,"reused_frames":_reused_frames,"encoded_frames":_encoded_frames,"frozen_reused":_frozen_reused,"raw_bytes":_total,"page_frames":_page_frames,"page_sources":_page_sources,"reused_pages":_reused_pages}
 
 # Split large containers only at safe JSON boundaries. Unknown dictionary
 # key types and packed arrays use Godot's own serializer without conversion.
@@ -176,9 +184,24 @@ func _emit_cold_pages(pages: Dictionary) -> void:
 		_append(("" if i==0 else ",")+JSON.stringify(key,"",true,true)+":")
 		_flush()
 		var start := _section.size()
-		_append(JSON.stringify(pages[key],"",true,true))
-		_flush()
-		if _ok: _page_frames[key]=_section.slice(start)
+		var page: Variant=pages[key]
+		var sealed: bool=page is Dictionary and Cold.is_sealed_packed(page)
+		var prior: Variant=_previous_page_frames.get(key)
+		if sealed and is_same(page,_previous_page_sources.get(key)) and prior is Array and not prior.is_empty():
+			# Every byte belongs to the exact immutable packed object committed
+			# previously. No JSON serialization of this page is necessary.
+			for frame in prior:
+				if not frame is Dictionary or not _reuse(frame):
+					_ok=false
+					return
+				_frame_index+=1
+			_reused_pages+=1
+		else:
+			_append(JSON.stringify(page,"",true,true))
+			_flush()
+		if _ok:
+			_page_frames[key]=_section.slice(start)
+			if sealed: _page_sources[key]=page
 	_append("}")
 
 func _append(value: String) -> void:

@@ -117,6 +117,7 @@ func _new_career() -> Dictionary:
 
 func load_career() -> Dictionary:
 	_finish_autosave(true)
+	ColdArchive.clear_cache()
 	_frozen_prehistory={}
 	_migrate_all_combat_history_slots()
 	var selected := _recovery_source(save_path)
@@ -456,6 +457,17 @@ func _write_disk(absolute: String, career: Dictionary, frozen_archive: Dictionar
 	if not streamed.is_empty():
 		streamed["path"]=absolute
 		streamed["file_digest"]=_verified_primary_digests[absolute]
+		# The in-process trusted index is detached from the mutable career.
+		# It is valid only for this exact successfully published checkpoint.
+		var cold := ColdArchive.live_state(disk_career)
+		var primary := FileAccess.open(absolute,FileAccess.READ)
+		if primary!=null:
+			streamed["file_bytes"]=primary.get_length()
+			primary.close()
+			streamed["modified"]=FileAccess.get_modified_time(absolute)
+			if not cold.is_empty():
+				var matches: Dictionary=cold["index"]
+				streamed["page_matches"]=matches if matches.is_read_only() else matches.duplicate()
 		_stream_checkpoint_cache=streamed
 		# Non-authoritative acceleration only. A stale or missing index falls
 		# back to ordinary recovery; it cannot fail a committed career save.
@@ -472,8 +484,10 @@ func _write_disk(absolute: String, career: Dictionary, frozen_archive: Dictionar
 func read_archived_match_from_disk(match_id: String, path: String="") -> Dictionary:
 	if match_id.is_empty() or _autosave_thread.is_started() or _slot_scan_thread.is_started(): return {}
 	var absolute := ProjectSettings.globalize_path(save_path if path.is_empty() else path)
-	if not _temp_is_newer(absolute):
-		var indexed := CheckpointIndex.read_card(absolute,match_id)
+	if not _temp_is_newer(absolute) and _stream_checkpoint_cache.get("path","")==absolute and _stream_checkpoint_cache.get("modified",-1)==FileAccess.get_modified_time(absolute):
+		# Direct page reads use the trusted index from this process. A
+		# sidecar alone is never authoritative for recovery after a restart.
+		var indexed := CheckpointIndex.read_verified_card(absolute,match_id,_stream_checkpoint_cache)
 		if not indexed.is_empty(): return indexed
 	var career := _read_recoverable(absolute)
 	var archive: Variant=career.get("profile_match_archive")
@@ -536,6 +550,7 @@ func _freeze_prehistory_tree(value: Variant) -> void:
 
 # A worker owns its own immutable reference until the write joins.
 func release_runtime_prehistory(career: Dictionary) -> void:
+	ColdArchive.clear_cache()
 	if is_same(career.get("world_prehistory",{}),_frozen_prehistory):
 		_frozen_prehistory={}
 
@@ -1067,6 +1082,7 @@ func delete_slot(slot: int) -> bool:
 
 func leave_slot() -> void:
 	_finish_autosave(true)
+	ColdArchive.clear_cache()
 	_frozen_prehistory = {}
 	_stream_checkpoint_cache = {}
 	active_slot = 0

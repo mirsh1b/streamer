@@ -8,6 +8,16 @@ const FIELD := "cold_match_archive_v1"
 const VERSION := 1
 const PAGE_ROWS := 32
 const MAX_PAGE_RAW := 8 * 1024 * 1024
+# Bound decoded cache by both page count and source JSON bytes. JSON bytes
+# are a conservative workload budget, not an exact measurement of Variant RAM.
+const CACHE_MAX_PAGES := 4
+const CACHE_MAX_RAW := 4 * 1024 * 1024
+static var _cache_lock: Mutex = Mutex.new()
+static var _cache: Array[Dictionary] = []
+static var _cache_raw := 0
+static var _cache_hits := 0
+static var _cache_misses := 0
+static var _cache_epoch := 0
 
 static func _dict(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
@@ -194,7 +204,64 @@ static func apply_compaction(target: Dictionary,replacements: Dictionary) -> voi
 				target["pages"]=pages
 			pages[id]=change["after"]
 
+# Only immutable packed scalar pages may be used as cache identity keys.
+# A loaded mutable page or unknown format always takes the verified path.
+static func is_sealed_packed(page: Dictionary) -> bool:
+	return page.is_read_only() and page.size()==3 and page.has_all(["bytes","digest","zstd"]) and (page["bytes"] is int or page["bytes"] is float) and page["digest"] is String and page["zstd"] is String
+
+static func clear_cache() -> void:
+	_cache_lock.lock()
+	_cache.clear()
+	_cache_raw=0
+	_cache_hits=0
+	_cache_misses=0
+	_cache_epoch+=1
+	_cache_lock.unlock()
+
+static func cache_metrics() -> Dictionary:
+	_cache_lock.lock()
+	var result := {"pages":_cache.size(),"raw_bytes":_cache_raw,"hits":_cache_hits,"misses":_cache_misses,"limit_bytes":CACHE_MAX_RAW}
+	_cache_lock.unlock()
+	return result
+
 static func _decode_page(page: Dictionary) -> Dictionary:
+	if not is_sealed_packed(page): return _decode_page_uncached(page)
+	_cache_lock.lock()
+	for i in range(_cache.size()):
+		if is_same(_cache[i]["source"],page):
+			var item: Dictionary=_cache.pop_at(i)
+			_cache.append(item)
+			_cache_hits+=1
+			var records: Dictionary=item["records"]
+			_cache_lock.unlock()
+			return records
+	_cache_misses+=1
+	var epoch := _cache_epoch
+	_cache_lock.unlock()
+	# Decompress and hash outside the mutex. A bad page is never cached.
+	var decoded := _decode_page_uncached(page)
+	if decoded.is_empty(): return decoded
+	var count := int(page["bytes"])
+	if count>CACHE_MAX_RAW: return decoded
+	_freeze(decoded)
+	_cache_lock.lock()
+	# A slot switch can clear the cache while a worker is decoding.
+	if epoch!=_cache_epoch:
+		_cache_lock.unlock()
+		return decoded
+	for item in _cache:
+		if is_same(item["source"],page):
+			_cache_lock.unlock()
+			return decoded
+	while not _cache.is_empty() and (_cache.size()>=CACHE_MAX_PAGES or _cache_raw+count>CACHE_MAX_RAW):
+		var evicted: Dictionary=_cache.pop_front()
+		_cache_raw-=int(evicted["bytes"])
+	_cache.append({"source":page,"records":decoded,"bytes":count})
+	_cache_raw+=count
+	_cache_lock.unlock()
+	return decoded
+
+static func _decode_page_uncached(page: Dictionary) -> Dictionary:
 	if page.get("records") is Dictionary: return page["records"]
 	var count: Variant=page.get("bytes")
 	var digest: Variant=page.get("digest")
@@ -219,9 +286,9 @@ static func record_for(archive: Dictionary,id: String) -> Dictionary:
 	var page := _dict(s["pages"].get(page_id))
 	if page.is_empty(): return {}
 	var records := _decode_page(page)
-	return _dict(records.get(id))
+	return _dict(records.get(id)).duplicate(true)
 
 static func card(archive: Dictionary,id: String) -> Dictionary:
 	var row := record_for(archive,id)
 	# The returned card must not mutate a sealed page or expose private proof.
-	return _dict(row.get("card")).duplicate(true)
+	return _dict(row.get("card"))

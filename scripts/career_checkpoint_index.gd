@@ -56,6 +56,24 @@ static func _read_index(path: String) -> Dictionary:
 	if not value is Dictionary or value.get("version")!=VERSION or not _hex(value.get("digest")) or not _integer(value.get("raw_bytes")) or not _integer(value.get("file_bytes")) or not value.get("pages") is Dictionary or not value.get("matches") is Dictionary: return {}
 	return value
 
+# The live manager can supply its own trusted publication metadata, rather
+# than allowing a stale/malformed sidecar to choose which match is returned.
+static func read_verified_card(path: String,match_id: String,checkpoint: Dictionary) -> Dictionary:
+	var matches: Variant=checkpoint.get("page_matches")
+	var pages: Variant=checkpoint.get("page_frames")
+	if match_id.is_empty() or not matches is Dictionary or not pages is Dictionary: return {}
+	var page_id: Variant=matches.get(match_id)
+	if not page_id is String: return {}
+	var frames: Variant=pages.get(page_id)
+	if not frames is Array or frames.is_empty() or frames.size()>MAX_PAGE_FRAMES: return {}
+	if not _hex(checkpoint.get("digest")) or not _integer(checkpoint.get("raw_bytes")) or not _integer(checkpoint.get("file_bytes")): return {}
+	var source := FileAccess.open(path,FileAccess.READ)
+	if source==null: return {}
+	var record := _read_record_from_file(source,checkpoint,frames,match_id)
+	source.close()
+	var card: Variant=record.get("card")
+	return card if card is Dictionary else {}
+
 # Validate the bound checkpoint header and every requested frame. An older,
 # missing, damaged or oversized sidecar never authorizes a fabricated card.
 static func read_record(path: String,match_id: String) -> Dictionary:

@@ -38,7 +38,18 @@ func _run() -> void:
 	assert(manager.queue_autosave(career))
 	assert(await manager.flush_queued_saves())
 	assert(state["pages"][page_id].has("zstd") and not state["pages"][page_id].has("records"))
+	Cold.clear_cache()
 	assert(Cold.card(storage,"1")==card)
+	var first_metrics := Cold.cache_metrics()
+	assert(first_metrics["pages"]==1 and first_metrics["misses"]==1)
+	var detached := Cold.record_for(storage,"1")
+	detached["card"]["map"]="MUTATED"
+	assert(Cold.card(storage,"1")==card and Cold.cache_metrics()["hits"]>=2)
+	for id in ["33","65","97"]:
+		assert(not Cold.card(storage,id).is_empty())
+	assert(Cold.cache_metrics()["pages"]<=Cold.CACHE_MAX_PAGES and Cold.cache_metrics()["raw_bytes"]<=Cold.CACHE_MAX_RAW)
+	Cold.clear_cache()
+	assert(Cold.cache_metrics()["pages"]==0)
 	var restored := manager._read(path)
 	assert(Cold.live_state(restored)["index"].size()==99)
 	assert(Cold.card(restored["profile_match_archive"],"1")==card)
