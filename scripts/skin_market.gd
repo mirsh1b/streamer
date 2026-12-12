@@ -27,7 +27,7 @@ static func state(c: Dictionary) -> Dictionary:
 	if not s.get("own") is Array: s["own"] = []
 	if not s.get("npc") is Dictionary: s["npc"] = {}
 	if not s.get("stock") is Dictionary: s["stock"] = {}
-		s["catalog_size"] = Catalog.ITEMS.size()
+	s["catalog_size"] = Catalog.ITEMS.size()
 	if not s.get("treasury") is float and not s.get("treasury") is int: s["treasury"] = 100000000
 	if not s.get("recent") is Array: s["recent"] = []
 	if not s.get("volume") is float and not s.get("volume") is int: s["volume"] = 0
