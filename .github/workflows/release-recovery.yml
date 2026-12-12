@@ -8,7 +8,10 @@ on:
   # this watchdog also catches up the newest queued main snapshot and repairs
   # a missed Stable pointer without bypassing the Windows smoke-test gate.
   workflow_run:
-    workflows: ["Windows EXE - every patch", "Windows Stable game", "Windows launcher"]
+    # Queue maintenance has an independent schedule and can finish even
+    # when recovery's scheduled event is delayed. Recheck the latest main
+    # after it completes; recovery already deduplicates active builds.
+    workflows: ["Windows EXE - every patch", "Windows Stable game", "Windows launcher", "Build queue maintenance"]
     types: [completed]
     branches: [main]
   push:

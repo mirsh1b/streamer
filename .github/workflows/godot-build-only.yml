@@ -48,14 +48,26 @@ jobs:
       - name: Import project resources (no gameplay or test scripts)
         run: |
           set -euo pipefail
-          godot --headless --editor --path . --import
+          logs="$RUNNER_TEMP/nr-build-only-logs"
+          mkdir -p "$logs"
+          godot --headless --editor --path . --import 2>&1 | tee "$logs/import.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$logs/import.log"; then
+            echo "::error::Godot import reported script errors"
+            exit 1
+          fi
 
       - name: Export standalone PCK
         run: |
           set -euo pipefail
           dest="$RUNNER_TEMP/godot-build-only"
           mkdir -p "$dest"
-          godot --headless --path . --export-pack "Windows Desktop" "$dest/NextRound.pck"
+          logs="$RUNNER_TEMP/nr-build-only-logs"
+          mkdir -p "$logs"
+          godot --headless --path . --export-pack "Windows Desktop" "$dest/NextRound.pck" 2>&1 | tee "$logs/export.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed' "$logs/export.log"; then
+            echo "::error::Godot pack export reported errors"
+            exit 1
+          fi
           test -s "$dest/NextRound.pck"
           zip -qr "$dest/source.zip" . -x ".git/*" ".godot/*" ".import/*" "build/*"
           sha256sum "$dest/NextRound.pck" "$dest/source.zip" > "$dest/SHA256SUMS"
@@ -65,4 +77,13 @@ jobs:
           name: NextRound-Godot-4.8-build-${{ github.sha }}
           path: ${{ runner.temp }}/godot-build-only/
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Retain import and export diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-only-logs-${{ github.sha }}
+          path: ${{ runner.temp }}/nr-build-only-logs/
+          if-no-files-found: ignore
           retention-days: 7
