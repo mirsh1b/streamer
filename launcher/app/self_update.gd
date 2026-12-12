@@ -14,10 +14,10 @@ static func product_label(m: Dictionary) -> String:
 	var label_text := "v%d"%int(major)
 	var minor: Variant=m.get("product_minor")
 	if (minor is int or minor is float) and is_finite(float(minor)) and float(minor)>=0.0 and float(minor)<=999.0 and floor(float(minor))==float(minor):
-		if m.get("product_edition")!="ACCS Edition" or int(minor)!=0:
+		if not m.get("product_edition") in ["ACCS Edition","Final Beta"] or int(minor)!=0:
 			label_text+=".%d"%int(minor)
 		if m.get("product_edition")=="CUDA Edition": label_text+=" (CUDA Edition)"
-		if m.get("product_edition")=="ACCS Edition": label_text+=" - ACCS Edition"
+		if m.get("product_edition") in ["ACCS Edition","Final Beta"]: label_text+=" - "+str(m["product_edition"])
 	return label_text
 
 static func valid(m: Variant) -> bool:
@@ -85,12 +85,12 @@ static func confirm(token: String) -> void:
 	if not verified(OS.get_executable_path(),j.get("manifest",{})): return
 	U.atomic_write(confirmation(token),{"pid":OS.get_process_id(),"sha256":j["manifest"]["sha256"]})
 
-static func launch_helper(target: String, token: String, m: Dictionary) -> int:
+static func launch_helper(target: String, token: String, m: Dictionary, view: Dictionary={}) -> int:
 	if OS.get_name()!="Windows" or OS.has_feature("editor") or not U.hex(token,32) or not verified(staged(target,token),m): return -1
 	if DirAccess.make_dir_recursive_absolute(JOBS)!=OK: return -1
 	var helper_path := ProjectSettings.globalize_path(JOBS.path_join(token+".exe"))
 	if DirAccess.copy_absolute(target,helper_path)!=OK: return -1
-	var j := {"target":target,"parent":OS.get_process_id(),"old_sha":FileAccess.get_sha256(target),"manifest":m,"headless":DisplayServer.get_name()=="headless"}
+	var j := {"target":target,"parent":OS.get_process_id(),"old_sha":FileAccess.get_sha256(target),"manifest":m,"headless":DisplayServer.get_name()=="headless","view":view}
 	if not U.atomic_write(job_path(token),j):
 		DirAccess.remove_absolute(helper_path)
 		return -1

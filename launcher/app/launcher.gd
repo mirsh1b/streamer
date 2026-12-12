@@ -120,6 +120,8 @@ var self_status := ""
 var preauth_open := false
 var preauth_busy := false
 var preauth_timer: Timer
+var self_handoff_view: Dictionary={}
+var preauth_login_screen: Login
 var self_cleanup_done := false
 const DOWNLOAD_LOG := "user://downloads.log"
 var last_download_error := ""
@@ -164,24 +166,33 @@ func _ready() -> void:
 		get_tree().quit(result)
 		return
 	get_window().min_size = Vector2i(960,540)
-	get_window().title="From FACEIT to Legend — Вход"
+	get_window().title="From FACEIT to Legend — Вход в лаунчер · "+_self_product_version()
 	account_release_info=ReleaseInfo.new()
 	add_child(account_release_info)
 	account_release_info.approved_changed.connect(_approved_changed)
 	account_release_info.approved_checked.connect(_approved_tick)
 	var login_screen := Login.new()
+	preauth_login_screen=login_screen
 	login_screen.release_info=account_release_info
 	add_child(login_screen)
+	login_screen.manual_update_requested.connect(_manual_preauth_update)
 	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in args and DisplayServer.get_name()!="headless":
 		account_release_info.start_live()
 	# A replacement launcher acknowledges its own boot independently of account
 	# entry. This never grants a session or starts game traffic.
 	var boot_token_index := args.find("--confirm-launcher-update")
 	if boot_token_index>=0 and args.size()>boot_token_index+1:
+		var token:=args[boot_token_index+1]
+		_restore_self_view(token,login_screen)
 		await get_tree().process_frame
-		SelfUpdate.confirm(args[boot_token_index+1])
-		if FileAccess.file_exists(SelfUpdate.confirmation(args[boot_token_index+1])):
+		if DisplayServer.get_name()!="headless": await RenderingServer.frame_post_draw
+		SelfUpdate.confirm(token)
+		if FileAccess.file_exists(SelfUpdate.confirmation(token)):
 			SelfUpdate.clear_failed()
+			login_screen.set_launcher_status("Лаунчер успешно обновлён",Color("55d578"))
+			if DisplayServer.get_name()!="headless":
+				login_screen.modulate.a=0.72
+				login_screen.create_tween().tween_property(login_screen,"modulate:a",1.0,0.22)
 	_init_network()
 	# Editor-only existing fixture/preview paths cannot bypass an exported build.
 	var editor_fixture := OS.has_feature("editor") and OS.has_environment("NR_LAUNCHER_TEST")
@@ -202,6 +213,7 @@ func _ready() -> void:
 	if account.is_empty():
 		preauth_open=true
 		if _self_supported() and not OS.has_environment("NR_LAUNCHER_TEST") and DisplayServer.get_name()!="headless":
+			login_screen.set_manual_update_enabled(true)
 			preauth_timer=Timer.new()
 			preauth_timer.wait_time=float(SELF_CHECK_INTERVAL_MS)/1000.0
 			preauth_timer.timeout.connect(_preauth_check.bind(login_screen))
@@ -218,6 +230,7 @@ func _ready() -> void:
 			while preauth_busy: await get_tree().process_frame
 	if not account in Auth.ACCOUNTS: return
 	if is_instance_valid(preauth_timer): preauth_timer.queue_free()
+	preauth_login_screen=null
 	remove_child(login_screen)
 	login_screen.queue_free()
 	U.active_account=account
@@ -290,15 +303,48 @@ func _init_network() -> void:
 
 # Before login only the launcher pointer and its own immutable EXE can be
 # fetched here. No game settings, manifest, migration or installer are touched.
-func _preauth_check(screen: Login) -> void:
-	if not preauth_open or preauth_busy or not is_instance_valid(screen): return
+func _manual_preauth_update() -> void:
+	if is_instance_valid(preauth_login_screen):
+		await _preauth_check(preauth_login_screen,true)
+
+func _capture_self_view(account: String="") -> Dictionary:
+	if DisplayServer.get_name()=="headless": return {}
+	var window:=get_window()
+	return {"x":window.position.x,"y":window.position.y,"w":window.size.x,"h":window.size.y,"maximized":window.mode==Window.MODE_MAXIMIZED,"login":account if account in Auth.ACCOUNTS else ""}
+
+func _restore_self_view(token: String, screen: Login) -> void:
+	if not U.hex(token,32) or DisplayServer.get_name()=="headless": return
+	var job:=U.read(SelfUpdate.job_path(token))
+	var view: Variant=job.get("view",{})
+	if not view is Dictionary or view.is_empty(): return
+	var window:=get_window()
+	var saved:=Vector2i(int(view.get("x",window.position.x)),int(view.get("y",window.position.y)))
+	var requested:=Vector2i(int(view.get("w",window.size.x)),int(view.get("h",window.size.y)))
+	# Restore on a currently connected monitor; clamp if display setup changed.
+	var monitor:=window.current_screen
+	for i in range(DisplayServer.get_screen_count()):
+		if DisplayServer.screen_get_usable_rect(i).has_point(saved):
+			monitor=i
+			break
+	var area:=DisplayServer.screen_get_usable_rect(monitor)
+	if area.size.x>0 and area.size.y>0:
+		var width:=clampi(requested.x,mini(960,area.size.x),area.size.x)
+		var height:=clampi(requested.y,mini(540,area.size.y),area.size.y)
+		window.size=Vector2i(width,height)
+		window.position=Vector2i(clampi(saved.x,area.position.x,area.end.x-width),clampi(saved.y,area.position.y,area.end.y-height))
+		if bool(view.get("maximized",false)): window.mode=Window.MODE_MAXIMIZED
+	screen.restore_login(str(view.get("login","")))
+
+func _preauth_check(screen: Login, manual: bool=false) -> void:
+	if not preauth_open or preauth_busy or not is_instance_valid(screen) or not _self_supported(): return
 	preauth_busy=true
+	screen.set_manual_update_enabled(false)
 	last_self_check_ms=Time.get_ticks_msec()
 	screen.set_launcher_status("Проверка обновлений лаунчера…")
 	if not self_cleanup_done:
 		self_cleanup_done=true
 		await run_disk(Callable(SelfCleanup,"prune").bind(_self_target(),_self_number()))
-	var response: Array=await request_manifest(_release_base()+SelfUpdate.POINTER,"Проверка лаунчера до входа")
+	var response: Array=await request_manifest(_release_base()+SelfUpdate.POINTER+"?ftl_check=%d"%int(Time.get_unix_time_from_system()*1000.0),"Проверка лаунчера до входа")
 	var candidate: Variant={}
 	if int(response[0])==HTTPRequest.RESULT_SUCCESS and int(response[1])==200:
 		candidate=JSON.parse_string(response[3].get_string_from_utf8())
@@ -311,9 +357,9 @@ func _preauth_check(screen: Login) -> void:
 		screen.set_launcher_status("Нет связи · повторная проверка автоматически")
 	elif int(candidate["number"])<=_self_number():
 		screen.set_launcher_status("Лаунчер актуален · проверка каждые 5 сек.",Color("55d578"))
-	elif int(candidate["number"])==SelfUpdate.failed_number():
-		screen.set_launcher_status("Сборка не запустилась · ждём исправленную версию",Color("ffb07e"))
-	elif Time.get_ticks_msec()<self_retry_at_ms:
+	elif int(candidate["number"])==SelfUpdate.failed_number() and not manual:
+		screen.set_launcher_status("Сбой запуска · ждём новую сборку или ручную проверку",Color("ffb07e"))
+	elif Time.get_ticks_msec()<self_retry_at_ms and not manual:
 		screen.set_launcher_status("Сбой обновления · повтор после паузы",Color("ffb07e"))
 	elif screen.lock_for_launcher_update():
 		var manifest: Dictionary=candidate
@@ -327,6 +373,7 @@ func _preauth_check(screen: Login) -> void:
 		last_self_check_ms=-SELF_CHECK_INTERVAL_MS
 		screen.set_launcher_status("Новая сборка найдена · обновление после проверки входа")
 	preauth_busy=false
+	screen.set_manual_update_enabled(true)
 
 func _preauth_install(screen: Login, manifest: Dictionary) -> bool:
 	var target:=_self_target()
@@ -370,8 +417,11 @@ func _preauth_install(screen: Login, manifest: Dictionary) -> bool:
 		if fallback.get("ok",false) and int(fallback.get("code",0))==200:
 			good=(await run_disk(Callable(SelfUpdate,"verified").bind(part,manifest)))==true
 	if good:
-		screen.set_launcher_status("Обновление проверено · перезапуск…",Color("55d578"))
+		screen.set_launcher_status("Обновление проверено · переключаем версию…",Color("55d578"))
+		self_handoff_view=_capture_self_view(screen.selected_login())
+		await get_tree().process_frame
 		if _handoff_self(target,token,manifest): return true
+		self_handoff_view={}
 	DirAccess.remove_absolute(part)
 	log_download("Самообновление до входа не завершено · сборка "+str(manifest["number"])+" · SHA "+digest.left(12))
 	return false
@@ -409,18 +459,19 @@ func _self_number() -> int:
 
 func _self_version_number() -> String:
 	var version:=str(ProjectSettings.get_setting("application/config/version","1.0"))
-	return "v"+version.trim_suffix(".0") if str(ProjectSettings.get_setting("launcher/product_edition","ACCS Edition"))=="ACCS Edition" else "v"+version
+	return "v"+version.trim_suffix(".0") if str(ProjectSettings.get_setting("launcher/product_edition","Final Beta")) in ["ACCS Edition","Final Beta"] else "v"+version
 
 func _self_product_version() -> String:
 	# Product identity is independent of CI's monotonic build sequence.
-	var edition := str(ProjectSettings.get_setting("launcher/product_edition","ACCS Edition"))
-	return _self_version_number()+(" - "+edition if edition=="ACCS Edition" else (" ("+edition+")" if not edition.is_empty() else ""))
+	var edition := str(ProjectSettings.get_setting("launcher/product_edition","Final Beta"))
+	return _self_version_number()+(" - "+edition if edition in ["ACCS Edition","Final Beta"] else (" ("+edition+")" if not edition.is_empty() else ""))
 
 func _self_target() -> String:
 	return OS.get_executable_path()
 
 func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
-	if SelfUpdate.launch_helper(target,token,manifest)<=0: return false
+	var view:=self_handoff_view if not self_handoff_view.is_empty() else _capture_self_view(U.active_account)
+	if SelfUpdate.launch_helper(target,token,manifest,view)<=0: return false
 	get_tree().quit()
 	return true
 
@@ -835,7 +886,7 @@ func build() -> void:
 	self_version.mouse_filter=Control.MOUSE_FILTER_PASS
 	self_version.tooltip_text=("Контролируемый релиз" if U.active_account=="artem666" else "Автоматический канал main")+" · Версия лаунчера: "+_self_product_version()+" · Техническая сборка №%d"%_self_number()
 	var edition := panel(Rect2(1478,27,127,27),"1d3024","537b46")
-	var edition_label := label(str(ProjectSettings.get_setting("launcher/product_edition","ACCS Edition")).to_upper(),Rect2(4,1,119,25),13,Color("b8e3a0"),true,edition)
+	var edition_label := label(str(ProjectSettings.get_setting("launcher/product_edition","Final Beta")).to_upper(),Rect2(4,1,119,25),13,Color("b8e3a0"),true,edition)
 	edition_label.name="LauncherEdition"
 	edition_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	self_button = button("↻  Обновить лаунчер",Rect2(1240,56,365,40),self_action)

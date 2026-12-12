@@ -288,7 +288,7 @@ jobs:
           major, minor = m.get("product_major"), m.get("product_minor")
           if type(major) is not int or not 1 <= major <= 999 or type(minor) is not int or not 0 <= minor <= 999:
               raise SystemExit("Invalid launcher product version")
-          if m.get("product_edition", "") not in ("", "CUDA Edition", "ACCS Edition"):
+          if m.get("product_edition", "") not in ("", "CUDA Edition", "ACCS Edition", "Final Beta"):
               raise SystemExit("Unknown launcher edition")
           for name in ("NextRoundLauncher.exe", "From-FACEIT-to-Legend-Launcher.exe", "From-FACEIT-to-Legends.exe"):
               path = root / name
@@ -297,7 +297,7 @@ jobs:
                       raise SystemExit("Launcher artifact hash mismatch: " + name)
           PY
           immutable=$(python -c 'import json; print(json.load(open("dist/launcher-manifest.json"))["tag"])')
-          product=$(python -c 'import json; m=json.load(open("dist/launcher-manifest.json")); print(("v%d" % m["product_major"] if m["product_minor"]==0 else "v%d.%d" % (m["product_major"],m["product_minor"])) + " - ACCS Edition" if m.get("product_edition")=="ACCS Edition" else "v%d.%d" % (m["product_major"],m["product_minor"]) + (" (CUDA Edition)" if m.get("product_edition")=="CUDA Edition" else ""))')
+          product=$(python -c 'import json; m=json.load(open("dist/launcher-manifest.json")); print(("v%d" % m["product_major"] if m["product_minor"]==0 else "v%d.%d" % (m["product_major"],m["product_minor"])) + " - " + m["product_edition"] if m.get("product_edition") in ("ACCS Edition","Final Beta") else "v%d.%d" % (m["product_major"],m["product_minor"]) + (" (CUDA Edition)" if m.get("product_edition")=="CUDA Edition" else ""))')
           title="From FACEIT to Legend Launcher $product"
           notes="Windows x64 launcher $product. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
           if ! gh release view "$immutable" >/dev/null 2>&1; then

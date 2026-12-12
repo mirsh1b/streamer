@@ -12,7 +12,7 @@ boot_splash/bg_color=Color(0.055, 0.055, 0.065, 1)
 config/icon="res://ftl-icon.svg"
 config/windows_native_icon="res://ftl-icon.ico"
 [launcher]
-product_edition="ACCS Edition"
+product_edition="Final Beta"
 [display]
 window/size/viewport_width=1648
 window/size/viewport_height=928

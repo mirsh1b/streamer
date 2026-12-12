@@ -1,5 +1,6 @@
 extends Control
 signal authenticated(account: String)
+signal manual_update_requested
 const Auth = preload("res://account_auth.gd")
 const U = preload("res://updater.gd")
 const BuildInfo = preload("res://build_info.gd")
@@ -23,6 +24,7 @@ var refresh_versions: Button
 var loading_versions := false
 var release_info: ReleaseInfo
 var launcher_status: Label
+var manual_update: Button
 var update_locked := false
 
 func skin(bg: String, border: String, radius: int=12) -> StyleBoxFlat:
@@ -122,15 +124,31 @@ func _ready() -> void:
 	submit.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	submit.pressed.connect(_submit)
 	right.add_child(submit)
-	message=text(right,"Обновление игры начнётся только после входа.",Rect2(46,620,552,65),19,MUTED)
+	message=text(right,"Обновление игры начнётся только после входа.",Rect2(46,610,552,62),18,MUTED)
 	message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	card(right,Rect2(46,708,552,1),"303b4b","303b4b",0)
+	card(right,Rect2(46,678,552,1),"303b4b","303b4b",0)
 	var product:=str(ProjectSettings.get_setting("application/config/version","1.0")).trim_suffix(".0")
-	var edition:=str(ProjectSettings.get_setting("launcher/product_edition","ACCS Edition"))
-	text(right,"ЛАУНЧЕР v"+product+" - "+edition,Rect2(46,724,552,36),21,INK)
+	var edition:=str(ProjectSettings.get_setting("launcher/product_edition","Final Beta"))
+	var version_label:=text(right,"ЛАУНЧЕР v"+product+" - "+edition,Rect2(46,688,552,34),22,INK)
+	version_label.name="LoginLauncherVersion"
 	var build_text: String="№%d"%Build.NUMBER if Build.NUMBER>0 else "DEV"
-	text(right,"Сборка "+build_text+"  ·  Автообновление 5 сек.",Rect2(46,762,552,26),16,MUTED)
-	launcher_status=text(right,"Ожидание проверки лаунчера…",Rect2(46,791,552,32),16,MUTED)
+	text(right,"Сборка "+build_text+"  ·  Автопроверка каждые 5 сек.",Rect2(46,723,552,25),16,MUTED)
+	launcher_status=text(right,"Ожидание проверки лаунчера…",Rect2(46,750,552,27),15,MUTED)
+	launcher_status.name="LoginLauncherUpdateStatus"
+	manual_update=Button.new()
+	manual_update.name="ManualLauncherUpdate"
+	manual_update.text="↻  Обновить лаунчер вручную"
+	manual_update.position=Vector2(46,783)
+	manual_update.size=Vector2(552,42)
+	manual_update.add_theme_font_size_override("font_size",18)
+	manual_update.add_theme_stylebox_override("normal",skin("182130","46566a",8))
+	manual_update.add_theme_stylebox_override("hover",skin("253448","ff895c",8))
+	manual_update.add_theme_stylebox_override("pressed",skin("32271e","ff6527",8))
+	manual_update.add_theme_stylebox_override("disabled",skin("171c24","303b4b",8))
+	manual_update.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	manual_update.disabled=true
+	manual_update.pressed.connect(func(): manual_update_requested.emit())
+	right.add_child(manual_update)
 	login.text_changed.connect(func(_value: String): _sync_selection())
 	login.text_submitted.connect(func(_value: String): password.grab_focus())
 	password.text_submitted.connect(func(_value: String): _submit())
@@ -153,11 +171,26 @@ func _ready() -> void:
 func set_launcher_status(value: String, tint: Color=MUTED) -> void:
 	if is_instance_valid(launcher_status):
 		launcher_status.text=value
+		launcher_status.tooltip_text=value
+		launcher_status.mouse_filter=Control.MOUSE_FILTER_PASS
 		launcher_status.add_theme_color_override("font_color",tint)
+
+func set_manual_update_enabled(enabled: bool) -> void:
+	if is_instance_valid(manual_update): manual_update.disabled=not enabled or update_locked
+
+func selected_login() -> String:
+	return login.text.strip_edges().to_lower()
+
+func restore_login(account: String) -> void:
+	if account in Auth.ACCOUNTS:
+		login.text=account
+		_sync_selection()
+		password.grab_focus.call_deferred()
 
 func lock_for_launcher_update() -> bool:
 	if update_locked or worker!=null or not login.editable or submit.disabled: return false
 	update_locked=true
+	set_manual_update_enabled(false)
 	submit.disabled=true
 	login.editable=false
 	password.editable=false
