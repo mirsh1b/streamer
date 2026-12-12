@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Derive device functions from the current CPU source; fail closed on ABI drift."""
+import re
+import sys
+from pathlib import Path
+
+def section(s, a, b):
+    if s.count(a) != 1 or s.count(b) != 1:
+        raise SystemExit(f"CUDA source anchor changed: {a} / {b}")
+    x = s.index(a)
+    y = s.index(b, x)
+    return s[x:y]
+
+def main():
+    source, output = map(Path, sys.argv[1:])
+    face = (source / "native_round.cpp").read_text(encoding="utf-8")
+    dm = (source / "dm_combat.inc").read_text(encoding="utf-8")
+    constants = section(face, "constexpr int HEADER=", "struct RoundRng {")
+    if "HEADER=114, STRIDE=82" not in constants or "ROUND_TRACE_MAX_VALUES=384" not in constants:
+        raise SystemExit("FACEIT ABI changed")
+    helpers = section(face, "bool approx_one(", "// Each duel resolves one elimination.")
+    trace = section(face, "struct RoundTrace {", "void simulate(")
+    combat = section(face, "void simulate(", '#include "trace_validation.inc"')
+    dm_body = section(dm, "namespace nr_dm {", "void call_dm_slice(")
+    if "MAX_N=64, ROW=8, OUT=5, HEAD=4" not in dm_body:
+        raise SystemExit("DM ABI changed")
+    # Keep validation on host: use the same bounds and input predicates as CPU.
+    helpers = helpers.replace("nr_cpu::bounded(p,static_cast<size_t>(n),1e9)", "bounded(p,static_cast<size_t>(n),1e9)")
+    dm_body = dm_body.replace("constexpr double ODDS", "__device__ __constant__ double ODDS").replace("constexpr double WEIGHTS", "__device__ __constant__ double WEIGHTS")
+    s = constants + helpers + trace + combat + dm_body
+    # std::array and algorithms are not guaranteed device-callable in MSVC/libstdc++.
+    s = s.replace("std::array", "LocalArray").replace("std::clamp", "clamp_value").replace("std::max", "max_value").replace("std::min", "min_value")
+    s = s.replace("std::abs", "fabs").replace("std::exp", "exp").replace("std::isfinite", "isfinite").replace("std::copy_n", "copy_values").replace("std::fill_n", "fill_values")
+    s = s.replace("std::upper_bound", "upper_bound_values").replace("std::numeric_limits<double>::infinity()", "CUDART_INF")
+    for signature in ("bool has(", "void remove(", "bool approx_one(", "int pick(", "double duel(", "double power(", "void event(", "void simulate(", "double lerp(", "double chance(", "int upper(", "void simulate_slice("):
+        if s.count(signature) != 1:
+            raise SystemExit(f"CUDA function anchor changed: {signature}")
+        s = s.replace(signature, "__device__ " + signature)
+    # Host validation functions intentionally stay host-only.
+    output.write_text("// Generated; do not edit. CPU combat sources are authoritative.\n" + s, encoding="utf-8")
+
+if __name__ == "__main__":
+    main()
