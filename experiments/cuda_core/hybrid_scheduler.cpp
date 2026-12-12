@@ -23,6 +23,8 @@ constexpr auto DEADLINE=std::chrono::milliseconds(35);
 constexpr auto SHADOW_MAX_AGE=std::chrono::milliseconds(250);
 constexpr size_t SHADOW_QUEUE_LIMIT=MAX_QUEUE-MAX_BATCH;
 constexpr int MIN_BATCH[2]={8,4};
+// FACEIT: seven models + mixed; DM: event tier x roster tier x ranked.
+constexpr int PROFILE_COUNT=32;
 
 int configured_mode(){
     const char* mode=std::getenv("NR_CUDA_MODE");
@@ -49,10 +51,10 @@ struct Counters {
     bool quarantine=false;
     uint64_t wave_attempts=0;
     // Separate exact packet sizes and the two admission paths.
-    std::array<std::array<Timing,MAX_BATCH+1>,2> by_size{};
+    std::array<std::array<std::array<Timing,MAX_BATCH+1>,PROFILE_COUNT>,2> by_size{};
 };
 struct Job {
-    int kind=0;
+    int kind=0,profile=0;
     bool shadow=false;
     std::vector<double> input,reference,result;
     uint64_t state=0,ref_state=0,next=0,cpu_us=0,wave=0;
@@ -83,7 +85,27 @@ bool admissible(int kind,const double* input,int len){
     if(!input||!valid_input(kind,len))return false;
     // Capacity guard applies only to the accelerator; exact CPU simulation
     // is still mandatory for a large slice. Never launch an unbounded kernel.
-    return kind==0||(std::isfinite(input[1])&&input[1]>=1&&input[1]<=DM_JOB_EVENTS&&std::floor(input[1])==input[1]);
+    if(kind==0)return std::isfinite(input[0])&&input[0]>=1&&input[0]<=7&&std::floor(input[0])==input[0];
+    return std::isfinite(input[0])&&input[0]>=2&&input[0]<=64&&std::floor(input[0])==input[0]&&
+           len==4+8*int(input[0])&&(input[3]==0||input[3]==1)&&
+           std::isfinite(input[1])&&input[1]>=1&&input[1]<=DM_JOB_EVENTS&&std::floor(input[1])==input[1];
+}
+int workload_profile(int kind,const double* input){
+    if(kind==0)return int(input[0])-1;
+    const int events=int(input[1]), roster=int(input[0]);
+    const int e=events<=256?0:events<=1024?1:events<=4096?2:3;
+    const int n=roster<=8?0:roster<=16?1:roster<=32?2:3;
+    return e*8+n*2+int(input[3]);
+}
+int combine_profile(int kind,int a,int b){
+    if(kind==0)return a==b?a:7;
+    // Keep the largest event and roster classes, plus ranked if present.
+    return std::max(a/8,b/8)*8+std::max((a%8)/2,(b%8)/2)*2+std::max(a%2,b%2);
+}
+int batch_profile(const std::vector<JobPtr>& jobs){
+    int profile=jobs.front()->profile;
+    for(const auto& j:jobs)profile=combine_profile(j->kind,profile,j->profile);
+    return profile;
 }
 bool valid_output(int kind,int len){
     return kind==0?len>=13&&len<=FACE_OUT&&(len-6)%7==0:
@@ -126,19 +148,19 @@ class Scheduler {
     bool enqueue(const JobPtr& j){return enqueue_many({j});}
     // Always compare at the actual batch size. Conservative CPU estimate
     // includes independent workers; a large sequential CPU sum is not fair.
-    bool profitable(int kind,int count,bool ready_wave) const {
+    bool profitable(int kind,int count,bool ready_wave,int profile) const {
         const auto& c=stats_[kind];
-        const auto& t=c.by_size[ready_wave?1:0][count];
+        const auto& t=c.by_size[ready_wave?1:0][profile][count];
         const int minimum=kind==1&&ready_wave?2:MIN_BATCH[kind];
         if(count<minimum||t.samples<4||c.matched<MIN_PARITY||c.quarantine)return false;
         const double cpu=t.cpu_us*std::ceil(double(count)/double(cpu_workers_));
         const double collection=ready_wave?0.0:double(std::chrono::duration_cast<Micros>(COLLECT).count());
         return t.gpu_us+std::max(collection,t.queue_us)<cpu*0.85;
     }
-    bool can_offer(int kind,bool ready_wave=false) const{
+    bool can_offer(int kind,int profile,bool ready_wave=false) const{
         const auto& c=stats_[kind];
         if(mode_!=2||stopping_||unavailable_||pressure_||c.quarantine||c.matched<MIN_PARITY)return false;
-        for(int i=kind==1&&ready_wave?2:MIN_BATCH[kind];i<=MAX_BATCH;++i)if(profitable(kind,i,ready_wave))return true;
+        for(int i=kind==1&&ready_wave?2:MIN_BATCH[kind];i<=MAX_BATCH;++i)if(profitable(kind,i,ready_wave,profile))return true;
         return false;
     }
     static void complete(const JobPtr&j,bool ok,const double*p=nullptr,int len=0,uint64_t state=0){
@@ -156,12 +178,13 @@ class Scheduler {
         if(batch.empty())return;
         const int kind=batch.front()->kind,n=int(batch.size());
         const bool shadow=batch.front()->shadow,ready_wave=batch.front()->wave!=0;
+        const int profile=batch_profile(batch);
         // A renderer-pressure event may arrive during the collection window.
         bool permitted=false;
         {
             std::lock_guard<std::mutex> g(lock_);
             permitted=!stopping_&&!unavailable_&&!pressure_&&!stats_[kind].quarantine&&
-                      (shadow||profitable(kind,n,ready_wave));
+                      (shadow||profitable(kind,n,ready_wave,profile));
             if(!permitted&&shadow)stats_[kind].dropped+=batch.size();
         }
         if(!permitted){reject(batch);return;}
@@ -174,7 +197,7 @@ class Scheduler {
             bool late=false;
             {
                 std::lock_guard<std::mutex> g(lock_);
-                const auto& timing=stats_[kind].by_size[ready_wave?1:0][n];
+                const auto& timing=stats_[kind].by_size[ready_wave?1:0][profile][n];
                 const double deadline_us=double(std::chrono::duration_cast<Micros>(DEADLINE).count());
                 late=queue_us+timing.gpu_us>=deadline_us;
             }
@@ -222,14 +245,14 @@ class Scheduler {
                 c.matched+=equal;c.mismatch+=mismatch;
                 if(mismatch)c.quarantine=true;
                 if(consistent&&!mismatch){
-                    auto& t=c.by_size[ready_wave?1:0][n];
+                    auto& t=c.by_size[ready_wave?1:0][profile][n];
                     t.cpu_us=ewma(t.cpu_us,sum_cpu/n);t.gpu_us=ewma(t.gpu_us,gpu_us);
                     t.queue_us=ewma(t.queue_us,queue_us);++t.samples;
                     c.cpu_mean=ewma(c.cpu_mean,sum_cpu/n);
                 }
             }
             if(!shadow&&consistent){
-                auto& t=c.by_size[ready_wave?1:0][n];
+                auto& t=c.by_size[ready_wave?1:0][profile][n];
                 t.gpu_us=ewma(t.gpu_us,gpu_us);t.queue_us=ewma(t.queue_us,queue_us);
             }
             // If renderer pressure or a shutdown arrived meanwhile, do not
@@ -282,10 +305,12 @@ class Scheduler {
                     const auto chosen=first==queue_.end()?queue_.front():*first;
                     const int kind=chosen->kind;const bool shadow=chosen->shadow;
                     const uint64_t wave=chosen->wave;
+                    const int profile=chosen->profile;
                     int dm_events=0;
                     auto gather=[&]{
                         for(auto it=queue_.begin();it!=queue_.end()&&batch.size()<MAX_BATCH;){
-                            if((*it)->kind==kind&&(*it)->shadow==shadow&&(*it)->wave==wave){
+                            if((*it)->kind==kind&&(*it)->shadow==shadow&&(*it)->wave==wave&&
+                               (wave!=0||(*it)->profile==profile)){
                                 const int events=kind==1?int((*it)->input[1]):0;
                                 if(dm_events+events>DM_BATCH_EVENTS){++it;continue;}
                                 dm_events+=events;batch.push_back(*it);it=queue_.erase(it);
@@ -346,7 +371,7 @@ public:
     }
     int observe(int kind,const double*input,int len,uint64_t state,const double*ref,int ref_len,uint64_t next,uint64_t cpu_us){
         if(mode_==0||!ref||!admissible(kind,input,len)||!valid_output(kind,ref_len))return 0;
-        auto j=std::make_shared<Job>();j->kind=kind;j->shadow=true;
+        auto j=std::make_shared<Job>();j->kind=kind;j->shadow=true;j->profile=workload_profile(kind,input);
         j->input.assign(input,input+len);j->reference.assign(ref,ref+ref_len);
         j->state=state;j->ref_state=next;j->cpu_us=std::max(uint64_t(1),cpu_us);
         std::lock_guard<std::mutex> g(lock_);
@@ -360,8 +385,8 @@ public:
             std::lock_guard<std::mutex> g(lock_);
             ++stats_[kind].offered;
             // Periodic CPU reference sample even after qualification.
-            if(!can_offer(kind)||stats_[kind].offered%32==0){++stats_[kind].fallback;return 0;}
-            j=std::make_shared<Job>();j->kind=kind;j->input.assign(input,input+len);j->state=state;
+            if(!can_offer(kind,workload_profile(kind,input))||stats_[kind].offered%32==0){++stats_[kind].fallback;return 0;}
+            j=std::make_shared<Job>();j->kind=kind;j->profile=workload_profile(kind,input);j->input.assign(input,input+len);j->state=state;
             j->result.reserve(kind==0?FACE_OUT:DM_OUT);
             if(!enqueue(j)){++stats_[kind].fallback;return 0;}
         }
@@ -391,7 +416,7 @@ public:
         for(int i=0;i<count;++i){
             const double*p=input+size_t(i)*in_stride,*r=refs+size_t(i)*out_stride;
             if(!admissible(kind,p,lengths[i])||!valid_output(kind,ref_lengths[i]))return 0;
-            auto j=std::make_shared<Job>();j->kind=kind;j->shadow=true;
+            auto j=std::make_shared<Job>();j->kind=kind;j->shadow=true;j->profile=workload_profile(kind,p);
             j->input.assign(p,p+lengths[i]);j->reference.assign(r,r+ref_lengths[i]);
             j->state=states[i];j->ref_state=ref_states[i];j->cpu_us=std::max(uint64_t(1),cpu_us[i]);
             jobs.push_back(std::move(j));
@@ -411,21 +436,23 @@ public:
         std::fill_n(out_lengths,count,0);
         if(mode_!=2)return 0;
         const int in_stride=kind==0?FACE_IN:DM_IN,out_stride=kind==0?FACE_OUT:DM_OUT;
-        int dm_events=0;
+        int dm_events=0,profile=0;
         for(int i=0;i<count;++i){
             const double*p=input+size_t(i)*in_stride;
             if(!admissible(kind,p,lengths[i]))return 0;
+            const int current=workload_profile(kind,p);
+            profile=i==0?current:combine_profile(kind,profile,current);
             if(kind==1){dm_events+=int(p[1]);if(dm_events>DM_BATCH_EVENTS)return 0;}
         }
         std::vector<JobPtr> jobs;jobs.reserve(count);
         {
             std::lock_guard<std::mutex> g(lock_);
             auto& c=stats_[kind];c.offered+=count;++c.wave_attempts;
-            if(!can_offer(kind,true)||!profitable(kind,count,true)||c.wave_attempts%8==0){c.fallback+=count;return 0;}
+            if(!can_offer(kind,profile,true)||!profitable(kind,count,true,profile)||c.wave_attempts%8==0){c.fallback+=count;return 0;}
             const uint64_t wave=next_wave_++;
             for(int i=0;i<count;++i){
                 const double*p=input+size_t(i)*in_stride;
-                auto j=std::make_shared<Job>();j->kind=kind;j->input.assign(p,p+lengths[i]);j->state=states[i];j->wave=wave;
+                auto j=std::make_shared<Job>();j->kind=kind;j->profile=workload_profile(kind,p);j->input.assign(p,p+lengths[i]);j->state=states[i];j->wave=wave;
                 j->result.reserve(out_stride);
                 jobs.push_back(std::move(j));
             }
