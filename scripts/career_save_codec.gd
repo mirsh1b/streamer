@@ -38,14 +38,16 @@ static func read_text(path: String) -> String:
 # NRZ2 container. Parse complete sections instead of materializing a
 # world-sized UTF-32 String. No format change, no skipped fields.
 # Older NRZ2, NRZ1 and plain JSON always have the original fallback.
-static func read_dictionary(path: String) -> Dictionary:
-	var streamed:=_read_sectioned_dictionary(path)
+static func read_dictionary(path: String,identity_only: bool=false) -> Dictionary:
+	var streamed:=_read_sectioned_dictionary(path,identity_only)
 	if not streamed.is_empty(): return streamed
 	var serialized:=read_text(path)
 	if serialized.is_empty(): return {}
 	var parser:=JSON.new()
 	if parser.parse(serialized)!=OK or not parser.data is Dictionary: return {}
-	return parser.data
+	var parsed: Dictionary=parser.data
+	if identity_only: return {"player_name":parsed.get("player_name"),"elo":parsed.get("elo")}
+	return parsed
 
 # Only a successfully parsed complete object fragment can delimit a section.
 # The byte prefix is a hint, never a trusted JSON boundary. Original writers
@@ -56,7 +58,27 @@ static func _parse_fragment(bytes: PackedByteArray) -> Dictionary:
 	if parser.parse(bytes.get_string_from_utf8())!=OK or not parser.data is Dictionary: return {}
 	return parser.data
 
-static func _read_sectioned_dictionary(path: String) -> Dictionary:
+# Writer sorts top-level ASCII keys. Cold-page boundaries also begin with
+# commas, but must not trigger repeated parses of the whole match archive.
+# Unknown keys/legacy framing retain the compatible full-reader fallback.
+static func _frame_field(block: PackedByteArray,quote: int) -> String:
+	if block.size()<=quote+2 or block[quote]!=34: return ""
+	for i in range(quote+1,mini(block.size()-1,quote+160)):
+		var ch:=int(block[i])
+		if ch==34:
+			return block.slice(quote+1,i).get_string_from_ascii() if block[i+1]==58 else ""
+		if not ((ch>=48 and ch<=57) or (ch>=65 and ch<=90) or (ch>=97 and ch<=122) or ch==95): return ""
+	return ""
+
+static func _take_fragment(section: Dictionary,key: String,seen: Dictionary,result: Dictionary,identity_only: bool) -> bool:
+	# A split is accepted only if it yields precisely the intended field.
+	# Ambiguous or unexpected framing is parsed by the legacy reader instead.
+	if key.is_empty() or section.size()!=1 or not section.has(key) or seen.has(key): return false
+	seen[key]=true
+	if not identity_only or key in ["player_name","elo"]: result[key]=section[key]
+	return true
+
+static func _read_sectioned_dictionary(path: String,identity_only: bool=false) -> Dictionary:
 	var file:=FileAccess.open(path,FileAccess.READ)
 	if file==null: return {}
 	if file.get_length()<=HEADER_BYTES or file.get_buffer(4).get_string_from_ascii()!=CHUNK_MAGIC: return {}
@@ -67,6 +89,8 @@ static func _read_sectioned_dictionary(path: String) -> Dictionary:
 	if ctx.start(HashingContext.HASH_SHA256)!=OK: return {}
 	var remaining:=total
 	var result: Dictionary={}
+	var seen: Dictionary={}
+	var current_key: String=""
 	var part:=PackedByteArray()
 	var first:=true
 	var closed:=false
@@ -96,32 +120,31 @@ static func _read_sectioned_dictionary(path: String) -> Dictionary:
 			if count!=1 or block[0]!=125: return {}
 			part.append(125)
 			var tail:=_parse_fragment(part)
-			if tail.is_empty(): return {}
-			for key in tail:
-				if result.has(key): return {}
-				result[key]=tail[key]
+			if not _take_fragment(tail,current_key,seen,result,identity_only): return {}
 			closed=true
 			break
-		# Section boundaries have a comma followed by a key. The short-frame
-		# hint avoids trying to parse large partial sections repeatedly.
-		# Special cold-page frames can also match: parse success is mandatory.
+		if part.size()==1:
+			current_key=_frame_field(block,0)
+			if current_key.is_empty(): return {}
+		# Top-level sections are emitted in increasing key order. The
+		# short-frame hint and key order exclude ordinary archive subpages.
 		if part.size()>1 and previous_size<512*1024 and count>2 and block[0]==44 and block[1]==34:
-			part.append(125)
-			var section:=_parse_fragment(part)
-			part.resize(part.size()-1)
-			if not section.is_empty():
-				for key in section:
-					if result.has(key): return {}
-					result[key]=section[key]
-				part=PackedByteArray()
-				part.append(123)
-				part.append_array(block.slice(1))
-				previous_size=count
-				failed_boundaries=0
-				continue
-			failed_boundaries+=1
-			# Bound speculative work on unknown future/legacy framing.
-			if failed_boundaries>64: return {}
+			var next_key:=_frame_field(block,1)
+			if not next_key.is_empty() and next_key>current_key:
+				part.append(125)
+				var section:=_parse_fragment(part)
+				part.resize(part.size()-1)
+				if not section.is_empty():
+					if not _take_fragment(section,current_key,seen,result,identity_only): return {}
+					part=PackedByteArray()
+					part.append(123)
+					part.append_array(block.slice(1))
+					current_key=next_key
+					previous_size=count
+					failed_boundaries=0
+					continue
+				failed_boundaries+=1
+				if failed_boundaries>8: return {}
 		part.append_array(block)
 		previous_size=count
 	if not closed or file.get_position()!=file.get_length() or ctx.finish().hex_encode()!=digest: return {}

@@ -62,6 +62,13 @@ func _read(path: String) -> Dictionary:
 	return parsed if _readable(parsed) else {}
 
 
+# When only a recovery/backup validity decision is needed, validate every
+# JSON fragment and the full digest but retain just the required identity.
+# This avoids holding a second decoded world beside the active career.
+func _checkpoint_readable(path: String) -> bool:
+	if not FileAccess.file_exists(path): return false
+	return _readable(Codec.read_dictionary(path,true))
+
 func _parse_save(serialized: String) -> Dictionary:
 	if serialized.is_empty():
 		return {}
@@ -475,7 +482,7 @@ func _compact_roster_backups_after_load(path: String,source: String,source_diges
 	var protected_digest: String=""
 	for candidate in candidates:
 		var digest:=FileAccess.get_sha256(candidate)
-		if digest.length()!=64 or _read(candidate).is_empty() or FileAccess.get_sha256(candidate)!=digest: continue
+		if digest.length()!=64 or not _checkpoint_readable(candidate) or FileAccess.get_sha256(candidate)!=digest: continue
 		if candidate!=latest and not _backup_before_roster(absolute,candidate,digest): return
 		protected_digest=digest
 		break
@@ -504,7 +511,7 @@ func _backup_before_migration(path: String, backup_suffix: String, source: Strin
 	var absolute := ProjectSettings.globalize_path(path)
 	var backup := absolute + backup_suffix
 	if FileAccess.file_exists(backup):
-		return not _read(backup).is_empty()
+		return _checkpoint_readable(backup)
 	# Normal loading already parsed the exact source. Standalone callers still
 	# resolve and validate it here. Do not parse the full world for every backup.
 	if source.is_empty():
@@ -553,10 +560,10 @@ func _write_disk(absolute: String, career: Dictionary, frozen_archive: Dictionar
 		if primary_valid:
 			verified_primary_digest=known
 		else:
-			primary_valid = not _read(absolute).is_empty()
+			primary_valid = _checkpoint_readable(absolute)
 	# Do not overwrite a newer verified interrupted write with a fresh temp.
 	# Keep it as a fallback even if the next checkpoint fails before commit.
-	if (not primary_valid or _temp_is_newer(absolute)) and not _read(temp).is_empty():
+	if (not primary_valid or _temp_is_newer(absolute)) and _checkpoint_readable(temp):
 		if primary_valid:
 			# Preserve the original plain JSON before promoting a compressed
 			# interrupted checkpoint. After promotion the normal compatibility
