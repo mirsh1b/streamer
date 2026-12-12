@@ -6326,6 +6326,8 @@ func _mark_live_page_refresh() -> void:
 
 func _live_page_safe() -> bool:
 	if not _can_refresh_page() or not is_instance_valid(page_container): return false
+	# Do not replace an in-progress budgeted directory with another refresh.
+	if active_page in ["SCENE","CLUBS"] and get_tree().has_group("hltv_building"): return false
 	if (is_instance_valid(exit_dialog) and exit_dialog.visible) or (is_instance_valid(menu_return_confirmation) and menu_return_confirmation.visible): return false
 	for child in get_children():
 		if child is CareerModal and child.visible: return false

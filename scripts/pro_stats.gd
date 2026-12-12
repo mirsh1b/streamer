@@ -131,7 +131,9 @@ static func rankings(maps: Array,minimum: int = 1,query: String = "",sort_key: S
 			var tag := str(m["a"] if int(p[SIDE]) == 0 else m["b"])
 			if not team_filter.is_empty() and tag != team_filter:
 				continue
-			var t: Dictionary = totals.get(id,{"id":id,"name":str(p[NAME]),"teams":{},"maps":0,"rounds":0,"kills":0,"deaths":0,"assists":0,"damage":0,"hs":0,"kas":0,"rating_sum":0.0,"wins":0})
+			if not totals.has(id):
+				totals[id]={"id":id,"name":str(p[NAME]),"teams":{},"maps":0,"rounds":0,"kills":0,"deaths":0,"assists":0,"damage":0,"hs":0,"kas":0,"rating_sum":0.0,"wins":0}
+			var t: Dictionary=totals[id]
 			t["name"] = str(p[NAME])
 			t["teams"][tag] = true
 			t["maps"] += 1
@@ -144,7 +146,6 @@ static func rankings(maps: Array,minimum: int = 1,query: String = "",sort_key: S
 			t["kas"] += int(p[KAST])
 			t["rating_sum"] += float(p[RATING])
 			t["wins"] += int((int(p[SIDE])==0)==(int(m["score_a"])>int(m["score_b"])))
-			totals[id] = t
 	var result: Array = []
 	for t in totals.values():
 		t["avg_kills"] = float(t["kills"])/maxf(1.0,float(t["maps"]))
@@ -194,7 +195,9 @@ static func groups(maps: Array,key: String) -> Array:
 	for m in maps:
 		var tags: Array = [m["a"],m["b"]] if key == "team" else [m["event"]]
 		for tag in tags:
-			var p: Dictionary = entries.get(str(tag),{"name":str(tag),"maps":0,"wins":0,"last_day":0,"rounds":0,"players":{}})
+			var key_name := str(tag)
+			if not entries.has(key_name): entries[key_name]={"name":key_name,"maps":0,"wins":0,"last_day":0,"rounds":0,"players":{}}
+			var p: Dictionary=entries[key_name]
 			p["maps"] += 1
 			p["rounds"] += int(m["rounds"])
 			p["last_day"] = maxi(int(p["last_day"]),int(m["day"]))
@@ -203,7 +206,6 @@ static func groups(maps: Array,key: String) -> Array:
 			for row in m["rows"]:
 				if key != "team" or (m["a"] if int(row[SIDE])==0 else m["b"])==tag:
 					p["players"][str(row[ID])] = true
-			entries[str(tag)] = p
 	var out: Array = entries.values()
 	out.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if int(a["last_day"]) != int(b["last_day"]):

@@ -78,15 +78,33 @@ static func valid_maps(c: Dictionary) -> Array:
 		if not metadata_ok or m["a"].is_empty() or m["b"].is_empty() or m["a"]==m["b"]: continue
 		var rows := _array(m.get("rows"))
 		if rows.size()!=10: continue
-		var board: Array=[]
+		# Validate the compact archival rows directly, using exactly the same
+		# person, side, numeric and duplicate constraints as board_valid.
+		# Avoid constructing 10 transient dictionaries for every official map.
+		var seen := {}
+		var side_a := 0
+		var valid := true
 		for p in rows:
-			if not p is Array or p.size()<11 or not p[1] is String or not p[10] is String: break
-			var numbers_ok := true
+			if not p is Array or p.size()<11 or not p[1] is String or not p[10] is String:
+				valid=false
+				break
+			var id: Variant=p[0]
+			var side: Variant=p[2]
+			var rating: Variant=p[9]
+			if not Evidence.person_id(id) or seen.has(id) or not _int(side) or (int(side)!=0 and int(side)!=1):
+				valid=false
+				break
+			if not (rating is int or rating is float) or not is_finite(float(rating)) or float(rating)<0.0:
+				valid=false
+				break
 			for i in range(3,9):
-				if not _int(p[i]) or float(p[i])<0.0: numbers_ok=false
-			if not numbers_ok: break
-			board.append({"id":p[0],"team":p[2],"rating":p[9]})
-		if Evidence.board_valid(board): out.append(m)
+				if not _int(p[i]) or float(p[i])<0.0:
+					valid=false
+					break
+			if not valid: break
+			seen[id]=true
+			if int(side)==0: side_a+=1
+		if valid and side_a==5: out.append(m)
 	return out
 
 static func build(c: Dictionary,id: String) -> Dictionary:

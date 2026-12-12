@@ -29,6 +29,8 @@ const PER_PAGE := 20
 const CARD_PAGE := 6
 const RANK_PAGE := 30
 const RAIL_WIDTH := 280.0
+const ROW_BUDGET_USEC := 2000
+const ROW_BATCH_LIMIT := 3
 const SORT_KEYS := ["rank","rating","wins","titles","name"]
 
 static func block(parent: Control, fill: Color, padding: int=8) -> VBoxContainer:
@@ -482,7 +484,11 @@ static func _rank_row(ui,parent: Control,team: Dictionary,wide: bool,alternate: 
 		_rank_cell(ui,row,"Трофеи" if header else str(int(team.get("titles",0))),68,D.GOLD if not header else MUTED,header)
 
 static func _render(ui,list: VBoxContainer,teams: Array,ranks: Dictionary,state: Dictionary,counter: Label,previous: Button,next: Button) -> void:
+	# A detached/old list owns no live row jobs. Search/sort cancel the old timer.
+	if list.is_in_group("hltv_building"): list.remove_from_group("hltv_building")
+	list.custom_minimum_size.y=0.0
 	for child in list.get_children():
+		if child is Timer: child.stop()
 		list.remove_child(child)
 		child.queue_free()
 	var query := str(state.get("query","")).strip_edges().to_lower()
@@ -530,18 +536,60 @@ static func _render(ui,list: VBoxContainer,teams: Array,ranks: Dictionary,state:
 		var legend := block(list,HEADER,4)
 		var guide := text(ui,legend,"МЕСТО / КЛУБ / ОЧКИ  ·  FACEIT: уровень и ELO  ·  K/D: убийства/смерти  ·  ADR: урон/раунд  ·  AVG: убийства/карта  ·  RTG: рейтинг",11,INK,true)
 		guide.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	for i in range(first,mini(first+page_size,filtered.size())):
-		var team: Dictionary=filtered[i]
-		var rank: Dictionary=ranks.get(str(team.get("tag","")),{})
-		if ranking:
-			_rank_row(ui,list,team,wide,i%2==1)
-		elif compact:
-			compact_club_row(ui,list,team,rank,contract,index,i%2==1,context)
-		else:
-			_club_row(ui,list,team,rank,contract,i%2==1,context)
 	if filtered.is_empty():
 		var empty := block(list,DARK)
 		text(ui,empty,"Команды не найдены" if not query.is_empty() else "Нет команд в этой категории",14,MUTED)
+		state.erase("_render_height")
+		return
+	# Keep the old vertical extent while a clock refresh streams the same page.
+	# This preserves the user's scroll position, even before the last row exists.
+	var height_key := [page,query,tier,sort_key,compact,ranking]
+	if bool(ui.get("live_page_refreshing")) and state.get("_height_key",[])==height_key:
+		list.custom_minimum_size.y=float(state.get("_render_height",0.0))
+	var job := {"cursor":first,"end":mini(first+page_size,filtered.size()),"teams":filtered,"ranks":ranks,"ranking":ranking,"compact":compact,"wide":wide,"contract":contract,"index":index,"context":context,"height_key":height_key}
+	# A frame-local budget, not a reduction in page size. All rows remain clickable.
+	# Keep construction synchronous when used in an unattached editor preview.
+	if not list.is_inside_tree():
+		while int(job["cursor"])<int(job["end"]):
+			_append_rows(ui,list,job)
+		return
+	list.add_to_group("hltv_building")
+	var timer := Timer.new()
+	timer.name="HLTVRowBudget"
+	timer.wait_time=0.001
+	timer.one_shot=false
+	list.add_child(timer)
+	timer.timeout.connect(_row_tick.bind(ui,list,job,state,timer))
+	_row_tick(ui,list,job,state,timer)
+	if not timer.is_queued_for_deletion(): timer.start()
+
+static func _append_rows(ui,list: VBoxContainer,job: Dictionary) -> void:
+	var started := Time.get_ticks_usec()
+	var count := 0
+	while int(job["cursor"])<int(job["end"]):
+		var i := int(job["cursor"])
+		var team: Dictionary=job["teams"][i]
+		var rank: Dictionary=job["ranks"].get(str(team.get("tag","")),{})
+		if bool(job["ranking"]):
+			_rank_row(ui,list,team,bool(job["wide"]),i%2==1)
+		elif bool(job["compact"]):
+			compact_club_row(ui,list,team,rank,job["contract"],job["index"],i%2==1,job["context"])
+		else:
+			_club_row(ui,list,team,rank,job["contract"],i%2==1,job["context"])
+		job["cursor"]=i+1
+		count+=1
+		if count>=ROW_BATCH_LIMIT or Time.get_ticks_usec()-started>=ROW_BUDGET_USEC: break
+
+static func _row_tick(ui,list: VBoxContainer,job: Dictionary,state: Dictionary,timer: Timer) -> void:
+	if not is_instance_valid(list) or not list.is_inside_tree() or not is_instance_valid(timer) or timer.is_queued_for_deletion(): return
+	_append_rows(ui,list,job)
+	if int(job["cursor"])<int(job["end"]): return
+	timer.stop()
+	list.remove_from_group("hltv_building")
+	list.custom_minimum_size.y=0.0
+	state["_height_key"]=job["height_key"]
+	state["_render_height"]=list.get_combined_minimum_size().y
+	timer.queue_free()
 
 static func _query_changed(query: String,ui,list: VBoxContainer,teams: Array,ranks: Dictionary,state: Dictionary,counter: Label,previous: Button,next: Button) -> void:
 	state["query"]=query
