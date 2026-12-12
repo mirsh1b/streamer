@@ -945,7 +945,15 @@ static func duel_result(session: Dictionary) -> Dictionary:
 	if not duel_finished(session): return {}
 	var score: Array = session.get("score",[])
 	var timeline: Array = session.get("rounds",[])
-	return {"a":str(session.get("a","you")),"b":str(session.get("b","you")),"name":str(session.get("name","")),"mode":str(session.get("mode","RIFLE")),"map":str(session.get("map",map_for_mode(str(session.get("mode","RIFLE")),0))),"our_score":int(score[0]),"enemy_score":int(score[1]),"won":int(score[0])>int(score[1]),"rounds":timeline.duplicate()}
+	var counted := [0,0]
+	for raw in timeline:
+		if raw not in [0,1] or maxi(counted[0],counted[1])>=13: return {}
+		counted[int(raw)]+=1
+	if counted[0]!=int(score[0]) or counted[1]!=int(score[1]) or maxi(counted[0],counted[1])!=13: return {}
+	var result := {"a":str(session.get("a","you")),"b":str(session.get("b","you")),"name":str(session.get("name","")),"mode":str(session.get("mode","RIFLE")),"map":str(session.get("map",map_for_mode(str(session.get("mode","RIFLE")),0))),"our_score":int(score[0]),"enemy_score":int(score[1]),"won":int(score[0])>int(score[1]),"rounds":timeline.duplicate()}
+	if str(session.get("session_kind",""))=="CUP":
+		for key in ["cup_seed","cup_stage","cup_map"]: result[key]=session.get(key,-1)
+	return result
 
 static func _play_session_to_end(session: Dictionary) -> Dictionary:
 	if session.is_empty(): return {}
@@ -1981,6 +1989,7 @@ static func prepare_cup_session(c: Dictionary) -> Dictionary:
 	var a_id := ""
 	var b_id := ""
 	var seed_value := 0
+	var map_index := 0
 	if is_final(cup,stage):
 		var series := final_series(cup)
 		if series.is_empty(): return {"session_kind":"CUP_AUTO"}
@@ -1988,7 +1997,8 @@ static func prepare_cup_session(c: Dictionary) -> Dictionary:
 		if maxi(int(wins[0]),int(wins[1]))>=2: return {"session_kind":"CUP_AUTO"}
 		a_id = str(series["a"])
 		b_id = str(series["b"])
-		seed_value = int(cup["seed"])+stage*100+int(series["maps"].size())*1009
+		map_index=int(series["maps"].size())
+		seed_value = int(cup["seed"])+stage*100+map_index*1009
 	else:
 		var remaining: Array = cup.get("remaining",[])
 		for i in range(0,remaining.size(),2):
@@ -2011,13 +2021,41 @@ static func prepare_cup_session(c: Dictionary) -> Dictionary:
 	session["cup_a"] = a_id
 	session["cup_b"] = b_id
 	session["cup_stage"] = stage
+	session["cup_seed"] = int(cup["seed"])
+	session["cup_map"] = map_index
 	return session
+
+# A completed live duel is valid only for the exact saved bracket/map.
+# Never reuse a previous final map simply because the opponents are the same.
+static func _prepared_cup_valid(cup: Dictionary,result: Dictionary) -> bool:
+	if result.is_empty(): return true
+	var stage := int(cup["stage"])
+	if int(result.get("cup_seed",-1))!=int(cup["seed"]) or int(result.get("cup_stage",-1))!=stage: return false
+	var a := str(result.get("a",""))
+	var b := str(result.get("b",""))
+	if a!="you" and b!="you": return false
+	if str(result.get("mode",""))!=str(cup["mode"]): return false
+	var rounds: Variant = result.get("rounds")
+	if not rounds is Array: return false
+	var counts := [0,0]
+	for raw in rounds:
+		if raw not in [0,1] or maxi(counts[0],counts[1])>=13: return false
+		counts[int(raw)]+=1
+	if maxi(counts[0],counts[1])!=13 or result.get("our_score")!=counts[0] or result.get("enemy_score")!=counts[1] or result.get("won")!=(counts[0]>counts[1]): return false
+	if is_final(cup,stage):
+		var series := final_series(cup)
+		return not series.is_empty() and int(result.get("cup_map",-1))==series["maps"].size() and series["a"]==a and series["b"]==b
+	if int(result.get("cup_map",-1))!=0: return false
+	var remaining: Array = cup.get("remaining",[])
+	for i in range(0,remaining.size()-1,2):
+		if remaining[i]==a and remaining[i+1]==b: return true
+	return false
 
 static func cup_match(c: Dictionary,prepared_result: Dictionary = {}) -> Dictionary:
 	if Injuries.blocked(c,int(c.get("day",1))): return {}
 	expire(c)
 	var cup: Dictionary = state(c)["cup"]
-	if cup.get("status", "") != "ACTIVE":
+	if cup.get("status", "") != "ACTIVE" or not _prepared_cup_valid(cup,prepared_result):
 		return {}
 	if is_final(cup):
 		return _play_final_map(c,cup,prepared_result)

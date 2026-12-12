@@ -126,6 +126,7 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 	var maps: Array = []
 	var elapsed := 0
 	var target := 2 if is_final else 1
+	var human_played := false
 	while wins_a < target and wins_b < target:
 		var minute:=Activity.LifeTime.FIXTURE_TIME+elapsed
 		var unavailable:=func(p: Dictionary)->bool: return Activity.fixture_unavailable(c,p,day,minute,live)
@@ -143,12 +144,17 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		Chemistry.freeze(c,lobby,day)
 		CSMeta.freeze(lobby,day)
 		# BO3 maps remain sequential: condition and lineups can change after a map.
-		var result := Sim.new().simulate_match(c if not player_tag.is_empty() else {}, map_name, int(rng.randi()), lobby)
+		var human_map: bool = ours.any(func(p): return str(p.get("id",""))=="you")
+		var result := Sim.new().simulate_match(c if human_map else {}, map_name, int(rng.randi()), lobby)
 		var duration:=Activity.LifeTime.map_minutes(result["rounds"].size())
 		var kind: String="TEAM MATCH DAY" if bool(event.get("regular",false)) else "IN TOURNAMENT"
 		Activity.reserve_roster(c,result["scoreboard"],day,Activity.LifeTime.FIXTURE_TIME+elapsed,duration,kind)
 		elapsed+=duration
-		_settle_map(c,event,a,b,day,is_final,player_tag,str(second["name"]),ours,theirs,result,rng)
+		if not _settle_map(c,event,a,b,day,is_final,a if human_map else "",str(second["name"]),ours,theirs,result,rng):
+			event["recovery_blocked"]=true
+			_quarantine_series(state(c),{"day":day,"a":a,"b":b,"edition":event.get("edition",0),"tier":event["tier"],"result":result,"maps":maps,"reason":"MAP_SETTLEMENT_REJECTED"})
+			return {"settlement_rejected":true}
+		human_played=human_played or human_map
 		var a_score:=int(result["our_score"])
 		var b_score:=int(result["enemy_score"])
 		wins_a += int(a_score > b_score)
@@ -156,10 +162,30 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		round_diff += a_score - b_score
 		maps.append({"map": map_name, "a": a_score, "b": b_score, "engine_version": result["engine_version"], "round_count": result["rounds"].size(), "duration_minutes":duration, "overtime_rules_version":int(result.get("overtime_rules_version",2)), "rating_model_version":int(result.get("rating_model_version",1))})
 	var winner := forfeit_winner if forfeit else (a if wins_a > wins_b else b)
-	return {"forfeit":forfeit,"day": day, "a": a, "b": b, "a_maps": wins_a, "b_maps": wins_b, "maps": maps, "winner": winner, "round_diff": round_diff, "final": is_final, "player_tag": player_tag if not maps.is_empty() else "", "duration_minutes":elapsed}
+	return {"forfeit":forfeit,"day": day, "a": a, "b": b, "a_maps": wins_a, "b_maps": wins_b, "maps": maps, "winner": winner, "round_diff": round_diff, "final": is_final, "player_tag": player_tag if human_played else "", "duration_minutes":elapsed}
 
 # Both clocked and legacy series use exactly the same settlement path.
-static func _settle_map(c: Dictionary,event: Dictionary,a: String,b: String,day: int,is_final: bool,player_tag: String,opponent_name: String,ours: Array,theirs: Array,result: Dictionary,rng: RandomNumberGenerator) -> void:
+static func _settle_map(c: Dictionary,event: Dictionary,a: String,b: String,day: int,is_final: bool,player_tag: String,opponent_name: String,ours: Array,theirs: Array,result: Dictionary,rng: RandomNumberGenerator) -> bool:
+	if not result.get("rounds") is Array or result["rounds"].is_empty() or not result.get("scoreboard") is Array or result["scoreboard"].size()!=10: return false
+	var replay_a := 0
+	var replay_b := 0
+	var version := Sim.ScoreRules.version_of(result)
+	for entry in result["rounds"]:
+		if not entry is Dictionary or Sim.ScoreRules.finished(replay_a,replay_b,version): return false
+		match str(entry.get("winner","")):
+			"YOU": replay_a+=1
+			"OPPONENT": replay_b+=1
+			_: return false
+		if entry.get("our_score")!=replay_a or entry.get("enemy_score")!=replay_b: return false
+	if result.get("our_score")!=replay_a or result.get("enemy_score")!=replay_b or not Sim.ScoreRules.finished(replay_a,replay_b,version) or result.get("won")!=(replay_a>replay_b): return false
+	var human_row: Dictionary = {}
+	for raw in result["scoreboard"]:
+		if not raw is Dictionary: return false
+		if raw.get("id")=="you": human_row=raw
+	if player_tag.is_empty()!=human_row.is_empty(): return false
+	if not human_row.is_empty() and (int(human_row.get("team",-1))!=0 or result["scoreboard"][0].get("id")!="you"): return false
+	# Do not credit team, career or award counters for an invalid archive.
+	if not ProStats.record(c,result,day,a,b,str(event["tier"]),str(event["name"]),ours,theirs): return false
 	var map_name:=str(result["map"])
 	if not result.get("anticheat_evidence",{}).is_empty():
 		var moderation: Script=load("res://scripts/faceit_moderation.gd")
@@ -168,7 +194,6 @@ static func _settle_map(c: Dictionary,event: Dictionary,a: String,b: String,day:
 	var a_score := int(result["our_score"])
 	var b_score := int(result["enemy_score"])
 	var board: Array = result["scoreboard"]
-	ProStats.record(c,result,day,a,b,str(event["tier"]),str(event["name"]),ours,theirs)
 	var regular := bool(event.get("regular",false))
 	if not player_tag.is_empty():
 		result["opponent"] = opponent_name
@@ -190,6 +215,7 @@ static func _settle_map(c: Dictionary,event: Dictionary,a: String,b: String,day:
 	var source := "TEAM" if regular else "TOURNAMENT"
 	Life.record_pro(c, a, ours, a_score > b_score, board,map_name,source,day,result["rounds"].size())
 	Life.record_pro(c, b, theirs, b_score > a_score, board,map_name,source,day,result["rounds"].size())
+	return true
 
 # Persist the real engine result for one map at a time. Never precompute
 # the next BO3 map before the previous map's condition/chemistry is applied.
@@ -222,7 +248,7 @@ static func next_finish(c: Dictionary,at: int) -> int:
 	return next
 
 static func _clock_complete(c: Dictionary,s: Dictionary,job: Dictionary,event: Dictionary,forfeit: bool=false,winner_override: String="") -> void:
-	if bool(job["regular"]): return
+	if bool(job["regular"]) or bool(event.get("recovery_blocked",false)): return
 	var a:=str(job["a"])
 	var b:=str(job["b"])
 	var winner:=winner_override if forfeit else (a if int(job["wins_a"])>int(job["wins_b"]) else b)
@@ -313,7 +339,7 @@ static func finish_due(c: Dictionary,at: int,tree: SceneTree=null) -> void:
 	while not jobs.is_empty() and int(jobs[0]["end"])<=at:
 		var job: Dictionary=jobs[0]
 		var event:=_clock_event(s,job)
-		if event.is_empty() or bool(event.get("finished",false)):
+		if event.is_empty() or bool(event.get("finished",false)) or bool(event.get("recovery_blocked",false)):
 			# Preserve unresolved evidence outside the active queue. One orphan
 			# must not block every other completed map from settling.
 			jobs.pop_front()
@@ -328,7 +354,11 @@ static func finish_due(c: Dictionary,at: int,tree: SceneTree=null) -> void:
 		var a:=str(job["a"])
 		var b:=str(job["b"])
 		var human: bool=bool(job["human_map"])
-		_settle_map(c,event,a,b,day,bool(job["final"]),a if human else "",str(Pro.team(b,c)["name"]),job["ours"],job["theirs"],result,rng)
+		if not _settle_map(c,event,a,b,day,bool(job["final"]),a if human else "",str(Pro.team(b,c).get("name",b)),job["ours"],job["theirs"],result,rng):
+			job["reason"]="MAP_SETTLEMENT_REJECTED"
+			event["recovery_blocked"]=true
+			_quarantine_series(s,job)
+			continue
 		job["rng"]=str(rng.state)
 		var a_score:=int(result["our_score"])
 		var b_score:=int(result["enemy_score"])
@@ -350,6 +380,7 @@ static func finish_due(c: Dictionary,at: int,tree: SceneTree=null) -> void:
 			slice_started=Time.get_ticks_usec()
 
 static func _record(s: Dictionary, event: Dictionary, match_data: Dictionary) -> void:
+	if bool(match_data.get("settlement_rejected",false)): return
 	event["matches"].append(match_data)
 	var a: String = match_data["a"]
 	var b: String = match_data["b"]
@@ -367,7 +398,7 @@ static func _record(s: Dictionary, event: Dictionary, match_data: Dictionary) ->
 			row["round_diff"] = int(row["round_diff"]) + int(match_data["round_diff"] if tag == a else -int(match_data["round_diff"]))
 
 static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: Dictionary) -> void:
-	if bool(e.get("finished",false)): return
+	if bool(e.get("finished",false)) or bool(e.get("recovery_blocked",false)) or bool(final_result.get("settlement_rejected",false)): return
 	# A retained completed edition is authoritative even if a stale event
 	# copy reaches the finish path again. Never pay the same cup twice.
 	for archived in s.get("archive",[]):
@@ -446,7 +477,7 @@ static func advance(c: Dictionary, allow_player: bool = true, tree: SceneTree = 
 		if day >= int(s["next_start"]):
 			_start(s, day)
 		for event in s["events"]:
-			if bool(event["finished"]):
+			if bool(event["finished"]) or bool(event.get("recovery_blocked",false)):
 				continue
 			var stage: int = int(day) - int(event["start"])
 			if stage >= 0 and stage < PAIRS.size():

@@ -78,6 +78,9 @@ const ROUND_BALANCE_VERSION := Form.COMBAT_BALANCE_VERSION
 var round_balance_model := ROUND_BALANCE_VERSION
 var rating_model_version := RatingV2.CURRENT
 var overtime_rules_version := ScoreRules.CURRENT
+# Side and scoreboard order remain frozen. Personal stats use identity,
+# including amateur brackets where the player may be on side B.
+var human_board_index := 0
 var pair_scores: Array = []
 var pair_opportunities: Array[int] = []
 var pair_trades: Array[int] = []
@@ -130,7 +133,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	var career_motivation: float = DynamicCareer.modifier(career)
 	var warmup_bonus := RoundV4.warmup_bonus(Form.ensure(career),Form.dm_clock(career),warmup_policy)
 	var match_stamp := int(lobby.get("match_start",-1))
-	if round_balance_model>=RoundV4.VERSION and match_stamp<0 and (lobby.is_empty() or lobby.get("ours",[]).any(func(p): return str(p.get("id",""))=="you")):
+	if round_balance_model>=RoundV4.VERSION and match_stamp<0 and (lobby.is_empty() or (lobby.get("ours",[])+lobby.get("theirs",[])).any(func(p): return str(p.get("id",""))=="you")):
 		match_stamp=Form.dm_clock(career)
 		if not lobby.is_empty(): lobby["match_start"]=match_stamp
 	var controller_input := {"dynamic_career":career.get("dynamic_career",{}),"ranked_psychology":career.get("ranked_psychology",{}),"matches":career.get("matches",0)}
@@ -181,12 +184,14 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		fallback_roles[preferred_index] = fallback_roles[0]
 		fallback_roles[0] = preferred
 	var board: Array[Dictionary] = []
+	human_board_index=0
 	for i in range(10):
 		var profile: Dictionary = profiles[i] if profiles.size() == 10 else {}
 		var team_index := 0 if i < 5 else 1
 		var elo := int(profile.get("elo", our_elo if team_index == 0 else enemy_elo))
 		var skill := float(profile.get("skill", clampf(30.0 + float(elo - 650) * 0.035, 18.0, 95.0)))
-		var human: bool = i == 0 and (profiles.size() != 10 or str(profile.get("id", "")) == "you")
+		var human: bool = str(profile.get("id",""))=="you" if profiles.size()==10 else i==0
+		if human: human_board_index=i
 		var current_human := human and (round_balance_model<ControllerRules.VERSION or has_career_input or profiles.size()!=10)
 		if current_human:
 			skill = float(career.get("skill", skill))
@@ -950,7 +955,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 	result["enemy_score"] = score[1]
 	result["our_kills"] += round_kills[0]
 	result["enemy_kills"] += round_kills[1]
-	result["player_rating"] = board[0]["rating"]
+	result["player_rating"] = board[human_board_index]["rating"]
 	finished = ScoreRules.finished(score[0], score[1], overtime_rules_version)
 	MatchChat.advance(match_chat_state,result,entry,finished)
 	if finished:
@@ -1125,7 +1130,7 @@ func _finish() -> void:
 	result["won"] = won
 	result["elo_delta"] = delta
 	result["mvp_index"] = mvp_index
-	result["mvp"] = "YOU" if mvp_index == 0 else str(board[mvp_index]["name"])
+	result["mvp"] = "YOU" if str(board[mvp_index]["id"])=="you" else str(board[mvp_index]["name"])
 
 func _opponent_name(tier: String) -> String:
 	var pools := {"ROOKIE": ["DUST RUNNERS", "NO SCOPE", "ECO WARRIORS", "LAST BULLET"], "SEMI-PRO": ["STACK TRACE", "NIGHT SHIFT", "MID CONTROL", "PIXEL PEAK"], "T3": ["POLAR CIRCUIT", "LOWBUY CLUB", "NORTHSTAR"], "T2": ["VANTA", "COLDFRONT", "ZERO HOUR"], "T1": ["NOVA PROTOCOL", "AURORA FIVE", "VERTEX"]}

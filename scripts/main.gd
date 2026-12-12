@@ -4340,12 +4340,17 @@ func _career_action(action: String, tag: String = "") -> void:
 		pro_live_stage="FINAL"
 		ProLiveUI.refresh(self,page_container,pro_live_session,pro_live_stage)
 		if not ProCareer.finish_live(career,pro_live_session,false):
+			var rejected: Array = career.get("recovery_pro_results",[]) if career.get("recovery_pro_results",[]) is Array else []
+			rejected.append({"day":int(career.get("day",1)),"tag":str(pro_live_session.get("tag","")),"trial":bool(pro_live_session.get("trial_match",false)),"result":simulator.result.duplicate(true),"reason":"PRO_SETTLEMENT_REJECTED"})
+			career["recovery_pro_results"]=rejected
 			activity_busy=false
 			activity_name=""
 			pro_live_session={}
 			pro_live_stage=""
 			Calendar.cancel_match_start(career)
-			ProCareer.note(career,"The professional match could not be settled. The match has not been added to career history.")
+			SaveManager.queue_social_save(career)
+			_request_chat_read_save()
+			ProCareer.note(career,"Матч не засчитан. Результат сохранён для диагностики.")
 			_show_page("CAREER")
 			_finish_activity()
 			return
@@ -5816,6 +5821,7 @@ func _finish_activity(save_result: int = -1) -> void:
 	if had_aim_live:
 		aim_live_session.clear()
 	var saved := SaveManager.stage_career(career) if save_result<0 else save_result==1
+	if saved: _request_chat_read_save()
 	var destination := activity_return_page if active_page == "CALENDAR" and not activity_return_page.is_empty() else active_page
 	activity_return_page = ""
 	if had_aim_live or not (destination=="AIM" and AimUI.refresh_cups(self)):
@@ -7439,7 +7445,11 @@ func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) 
 		if raw_result.is_empty():
 			Calendar.record(career,"AIM_DUEL",start,"MATCH ERROR · "+session_kind)
 		else:
-			aim_notice = "Матч завершён, но результат не удалось сохранить."
+			var rejected: Array = career.get("recovery_aim_results",[]) if career.get("recovery_aim_results",[]) is Array else []
+			rejected.append({"day":int(career.get("day",1)),"kind":session_kind,"result":raw_result.duplicate(true),"reason":"AIM_SETTLEMENT_REJECTED"})
+			career["recovery_aim_results"]=rejected
+			SaveManager.queue_social_save(career)
+			aim_notice = "Матч завершён, но не засчитан. Результат сохранён для диагностики."
 	else:
 		Calendar.record(career, "AIM_DUEL", start, "%s %d:%d" % [result["mode"], result["our_score"], result["enemy_score"]])
 		aim_tab = "CUPS" if cup else "HISTORY"
