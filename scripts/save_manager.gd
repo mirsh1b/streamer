@@ -365,7 +365,28 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 		# over an intact primary after a failed Windows replacement.
 		return false
 	_verified_primary_digests[absolute] = FileAccess.get_sha256(absolute)
+	_write_launcher_profile(absolute,career)
 	return true
+
+# Presentation-only metadata. It is published after the verified primary
+# checkpoint and cannot make a successful career save fail.
+func _write_launcher_profile(absolute: String, career: Dictionary) -> void:
+	if not absolute.get_file().begins_with("career_") or not absolute.ends_with(".json"): return
+	var source:=FileAccess.open(absolute,FileAccess.READ)
+	if source==null: return
+	var bytes:=source.get_length()
+	source.close()
+	var path:=absolute+".launcher-profile.json"
+	var temp:=path+".tmp"
+	var summary: Dictionary={"version":1,"elo":int(career.get("elo",650)),"name":str(career.get("player_name","")),"modified":FileAccess.get_modified_time(absolute),"bytes":bytes,"saved_ms":int(Time.get_unix_time_from_system()*1000.0)}
+	var out:=FileAccess.open(temp,FileAccess.WRITE)
+	if out==null: return
+	out.store_string(JSON.stringify(summary))
+	out.flush()
+	var ok:=out.get_error()==OK
+	out.close()
+	if not ok or DirAccess.rename_absolute(temp,path)!=OK:
+		DirAccess.remove_absolute(temp)
 
 
 # Freeze the completed historical archive once on the main thread. All nested

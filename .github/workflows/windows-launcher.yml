@@ -136,6 +136,9 @@ jobs:
           test -s dist/NextRoundLauncher.exe
           test ! -f dist/NextRoundLauncher.pck
           python launcher/tests/build_manifest.py dist
+          # Keep the immutable legacy asset for every installed updater, while
+          # offering the correctly named executable to new/manual downloads.
+          cp dist/NextRoundLauncher.exe dist/From-FACEIT-to-Legends.exe
       - uses: actions/upload-artifact@v4
         with:
           name: NextRoundLauncher
@@ -268,15 +271,15 @@ jobs:
             if [ "$previous" -gt "$GITHUB_RUN_NUMBER" ]; then echo "Newer launcher already published"; exit 0; fi
           fi
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --clobber
+            gh release upload "$tag" dist/NextRoundLauncher.exe dist/From-FACEIT-to-Legends.exe dist/launcher-preview.png --clobber
             gh release edit "$tag" --title "$title" --notes "$notes"
           else
-            gh release create "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --target main --prerelease --latest=false --title "$title" --notes "$notes"
+            gh release create "$tag" dist/NextRoundLauncher.exe dist/From-FACEIT-to-Legends.exe dist/launcher-preview.png --target main --prerelease --latest=false --title "$title" --notes "$notes"
           fi
           # Confirm the EXE before advertising its manifest to installed launchers.
           verify_assets "$tag" dist/NextRoundLauncher.exe
           gh release upload "$tag" dist/launcher-manifest.json --clobber
-          verify_assets "$tag" dist/NextRoundLauncher.exe dist/launcher-manifest.json
+          verify_assets "$tag" dist/NextRoundLauncher.exe dist/From-FACEIT-to-Legends.exe dist/launcher-manifest.json
           # Verify the actual published pointer, not just a successful upload.
           mkdir -p "$RUNNER_TEMP/published-launcher"
           gh release download "$tag" --pattern launcher-manifest.json --dir "$RUNNER_TEMP/published-launcher" --clobber
@@ -286,5 +289,5 @@ jobs:
           {
             echo "## Verified launcher v$major publication"
             echo "Build: $GITHUB_RUN_NUMBER ($GITHUB_SHA)"
-            echo "Download: https://github.com/$GH_REPO/releases/download/$tag/NextRoundLauncher.exe"
+            echo "Download: https://github.com/$GH_REPO/releases/download/$tag/From-FACEIT-to-Legends.exe"
           } >> "$GITHUB_STEP_SUMMARY"

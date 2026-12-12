@@ -42,6 +42,11 @@ var disk_worker: Thread
 var storage_worker: Thread
 var playtime_worker: Thread
 var playtime_label: Label
+var career_rank_icon: TextureRect
+var career_elo_label: Label
+var career_rank_label: Label
+var career_refresh_at_ms := 0
+var career_rank_level := -1
 var playtime_next_ms := 0
 const GAME_LOG := "user://game-startup.log"
 var http: HTTPRequest
@@ -668,8 +673,21 @@ func build() -> void:
 	playtime_label.name="TotalPlaytime"
 	playtime_label.mouse_filter=Control.MOUSE_FILTER_PASS
 	playtime_label.tooltip_text="Реальное время с момента добавления счётчика. Все карьеры на этом ПК."
-	label("ТВОЯ КАРЬЕРА",Rect2(408,797,680,25),13,MUTED,true)
-	label("FACEIT   /   КОМАНДЫ   /   ТУРНИРЫ   /   КАЛЕНДАРЬ",Rect2(408,823,680,34),18,Color("f3ab7d"),true)
+	label("ТВОЯ КАРЬЕРА  /  ПОСЛЕДНИЙ СОХРАНЁННЫЙ РЕЙТИНГ",Rect2(408,797,680,25),13,MUTED,true)
+	career_rank_icon=TextureRect.new()
+	career_rank_icon.name="CareerFaceitLevelBadge"
+	career_rank_icon.position=Vector2(408,823)
+	career_rank_icon.size=Vector2(36,36)
+	career_rank_icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	career_rank_icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	career_rank_icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	career_rank_icon.hide()
+	add_child(career_rank_icon)
+	career_elo_label=label("Нет данных рейтинга",Rect2(454,823,255,36),21,WHITE,true)
+	career_elo_label.name="CareerElo"
+	career_rank_label=label("Обновляется после сохранения игры",Rect2(711,823,375,36),14,MUTED,true)
+	career_rank_label.name="CareerRankDetails"
+	career_rank_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	panel(Rect2(1123,123,501,746),"101217","30343d")
 	label("НОВОСТИ И ПАТЧИ",Rect2(1140,131,320,43),23,WHITE,true)
 	button("Все новости ›",Rect2(1476,135,133,35),show_tab.bind(1)).name = "AllNews"
@@ -2213,6 +2231,60 @@ func resume_updates() -> void:
 	refresh()
 	check_remote()
 
+# Read only tiny, committed career summaries; never load the world archive.
+func poll_career_rank() -> void:
+	if not is_instance_valid(career_elo_label): return
+	var now := Time.get_ticks_msec()
+	if now<career_refresh_at_ms: return
+	career_refresh_at_ms=now+2000
+	var latest: Dictionary={}
+	var folder:=game_data_path().path_join("careers")
+	for slot in range(1,4):
+		var primary:=folder.path_join("career_%d.json"%slot)
+		var summary:=primary+".launcher-profile.json"
+		if not FileAccess.file_exists(primary) or not FileAccess.file_exists(summary): continue
+		var f:=FileAccess.open(summary,FileAccess.READ)
+		if f==null: continue
+		if f.get_length()>8192:
+			f.close()
+			continue
+		var parsed: Variant=JSON.parse_string(f.get_as_text())
+		f.close()
+		if not parsed is Dictionary or int(parsed.get("version",0))!=1: continue
+		if not (parsed.get("elo") is int or parsed.get("elo") is float): continue
+		var elo:=int(parsed["elo"])
+		if elo<0: continue
+		if int(parsed.get("modified",-1))!=FileAccess.get_modified_time(primary): continue
+		var save_file:=FileAccess.open(primary,FileAccess.READ)
+		if save_file==null: continue
+		var matching_size:=save_file.get_length()==int(parsed.get("bytes",-1))
+		save_file.close()
+		if not matching_size: continue
+		if latest.is_empty() or int(parsed.get("saved_ms",0))>int(latest.get("saved_ms",0)):
+			latest=parsed
+	if latest.is_empty():
+		career_rank_icon.hide()
+		career_rank_level=-1
+		career_elo_label.text="Нет данных рейтинга"
+		career_rank_label.text="Появится после сохранения игры"
+		return
+	var elo:=int(latest["elo"])
+	var rank:=career_level(elo)
+	if rank!=career_rank_level:
+		career_rank_icon.texture=load("res://faceit_levels/%d.svg"%rank) as Texture2D
+		career_rank_level=rank
+	career_rank_icon.visible=career_rank_icon.texture!=null
+	career_elo_label.text="%d ELO"%elo
+	career_rank_label.text="LVL %d  ·  %s"%[rank,str(latest.get("name",""))]
+	career_rank_label.tooltip_text=career_rank_label.text
+
+# Same thresholds as scripts/faceit_level_badge.gd and faceit_rules.gd.
+static func career_level(elo: int) -> int:
+	var limits: Array[int]=[500,750,900,1050,1200,1350,1530,1750,2000,2150,2385,2620,2855,3000,3235,3470,3705,3940,4175]
+	for i in range(limits.size()):
+		if elo<=limits[i]: return i+1
+	return 20
+
 func poll_playtime() -> void:
 	if not is_instance_valid(playtime_label): return
 	if playtime_worker!=null:
@@ -2238,6 +2310,7 @@ func smooth_progress(target: float, delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	poll_playtime()
+	poll_career_rank()
 	if not is_instance_valid(transfer_hint): return
 	var show_eta := selected_tab==0 and downloading
 	if transfer_hint.visible!=show_eta: transfer_hint.visible=show_eta
