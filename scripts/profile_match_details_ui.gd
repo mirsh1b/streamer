@@ -76,11 +76,20 @@ static func history_entry(ui,profile: Dictionary,index: int) -> Dictionary:
 	if str(profile.get("id",""))=="you":
 		var archive: Array=ui.career.get("match_archive",[])
 		var j:=archive.size()-(history.size()-index)
-		if j>=0 and j<archive.size():
+		if j>=0 and j<archive.size() and archive[j] is Dictionary:
 			var archived: Dictionary=archive[j]
-			if int(archived.get("number",-1))==int(profile.get("matches",0))-(history.size()-1-index) and int(archived.get("kills",-1))==int(item.get("kills",-2)) and int(archived.get("deaths",-1))==int(item.get("deaths",-2)):
-				for key in ["map","score","news_match","profile_match_id","day","delta"]:
-					if archived.has(key) and (key!="profile_match_id" or str(detail.get("profile_match_id","")).is_empty()): detail[key]=archived[key]
+			var history_id:=str(item.get("profile_match_id",""))
+			var archive_id:=str(archived.get("profile_match_id",""))
+			var same_id: bool=not history_id.is_empty() and history_id==archive_id
+			var compatible_id: bool=history_id.is_empty() or archive_id.is_empty() or same_id
+			var compatible_map: bool=str(item.get("map","")).is_empty() or str(archived.get("map","")).is_empty() or str(item["map"])==str(archived["map"])
+			var compatible_score: bool=score.is_empty() or str(archived.get("score","")).is_empty() or score==str(archived["score"])
+			var same_number: bool=int(archived.get("number",-1))==int(profile.get("matches",0))-(history.size()-1-index)
+			var same_stats: bool=int(archived.get("kills",-1))==int(item.get("kills",-2)) and int(archived.get("deaths",-1))==int(item.get("deaths",-2))
+			if compatible_id and compatible_map and compatible_score and (same_id or (same_number and same_stats)):
+				for key in ["map","score","news_match","profile_match_id","day","delta","started_at","finished_at"]:
+					if archived.has(key) and (not detail.has(key) or detail[key]==null or str(detail[key]).is_empty() or (key in ["started_at","finished_at"] and not MatchDate.valid_stamp(detail[key]))):
+						detail[key]=archived[key]
 	return timed_entry(ui.career,str(profile.get("id","")),detail)
 
 # Resolve only an exact linked archive record (including transferred accounts).
@@ -94,9 +103,19 @@ static func timed_entry(c: Dictionary,id: String,entry: Dictionary) -> Dictionar
 		var saved: Variant=c.get("profile_match_archive",{}).get("maps",{}).get(key,{})
 		if saved is Dictionary and Archive._matches(saved,Archive.recorded_id(saved,id,entry),entry):
 			card=saved
+	# Version 2 generated history stores full cards under numeric IDs rather
+	# than the regular archive. Use the same identity checks as the report.
+	if card.is_empty() and not id.is_empty() and key.is_valid_int():
+		var old_archive: Variant=c.get("world_prehistory",{})
+		if old_archive is Dictionary and int(old_archive.get("version",0))==2:
+			var maps: Variant=old_archive.get("maps",[])
+			var index:=int(key)-1
+			if maps is Array and index>=0 and index<maps.size() and maps[index] is Dictionary:
+				var candidate: Dictionary=maps[index]
+				if Archive._matches(candidate,Archive.recorded_id(candidate,id,entry),entry): card=candidate
 	if card.is_empty() and not id.is_empty():
 		var embedded: Variant=entry.get("news_match",{})
-		if embedded is Dictionary and Archive._matches(embedded,id,entry): card=embedded
+		if embedded is Dictionary and Archive._matches(embedded,Archive.recorded_id(embedded,id,entry),entry): card=embedded
 	var times:=MatchDate.stamps(entry,card)
 	for field in ["started_at","finished_at"]:
 		detail.erase(field)

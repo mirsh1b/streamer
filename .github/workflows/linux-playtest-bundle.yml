@@ -86,7 +86,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/playtest-home"
           (cd "$RUNNER_TEMP/playtest-home" && XDG_DATA_HOME="$RUNNER_TEMP/playtest-home" timeout 90s "$engine" --headless --main-pack "$dest/NextRound.pck" --max-fps 60 --quit-after 300 2>&1 | tee "$dest/startup.log")
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$dest/startup.log"; then exit 1; fi
-          grep -F 'NEXT ROUND BUILD' "$dest/startup.log"
+          # Branding changed to FTL; a build banner alone is not proof of readiness.
+          grep -E '^(FTL|NEXT ROUND) BUILD:' "$dest/startup.log"
+          grep -F 'MENU READY:' "$dest/startup.log"
           printf '%s\n' "$GITHUB_SHA" > "$dest/commit.txt"
           git archive --format=zip --output="$dest/source.zip" "$GITHUB_SHA"
           (cd "$dest" && sha256sum Godot_v4.8-stable_linux.x86_64 NextRound.pck source.zip > SHA256SUMS)

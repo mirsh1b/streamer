@@ -17,7 +17,8 @@ func _initialize() -> void:
 	s.friends=[]
 	s.muted=["npc_a","npc_b"]
 	for i in range(20): M.rivals(s,match_data,20+i,{})
-	assert(s.rivals.npc_a.recent.size()>=20 and int(s.rivals.npc_a.recent[0].day)==39 and match_data.rival_notes.is_empty())
+	# Stored chronologically; presentation reverses a copy, never the ledger.
+	assert(s.rivals.npc_a.recent.size()==23 and int(s.rivals.npc_a.recent[0].day)==1 and int(s.rivals.npc_a.recent[-1].day)==39 and match_data.rival_notes.is_empty())
 	assert(M.rivalry_status(s,"npc_a",200)=="DORMANT")
 	var c := {"day":42,"pro_career":{"earned":999999}}
 	M.match_result(c,match_data,"FACEIT")

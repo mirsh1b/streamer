@@ -3784,11 +3784,16 @@ static func _rival_card(ui, parent: Control, s: Dictionary, id: String, r: Dicti
 		card.add_child(chat)
 	var recent := Memories.array(r.get("recent")).duplicate()
 	recent.reverse()
+	var history_parent: VBoxContainer=card
+	if not recent.is_empty():
+		card.add_child(ui._label(("История встреч · %d" if ru else "Encounter history · %d")%recent.size(),12,MUTED,true))
+		history_parent=RuntimeUI.bounded_list(card,240,"RivalEncounterHistory")
 	for raw in recent:
+		if not raw is Dictionary: continue
 		var entry := Memories.dictionary(raw)
 		var match_row := VBoxContainer.new()
 		match_row.add_theme_constant_override("separation",1)
-		parent.add_child(match_row)
+		history_parent.add_child(match_row)
 		var line := ("День %d" if ru else "Day %d")%int(entry.get("day",0))+" · "+str(entry.get("map",""))+" · "+(("ПОБЕДА" if ru else "WIN") if bool(entry.get("won",false)) else ("ПОРАЖЕНИЕ" if ru else "LOSS"))+" · "+str(entry.get("score",""))
 		if bool(entry.get("known",false)): line += " · %d/%d"%[int(entry.get("kills",0)),int(entry.get("deaths",0))]
 		var label: Label = ui._label(line,12,GREEN if bool(entry.get("won",false)) else RED,false)
