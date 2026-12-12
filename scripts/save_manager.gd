@@ -1511,16 +1511,20 @@ func _preserve_plain_checkpoint(absolute: String) -> bool:
 # backups that the existing decoder can read; never touch .bak, quarantine,
 # pending writes or the explicit plain-JSON downgrade checkpoint.
 func _compact_legacy_migration_backups(absolute: String) -> void:
+	# Explicit main-thread saves must never do optional backup maintenance.
+	if OS.get_thread_caller_id()==OS.get_main_thread_id(): return
 	for suffix in SlotArtifacts.MIGRATION_BACKUPS:
 		if suffix==".pre_compression.bak": continue
 		var path:=absolute+str(suffix)
 		if _backup_compaction_seen.has(path) or not FileAccess.file_exists(path): continue
 		_backup_compaction_seen[path]=true
 		var stage:=path+".compact.tmp"
-		if FileAccess.file_exists(stage): continue
+		if FileAccess.file_exists(stage) or Codec.compressed(path): continue
 		if Codec.compress_plain_backup(path,stage):
 			# No pre-delete. On an OS replacement failure the original survives.
 			if DirAccess.rename_absolute(stage,path)!=OK: DirAccess.remove_absolute(stage)
+		# Bound maintenance to one candidate per background checkpoint.
+		return
 
 # The report is derived from already emitted frames, not a second JSON pass.
 # This is optional telemetry; it contains no profile names or match contents.

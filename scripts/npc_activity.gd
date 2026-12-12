@@ -725,6 +725,35 @@ static func _pending_blocks(c: Dictionary,p: Dictionary,day: int,ignore_team_res
 		if left<right: blocks.append({"kind":"SLEEPING","span":Vector2i(left,right)})
 	return blocks
 
+# Hot-path equivalent of _pending_blocks, in the same priority order.
+# Do not allocate a list of dictionaries just to answer an availability
+# query. Full block lists remain available for calendar/planner displays.
+static func _pending_status(c: Dictionary,p: Dictionary,day: int,minute: int,background: bool,ignore_team_reservation: bool) -> String:
+	if background or (minute>=LifeTime.PREP_START and minute<1440):
+		var phase: Dictionary=p.get("life_phase_v1",{})
+		var bench:=int(phase.get("day",0))==day and bool(phase.get("bench",false))
+		if not bench:
+			var fixture:=pending_club_fixture(c,p,day)
+			var maps:=int(fixture.get("maps",0))
+			if maps>0 and (background or minute<mini(1440,LifeTime.FIXTURE_TIME+maps*100)):
+				return str(fixture["kind"])
+		var amateur:=pending_amateur_maps(c,p,day)
+		if (amateur>0 or pending_mix_fixture(c,p,day)) and (background or minute<mini(1440,LifeTime.FIXTURE_TIME+maxi(1,amateur)*100)):
+			return "TEAM MATCH DAY"
+	if not ignore_team_reservation:
+		var team_life=load("res://scripts/team_life.gd")
+		if team_life.reserved(c,str(p.get("id","")),day,minute,background): return "TEAM PRACTICE"
+	var personal: Dictionary=p.get("npc_activity",{})
+	if int(personal.get("training_plan_day",LifeTime.NONE))==day:
+		var start:=int(personal.get("training_plan_minute",0))
+		if background or (minute>=start and minute<start+LifeTime.TRAIN_MINUTES): return "TRAINING"
+	if int(personal.get("sleep_plan_day",LifeTime.NONE))==day:
+		var day_start:=LifeTime.stamp(day,0)
+		var left:=maxi(0,int(personal.get("sleep_plan_start",day_start))-day_start)
+		var right:=mini(1440,int(personal.get("sleep_plan_end",day_start))-day_start)
+		if left<right and (background or (minute>=left and minute<right)): return "SLEEPING"
+	return ""
+
 # One physical owner is occupied even when a different FACEIT account is used.
 static func reserve_activity(p: Dictionary,day: int,minute: int,duration: int,kind: String) -> void:
 	LifeTime.reserve(p,day,minute,duration,kind)
@@ -783,9 +812,8 @@ static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, 
 		if club_day(c,p,day): return "IN TOURNAMENT"
 		if not str(p.get("career_life",{}).get("club","")).is_empty() and not regular_fixture(c,day,str(p["career_life"]["club"])).is_empty(): return "TEAM MATCH DAY"
 		if pending_amateur_maps(c,p,day)>0 or amateur_day(p,day): return "TEAM MATCH DAY"
-	for block in _pending_blocks(c,p,day,ignore_team_reservation):
-		var span: Vector2i=block["span"]
-		if background or (minute>=span.x and minute<span.y): return str(block["kind"])
+	var planned:=_pending_status(c,p,day,minute,background,ignore_team_reservation)
+	if not planned.is_empty(): return planned
 	# Work must also constrain background/unrestricted ranked searches.
 	# Already committed real sessions above retain their original priority.
 	if day>=1 and not dota_occupation(p).is_empty():

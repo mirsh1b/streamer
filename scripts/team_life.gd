@@ -93,8 +93,20 @@ static func session_spans(c: Dictionary,id: String,day: int) -> Array:
 	return spans
 
 static func reserved(c: Dictionary,id: String,day: int,minute: int,background: bool=false) -> bool:
-	for span in session_spans(c,id,day):
-		if background or (minute>=span.x and minute<span.y): return true
+	var p: Dictionary=c.get("team_life",{}).get("plan",{})
+	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return false
+	if not p.has("by_person"):
+		for span in session_spans(c,id,day):
+			if background or (minute>=span.x and minute<span.y): return true
+		return false
+	var sessions: Array=p.get("sessions",[])
+	for index in p["by_person"].get(id,[]):
+		if int(index)<0 or int(index)>=sessions.size(): continue
+		var session: Dictionary=sessions[int(index)]
+		if bool(session.get("done",false)): continue
+		var start:=int(session.get("start",TIME))
+		var duration:=int(session.get("duration",100 if session["kind"]=="SCRIM" else 90))
+		if background or (minute>=maxi(0,start-45) and minute<mini(1440,start+duration)): return true
 	return false
 
 static func boundaries(c: Dictionary,day: int) -> Array:
