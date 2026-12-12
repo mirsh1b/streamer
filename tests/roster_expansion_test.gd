@@ -248,7 +248,7 @@ func _initialize() -> void:
 		assert(Personas.phrase(p,"GENERAL",1,"ru").contains(goal[0]))
 		assert(Personality.media_goal("npc_alt_"+id.trim_prefix("npc_")+"_1").is_empty())
 		minted+=int(p["elo"])
-	assert(media_count==94,"Expected 94 fictional media-pack NPCs; separately sourced NPCs remain in the appended roster")
+	assert(media_count==101,"Expected 101 fictional media-pack NPCs; separately sourced NPCs remain in the appended roster")
 	assert(int(media_legacy["faceit_accounts"]["minted_elo"])==old_minted+minted)
 	var media_once: Array=media_legacy["faceit_players"].duplicate(true)
 	World.ensure_world(media_legacy)

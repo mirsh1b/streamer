@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1387,
+  "count": 1394,
   "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
@@ -10899,6 +10899,76 @@
         160,
         160
       ]
+    },
+    {
+      "id": "npc_900395",
+      "name": "Travis Scott",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f74651cdc283849ea0dd10e1c169ac8ad0d06299",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900396",
+      "name": "Post Malone",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a16da2b62d0d79909bf26e4c75b886786d91d2f8",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900397",
+      "name": "Playboi Carti",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5e5cdad306cc5ed9cea4b43bdcf14e0fe3f9ad94",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900398",
+      "name": "The Weeknd",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "8232bb16e812fb5936f0e6726b1ce221a34ae6dc",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900399",
+      "name": "Drake",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a0ce0914e307fada309ddc4255821cc319ad48a6",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900400",
+      "name": "21 Savage",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5e8a85748829c0f39d89205084b4713886625ad1",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900401",
+      "name": "Kendrick Lamar",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5dbc9198c59c716493b50a7347345cbd6271ec58",
+      "size": [
+        160,
+        160
+      ]
     }
   ],
   "special_portraits": [
@@ -10944,5 +11014,5 @@
     }
   ],
   "special_portraits_count": 5,
-  "total_unique_portraits": 1392
+  "total_unique_portraits": 1399
 }
