@@ -24,6 +24,22 @@ var map_filter := ""
 var elo_filter := 0
 var following := true
 var demo := false
+# Production uses the controller's filtered page and pinned selection.
+var external := false
+var external_total := 0
+var external_live := 0
+var external_selected: Dictionary={}
+var external_pin := false
+var external_busy := false
+var callbacks: Dictionary={}
+var round_builder: Callable
+var graph_builder: Callable
+var roster_builder: Callable
+var contacts_builder: Callable
+var chat_builder: Callable
+var notice_builder: Callable
+var _narrow := false
+var _layout_width := 0.0
 var page := 0
 var favorite_ids: Dictionary = {}
 var list_box: VBoxContainer
@@ -37,6 +53,7 @@ func skin(fill: Color, edge: Color=LINE, pad: int=0, radius: int=5) -> StyleBoxF
 	var s := StyleBoxFlat.new()
 	s.bg_color=fill; s.border_color=edge; s.set_border_width_all(1)
 	s.set_corner_radius_all(radius); s.set_content_margin_all(pad)
+	s.set_meta("lobby_surface",true)
 	return s
 
 func label(text: String, px: int=14, tint: Color=INK, bold: bool=false) -> Label:
@@ -84,11 +101,11 @@ func texture(path: String) -> Texture2D:
 		if code==OK and not image.is_empty(): result=ImageTexture.create_from_image(image)
 	_textures[path]=result; return result
 
-func photo(parent: Control, path: String, dimensions: Vector2, fallback: String, tint: Color=MUTED) -> void:
+func photo(parent: Control, path: Variant, dimensions: Vector2, fallback: String, tint: Color=MUTED) -> void:
 	var frame := PanelContainer.new(); frame.custom_minimum_size=dimensions
 	frame.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN; frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	frame.add_theme_stylebox_override("panel",skin(BG,LINE,0)); parent.add_child(frame)
-	var tex := texture(path)
+	var tex: Texture2D=path if path is Texture2D else texture(str(path) if path!=null else "")
 	if tex!=null:
 		var image := TextureRect.new(); image.texture=tex; image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; image.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -107,14 +124,26 @@ func _ready() -> void:
 	title.add_child(label("LIVE / Матч-центр",30,INK,true))
 	status_label=label("",14,GREEN,true); status_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; top.add_child(status_label)
 	toolbar=HFlowContainer.new(); toolbar.add_theme_constant_override("h_separation",6); toolbar.add_theme_constant_override("v_separation",5); root.add_child(toolbar)
-	var sc := ScrollContainer.new(); sc.size_flags_vertical=Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; root.add_child(sc)
-	var body := column(sc,10)
+	var body: VBoxContainer
+	if external:
+		body=column(root,10)
+	else:
+		var sc := ScrollContainer.new()
+		sc.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		root.add_child(sc)
+		body=column(sc,10)
 	list_box=column(body,7); detail_box=column(body,8)
+	_layout_width=size.x
 	_wide=size.x>=1500
+	_narrow=size.x>0 and size.x<900
 	resized.connect(func():
+		_layout_width=size.x
 		var wide_now := size.x>=1500
-		if wide_now!=_wide:
+		var narrow_now := size.x>0 and size.x<900
+		if wide_now!=_wide or narrow_now!=_narrow:
 			_wide=wide_now
+			_narrow=narrow_now
 			_rebuild.call_deferred()
 	)
 	_rebuild()
@@ -124,6 +153,34 @@ func set_data(entries: Array, selected: String="") -> void:
 	if chosen.is_empty() and not games.is_empty(): chosen=str(games[0].get("id",""))
 	selected_round=0; page=0
 	if is_node_ready(): _rebuild()
+
+func invoke(key: String,value: Variant=null) -> void:
+	var cb: Callable=callbacks.get(key,Callable())
+	if cb.is_valid():
+		if value==null: cb.call_deferred()
+		else: cb.call_deferred(value)
+
+func change_filter(i: int) -> void:
+	if external: invoke("filter",i)
+	else:
+		filter=i; page=0; chosen=""; _rebuild()
+
+func change_page(i: int) -> void:
+	if external: invoke("page",i)
+	else:
+		page=i; chosen=""; _rebuild()
+
+func choose_round(n: int) -> void:
+	if external: invoke("round",n)
+	else:
+		selected_round=n
+		if n>0: tab=1
+		round_requested.emit(n); _rebuild.call_deferred()
+
+func change_tab(i: int) -> void:
+	tab=i
+	if external: invoke("tab",i)
+	_rebuild.call_deferred()
 
 func clear(parent: Control) -> void:
 	for child in parent.get_children(): parent.remove_child(child); child.queue_free()
@@ -142,34 +199,67 @@ func matches_filter(g: Dictionary) -> bool:
 	return (map_filter.is_empty() or map_filter==g.get("map")) and int(g.get("elo",0))>=elo_filter
 
 func _rebuild() -> void:
+	if not is_instance_valid(toolbar) or not is_inside_tree() or is_queued_for_deletion(): return
 	clear(toolbar); clear(list_box); clear(detail_box)
 	var live := 0
 	for g in games:
 		if not bool(g.get("finished",false)): live+=1
-	status_label.text="●  В эфире: %d"%live
+	status_label.text="●  В эфире: %d"%(external_live if external else live)
 	for i in range(6):
-		button(toolbar,["Все","Друзья","PRO","Топ ELO","Избранные","Завершённые"][i],func(): filter=i; page=0; chosen=""; _rebuild(),filter==i)
-	var maps := OptionButton.new(); maps.add_item("Все карты"); for_map(maps); toolbar.add_child(maps)
+		var f := button(toolbar,["Все","Друзья","PRO","Топ ELO","Избранные","Завершённые"][i],change_filter.bind(i),filter==i)
+		f.name="LiveFilter"+["ALL","FRIENDS","PROFESSIONALS","TOPELO","FOLLOWING","RECENT"][i]
+	var maps := OptionButton.new(); maps.name="LiveMapFilter"; maps.add_item("Все карты"); for_map(maps); toolbar.add_child(maps)
 	maps.select(maxi(0,["","ANCIENT","MIRAGE","INFERNO","NUKE","ANUBIS"].find(map_filter)))
-	maps.item_selected.connect(func(i: int): map_filter=["","ANCIENT","MIRAGE","INFERNO","NUKE","ANUBIS"][i]; page=0; chosen=""; _rebuild())
-	var elo := OptionButton.new()
-	for s in ["Любой ELO","2000+","3000+"]: elo.add_item(s)
-	elo.select(maxi(0,[0,2000,3000].find(elo_filter))); toolbar.add_child(elo)
-	elo.item_selected.connect(func(i: int): elo_filter=[0,2000,3000][i]; page=0; chosen=""; _rebuild())
-	button(toolbar,"Сбросить",func(): filter=0; map_filter=""; elo_filter=0; page=0; chosen=""; _rebuild())
-	var visible := games.filter(matches_filter)
-	var heading := row(list_box); var h := label("МАТЧИ   /   %d"%visible.size(),14,MUTED,true); h.size_flags_horizontal=Control.SIZE_EXPAND_FILL; heading.add_child(h)
-	var pages := maxi(1,ceili(visible.size()/4.0)); page=clampi(page,0,pages-1)
-	var prev := button(heading,"‹",func(): page-=1; chosen=""; _rebuild()); prev.disabled=page==0
-	heading.add_child(label("%d / %d"%[page+1,pages],13,MUTED)); var next := button(heading,"›",func(): page+=1; chosen=""; _rebuild()); next.disabled=page+1>=pages
-	if visible.is_empty():
-		panel(detail_box,24).add_child(label("Нет матчей по выбранным фильтрам",20,MUTED,true)); return
-	var selected: Dictionary={}
-	for g in visible:
-		if str(g.get("id"))==chosen: selected=g; break
-	if selected.is_empty(): selected=visible[page*4]; chosen=str(selected["id"]); selected_round=0
-	var cards := HFlowContainer.new(); cards.add_theme_constant_override("h_separation",8); cards.add_theme_constant_override("v_separation",6); list_box.add_child(cards)
-	for g in visible.slice(page*4,(page+1)*4): match_card(cards,g)
+	maps.item_selected.connect(func(i: int):
+		var value: String=["","ANCIENT","MIRAGE","INFERNO","NUKE","ANUBIS"][i]
+		if external: invoke("map",value if not value.is_empty() else "ALL")
+		else:
+			map_filter=value; page=0; chosen=""; _rebuild()
+	)
+	var elo := OptionButton.new(); elo.name="LiveEloFilter"
+	var ranges: Array=[0,250,500] if external else [0,2000,3000]
+	for s in (["Любой ELO","Мой ELO ±250","Мой ELO ±500"] if external else ["Любой ELO","2000+","3000+"]): elo.add_item(s)
+	elo.select(maxi(0,ranges.find(elo_filter))); toolbar.add_child(elo)
+	elo.item_selected.connect(func(i: int):
+		if external: invoke("elo",ranges[i])
+		else:
+			elo_filter=ranges[i]; page=0; chosen=""; _rebuild()
+	)
+	var reset := button(toolbar,"Сбросить",func():
+		if external: invoke("reset")
+		else:
+			filter=0; map_filter=""; elo_filter=0; page=0; chosen=""; _rebuild()
+	)
+	reset.name="LiveResetFilters"
+	reset.disabled=external and filter==0 and map_filter.is_empty() and elo_filter==0 and not external_pin
+	for option in [maps,elo]:
+		option.custom_minimum_size.y=34
+		option.add_theme_font_size_override("font_size",13)
+		option.add_theme_stylebox_override("normal",skin(Color("#202226"),LINE,7))
+		option.add_theme_stylebox_override("hover",skin(Color("#2a2a2a"),ORANGE,7))
+	var visible: Array=games if external else games.filter(matches_filter)
+	var total := external_total if external else visible.size()
+	var heading := row(list_box); var h := label("МАТЧИ   /   %d"%total,14,MUTED,true); h.name="LiveResultsCount"; h.size_flags_horizontal=Control.SIZE_EXPAND_FILL; heading.add_child(h)
+	var pages := maxi(1,ceili(total/4.0)); page=clampi(page,0,pages-1)
+	var prev := button(heading,"‹",change_page.bind(page-1)); prev.name="LivePrevPage"; prev.disabled=page==0
+	heading.add_child(label("%d / %d"%[page+1,pages],13,MUTED)); var next := button(heading,"›",change_page.bind(page+1)); next.name="LiveNextPage"; next.disabled=page+1>=pages
+	var selected: Dictionary=external_selected if external else {}
+	if not external and not visible.is_empty():
+		for g in visible:
+			if str(g.get("id"))==chosen: selected=g; break
+		if selected.is_empty(): selected=visible[page*4]; chosen=str(selected["id"]); selected_round=0
+	var cards := HFlowContainer.new(); cards.name="LiveMatchStrip"; cards.add_theme_constant_override("h_separation",8); cards.add_theme_constant_override("v_separation",6); list_box.add_child(cards)
+	for g in (visible if external else visible.slice(page*4,(page+1)*4)): match_card(cards,g)
+	detail_box.name="LiveMatchDetail"
+	if selected.is_empty():
+		var empty := panel(detail_box,24)
+		empty.add_child(label("Матч недоступен" if external_pin else "Нет матчей по выбранным фильтрам",20,MUTED,true))
+		var hint := label("Измени фильтры или продолжи игровое время.",13,MUTED)
+		hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; empty.add_child(hint)
+		return
+	if bool(selected.get("waiting",false)):
+		panel(detail_box,20).add_child(label("Восстанавливаем историю матча…",16,MUTED,true))
+		return
 	show_match(selected)
 
 func for_map(o: OptionButton) -> void:
@@ -177,16 +267,29 @@ func for_map(o: OptionButton) -> void:
 
 func match_card(parent: Control,g: Dictionary) -> void:
 	var id := str(g["id"]); var active := id==chosen
-	var b := button(parent,"",func(): chosen=id; selected_round=0; match_requested.emit(id); _rebuild(),active)
+	var b := button(parent,"",func():
+		if external: invoke("match",id)
+		else:
+			chosen=id; selected_round=0; match_requested.emit(id); _rebuild()
+	,active)
+	b.name="FaceitWatch_"+id
+	b.disabled=external and external_busy
 	b.custom_minimum_size=Vector2(242,100); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var inner := HBoxContainer.new(); inner.mouse_filter=Control.MOUSE_FILTER_IGNORE; inner.add_theme_constant_override("separation",9); b.add_child(inner)
 	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); inner.offset_left=7; inner.offset_right=-7; inner.offset_top=7; inner.offset_bottom=-7
-	photo(inner,map_path(str(g["map"])),Vector2(58,82),str(g["map"]).left(3),ORANGE)
+	photo(inner,g.get("map_texture",map_path(str(g["map"]))),Vector2(58,82),str(g["map"]).left(3),ORANGE)
 	var v := column(inner,3); v.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	v.add_child(label(("ИТОГ" if g.get("finished",false) else "● LIVE")+"  ·  "+str(g["map"]),11,ORANGE,true))
-	var names := label(str(g["a"])+" / "+str(g["b"]),13,INK,true); names.clip_text=true; names.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; v.add_child(names)
-	v.add_child(label("%s  :  %s"%[g["sa"],g["sb"]],20,INK,true))
-	v.add_child(label("%d ELO"%int(g["elo"]),11,MUTED))
+	var matchup := row(v,5)
+	var names := column(matchup,0)
+	for side in range(2):
+		var nick := label(str(g["a"] if side==0 else g["b"]),13,side_color(g,side),true)
+		nick.clip_text=true; nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; names.add_child(nick)
+	var score := label("%s : %s"%[g["sa"],g["sb"]],19,INK,true)
+	score.name="LiveCardScore"; score.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; matchup.add_child(score)
+	var meta := label("%d ELO · %s р."%[int(g["elo"]),str(g.get("round_count",g.get("rounds",[]).size()))],11,MUTED)
+	meta.clip_text=true; meta.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; v.add_child(meta)
+	b.tooltip_text="%s · %s / %s\n%s"%[str(g["map"]),str(g["a"]),str(g["b"]),str(g.get("date",""))]
 	ignore_tree(inner)
 
 func ignore_tree(c: Control) -> void:
@@ -198,28 +301,40 @@ func show_match(g: Dictionary) -> void:
 	var rounds: Array=g.get("rounds",[])
 	var hero := panel(detail_box,10,Color("#161719"))
 	var info := row(hero); var meta := label(("ЗАВЕРШЁН" if g.get("finished",false) else "● LIVE")+"   /   "+str(g["map"])+"   ·   "+str(g.get("format","BO1 · MR15")),13,ORANGE,true); meta.size_flags_horizontal=Control.SIZE_EXPAND_FILL; info.add_child(meta)
-	button(info,"Следить: "+("вкл." if following else "выкл."),func(): following=not following; follow_requested.emit(following); _rebuild(),following)
-	var sides := row(hero,12)
+	button(info,"Автообновление: "+("вкл." if following else "выкл."),func():
+		if external: choose_round(rounds.size() if following else 0)
+		else:
+			following=not following; follow_requested.emit(following); _rebuild()
+	,following)
+	var sides: BoxContainer=column(hero,8) if _layout_width>0 and _layout_width<660 else row(hero,12)
 	team(sides,g,0); var score := column(sides,0); score.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 	var score_row := row(score,6)
+	score_row.name="LiveScoreValue"
 	score_row.add_child(label(str(g["sa"]),43,side_color(g,0),true)); score_row.add_child(label(":",43,INK,true)); score_row.add_child(label(str(g["sb"]),43,side_color(g,1),true))
 	var sub := label("%d раундов"%rounds.size(),12,MUTED); sub.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; score.add_child(sub); team(sides,g,1)
+	if notice_builder.is_valid(): notice_builder.call(hero)
 	var round_head := row(hero); var rlabel := label("ИСТОРИЯ РАУНДОВ",12,MUTED,true); rlabel.size_flags_horizontal=Control.SIZE_EXPAND_FILL; round_head.add_child(rlabel)
-	button(round_head,"К последнему",func(): selected_round=0; _rebuild())
-	var timeline := HFlowContainer.new(); timeline.add_theme_constant_override("h_separation",4); timeline.add_theme_constant_override("v_separation",4); hero.add_child(timeline)
+	var mode := label("Автообновление" if following else "Раунд %d · архив"%selected_round,11,GREEN if following else ORANGE,true); mode.name="LiveRoundMode"; round_head.add_child(mode)
+	var latest := button(round_head,"К последнему",choose_round.bind(0)); latest.name="LiveInspectLatest"; latest.disabled=external and following
+	var timeline := HFlowContainer.new(); timeline.name="LiveRoundTimeline"; timeline.add_theme_constant_override("h_separation",4); timeline.add_theme_constant_override("v_separation",4); hero.add_child(timeline)
 	for r in rounds:
 		var n := int(r["number"]); var c := CT if bool(r.get("winner_ct",side_name(g,int(r["winner"]))=="CT")) else T
-		var rb := button(timeline,str(n),func(): selected_round=n; round_requested.emit(n); tab=1; _rebuild(),n==(rounds.size() if selected_round==0 else selected_round),c); rb.custom_minimum_size=Vector2(29,29); rb.add_theme_stylebox_override("normal",skin(Color("#17191b").lerp(c,0.22),c if n==(rounds.size() if selected_round==0 else selected_round) else c.darkened(0.35),5)); rb.add_theme_color_override("font_color",c); rb.tooltip_text="Раунд %d · %s"%[n,g["a"] if int(r["winner"])==0 else g["b"]]
-	var tabs := row(detail_box,5)
-	for i in range(4): button(tabs,["Составы","Разбор раунда","Игроки","График"][i],func(): tab=i; _rebuild(),i==tab)
-	if tab==1:
+		var rb := button(timeline,str(n),choose_round.bind(n),n==(rounds.size() if selected_round==0 else selected_round),c); rb.name="LiveInspectRound_%d"%n; rb.custom_minimum_size=Vector2(29,29); rb.add_theme_stylebox_override("normal",skin(Color("#17191b").lerp(c,0.22),c if n==(rounds.size() if selected_round==0 else selected_round) else c.darkened(0.35),5)); rb.add_theme_color_override("font_color",c); rb.tooltip_text="Раунд %d · %s"%[n,g["a"] if int(r["winner"])==0 else g["b"]]
+	var tabs := HFlowContainer.new(); tabs.add_theme_constant_override("h_separation",5); detail_box.add_child(tabs)
+	for i in range(4): button(tabs,["Составы","Разбор раунда","Игроки","График"][i],change_tab.bind(i),i==tab)
+	if tab==1 and round_builder.is_valid():
+		round_builder.call(detail_box)
+	elif tab==1:
 		var picked := selected_round if selected_round>0 else rounds.size()
 		var p := panel(detail_box,16); p.add_child(label("РАУНД %d"%picked,20,INK,true))
 		if picked>0 and picked<=rounds.size():
 			var r: Dictionary=rounds[picked-1]; p.add_child(label("Победитель: "+str(g["a"] if int(r["winner"])==0 else g["b"]),17,T if int(r["winner"])==0 else CT,true)); p.add_child(label("Счёт после раунда: %s : %s"%[r["our_score"],r["enemy_score"]],15,MUTED))
 		else: p.add_child(label("Нет данных раунда",14,MUTED))
 	elif tab==3:
-		chart(detail_box,rounds,g)
+		if graph_builder.is_valid(): graph_builder.call(detail_box)
+		else: chart(detail_box,rounds,g)
+	elif tab==2 and contacts_builder.is_valid():
+		contacts_builder.call(detail_box)
 	elif tab==2:
 		var all := panel(detail_box,12); all.add_child(label("ИГРОКИ · СТАТИСТИКА МАТЧА",15,INK,true))
 		var combined: Array=g.get("players_a",[])+g.get("players_b",[])
@@ -229,13 +344,19 @@ func show_match(g: Dictionary) -> void:
 			stat(line,str(p["role"]),86,MUTED); stat(line,str(p["elo"]),58); stat(line,str(p["kda"]),80); stat(line,"%.2f"%float(p["rating"]),55,GREEN if float(p["rating"])>=1.0 else RED,true)
 		if combined.is_empty(): all.add_child(label("Нет данных игроков",14,MUTED))
 	else:
-		var boards := row(detail_box,10); roster(boards,g,0); roster(boards,g,1)
+		var boards: BoxContainer=column(detail_box,8) if _narrow else row(detail_box,10)
+		for side in range(2):
+			if roster_builder.is_valid(): roster_builder.call(boards,side)
+			else: roster(boards,g,side)
 		if tab==0:
-			if _wide: chart(boards,rounds,g,true)
+			if graph_builder.is_valid(): graph_builder.call(boards if _wide else detail_box)
+			elif _wide: chart(boards,rounds,g,true)
 			else: chart(detail_box,rounds,g)
-	var chat := panel(detail_box,12); chat.add_child(label("ЧАТ МАТЧА   /   Только чтение",14,MUTED,true))
-	for msg in g.get("chat",[]): chat.add_child(label(str(msg),14,INK))
-	if g.get("chat",[]).is_empty(): chat.add_child(label("Публичных сообщений пока нет",13,MUTED))
+	if chat_builder.is_valid(): chat_builder.call(detail_box)
+	else:
+		var chat := panel(detail_box,12); chat.add_child(label("ЧАТ МАТЧА   /   Только чтение",14,MUTED,true))
+		for msg in g.get("chat",[]): chat.add_child(label(str(msg),14,INK))
+		if g.get("chat",[]).is_empty(): chat.add_child(label("Публичных сообщений пока нет",13,MUTED))
 
 func side_name(g: Dictionary,side: int) -> String:
 	return "CT" if bool(g.get("a_ct",false))==(side==0) else "T"
@@ -248,9 +369,9 @@ func team(parent: Control,g: Dictionary,side: int) -> void:
 	var v := panel(parent,12,Color("#191b1e").lerp(tint,0.07),tint.darkened(0.6))
 	var h := row(v,12)
 	var players: Array=g.get("players_a" if side==0 else "players_b",[])
-	var leader: Dictionary=players[0] if not players.is_empty() else {}
+	var leader: Dictionary=g.get("leader_a" if side==0 else "leader_b",players[0] if not players.is_empty() else {})
 	var team_title := str(g["a"] if side==0 else g["b"])
-	if side==0: photo(h,str(leader.get("avatar","")),Vector2(70,70),team_title.left(2).to_upper(),tint)
+	if side==0: photo(h,leader.get("avatar",""),Vector2(54 if _narrow else 70,54 if _narrow else 70),team_title.left(2).to_upper(),tint)
 	var identity := column(h,4)
 	var flag := label(side_name(g,side)+"  /  КОМАНДА "+str(side+1),12,tint,true)
 	var n := label("team_"+team_title,23,INK,true); n.clip_text=true; n.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -258,7 +379,7 @@ func team(parent: Control,g: Dictionary,side: int) -> void:
 	for l in [flag,n,avg]:
 		if side==1: l.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		identity.add_child(l)
-	if side==1: photo(h,str(leader.get("avatar","")),Vector2(70,70),team_title.left(2).to_upper(),tint)
+	if side==1: photo(h,leader.get("avatar",""),Vector2(54 if _narrow else 70,54 if _narrow else 70),team_title.left(2).to_upper(),tint)
 
 func stat(parent: Control,value: String,w: int,tint: Color=INK,strong: bool=false) -> void:
 	var l := label(value,13,tint,strong); l.custom_minimum_size.x=w; l.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; parent.add_child(l)
