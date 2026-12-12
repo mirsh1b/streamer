@@ -350,7 +350,14 @@ static func restore_public_careers(c: Dictionary,day: int) -> int:
 	var count := 0
 	for id in retired.keys():
 		var old: Variant=retired[id]
-		if not old is Dictionary or old.get("retirement_reason")!="CAREER_END" or active.has(str(id)): continue
+		if not old is Dictionary or active.has(str(id)): continue
+		# Legacy archives sometimes lack the explicit reason. Never restore an
+		# explicitly medical retirement or an unresolved career-ending injury.
+		var reason:=str(old.get("retirement_reason",""))
+		if reason!="CAREER_END":
+			if not reason.is_empty() or not old.has("retired_day"): continue
+			var medical:=Injuries.episode(Injuries.condition(old.duplicate(true)))
+			if bool(medical.get("career_ending",false)): continue
 		var p: Dictionary=old.duplicate(true)
 		var exit_day:=int(p.get("retired_day",day))
 		if not str(p.get("last_club","")).is_empty() or int(p.get("career_life",{}).get("pro_maps",0))>0:
@@ -368,6 +375,14 @@ static func restore_public_careers(c: Dictionary,day: int) -> int:
 		life["offer"]={}
 		p["career_life"]=life
 		p.erase("life_phase_v1")
+		# Preserve saved identity, all stats and existing relationships; only
+		# restore missing catalog lifestyle metadata for old archived people.
+		var source:=Streamers.roster_profile(str(id))
+		if not source.is_empty():
+			if not p.has("npc_category"): p["npc_category"]=str(source.get("category","FACEIT"))
+			if not p.has("npc_occupation") and source.has("occupation"): p["npc_occupation"]=str(source["occupation"])
+			if not p.has("performer_schedule_profile") and source.has("schedule_profile"): p["performer_schedule_profile"]=str(source["schedule_profile"])
+			if not p.has("life_preferences") and source.get("life_preferences") is Dictionary: p["life_preferences"]=source["life_preferences"].duplicate(true)
 		Attributes.ensure(p,str(id),false)
 		Attributes.sync_age(p,day,false)
 		players.append(p)

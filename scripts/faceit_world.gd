@@ -90,7 +90,9 @@ static func _ordered_prefix(players: Array, career: Dictionary) -> Array:
 		slots[slot]=row
 		ids[id]=true
 	var ordered: Array=[]
-	for i in range(players.size()): ordered.append(slots[i])
+	for i in range(players.size()):
+		if not slots.has(i): return []
+		ordered.append(slots[i])
 	return ordered
 
 # Repair old unordered worlds containing generations that inherited an array
@@ -259,10 +261,12 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 			Generations.archive_public_aliases(career,int(career.get("day",1)))
 			LinkConnections.sync_pro_connections(career)
 			career["public_npc_primary_v1"]=true
-		if not bool(career.get("casual_retirement_migration_v2",false)):
+		if not bool(career.get("casual_retirement_migration_v3",false)):
 			Generations.restore_public_careers(career,int(career.get("day",1)))
 			LinkConnections.sync_pro_connections(career)
 			career["casual_retirement_migration_v2"]=true
+			career["casual_retirement_migration_v3"]=true
+
 		AntiCheat.initialize(career)
 		_migrate_npc_sleep(career)
 		if not bool(career.get("chronicle_v1",false)):
@@ -273,6 +277,9 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 		progress.call("population", 0, 0, 0)
 	# Recreate missing records only; retain the valid saved identities and histories.
 	var previous := _recover_saved_slots(players.filter(func(row): return not (row is Dictionary and bool(row.get("public_return_extra_v1",false)))),career)
+	var returned_ids := {}
+	for extra in extra_rows:
+		returned_ids[str(extra.get("id",""))]=true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 702613
 	var names: Array[String] = []
@@ -292,7 +299,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 		var skill := clampf(raw_skill, 15.0, float({"ORDINARY":82.0,"PROMISING":87.0,"TALENT":92.0,"PRODIGY":94.0}.get(kind,82.0)))
 		var player := {"id": "npc_%04d" % i, "name": names[i], "country": COUNTRIES[rng.randi_range(0, COUNTRIES.size() - 1)], "elo": elo, "skill": skill, "matches": 0, "history": []}
 		var old: Dictionary = previous.get(i, {})
-		if old.is_empty() and Generations.retired(career, str(player["id"])):
+		if old.is_empty() and (Generations.retired(career,str(player["id"])) or returned_ids.has(str(player["id"]))):
 			generated.append(Generations.newcomer(career, i, int(career.get("day", 1))))
 			continue
 		if not old.is_empty():
@@ -322,7 +329,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 		var old: Dictionary = previous.get(slot,{})
 		if not old.is_empty():
 			generated.append(old)
-		elif Generations.retired(career,Streamers.identity(slot)):
+		elif Generations.retired(career,Streamers.identity(slot)) or returned_ids.has(Streamers.identity(slot)):
 			generated.append(Generations.newcomer(career,slot,int(career.get("day",1))))
 		else:
 			generated.append(_streamer(career,slot))
@@ -384,6 +391,8 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	Generations.restore_public_careers(career,int(career.get("day",1)))
 	LinkConnections.sync_pro_connections(career)
 	career["casual_retirement_migration_v2"]=true
+	career["casual_retirement_migration_v3"]=true
+
 	AntiCheat.initialize(career)
 
 # Backfill metadata for media NPCs saved before performer schedules were persisted.
