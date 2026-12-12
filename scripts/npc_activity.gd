@@ -333,8 +333,16 @@ static func ambition_interest(p: Dictionary,day: int,mode: String,observed: int 
 	var boost := lerpf(0.35,1.05,discipline)*fade
 	return 1.0+boost
 
+static func casual_age_factor(p: Dictionary,mode: String) -> float:
+	if mode not in ["FACEIT","DM"]: return 1.0
+	var age:=int(p.get("development",{}).get("age",23))
+	var factor:=1.0
+	if age>=40: factor=lerpf(1.0,0.18,clampf(float(age-40)/30.0,0.0,1.0))
+	if p.has("pro_retired_day_v1"): factor*=0.65
+	return factor
+
 static func daily_mode_interest(p: Dictionary,day: int,mode: String) -> float:
-	var goal_factor := ambition_interest(p,day,mode) if mode in ["FACEIT","DM"] else 1.0
+	var goal_factor := ambition_interest(p,day,mode)*casual_age_factor(p,mode) if mode in ["FACEIT","DM"] else 1.0
 	if native_daily_enabled and mode in ["FACEIT","DM"]:
 		var native := _native_day(p,day)
 		if not native.is_empty(): return native[7 if mode=="FACEIT" else 8]*LifePhase.factor(p,day,mode)*goal_factor
@@ -369,10 +377,10 @@ static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 
 static func _wants_ranked(p: Dictionary,day: int,minute: int,time_factor: float) -> bool:
 	var kind := category(p)
-	if monthly_ladder_interest(p,kind,day,minute) and life_roll(p,day,"ladder-life/%d"%floori(float(minute)/15.0))<clampi(roundi(100.0*LifePhase.factor(p,day,"FACEIT")),0,100): return true
+	if monthly_ladder_interest(p,kind,day,minute) and life_roll(p,day,"ladder-life/%d"%floori(float(minute)/15.0))<clampi(roundi(100.0*LifePhase.factor(p,day,"FACEIT")*casual_age_factor(p,"FACEIT")),0,100): return true
 	# Read all mutable inputs at the exact decision point, never before a yield.
 	# Only the pure intent formula is native; all actual availability stays here.
-	if day<=1 and native_ranked_enabled and _memo_allowed() and not Athlete.is_athlete(p):
+	if day<=1 and native_ranked_enabled and _memo_allowed() and not Athlete.is_athlete(p) and casual_age_factor(p,"FACEIT")==1.0:
 		var code := NATIVE_RANK_KINDS.find(kind)
 		if code>=0:
 			var input := PackedFloat64Array([day,minute,str(p.get("id","")).hash(),code,int(marathon(p,day)),int(rating_reaction(p,day)=="CHASE")])
@@ -387,7 +395,7 @@ static func _wants_ranked(p: Dictionary,day: int,minute: int,time_factor: float)
 	if marathon(p,day):
 		chance *= 1.6
 	if rating_reaction(p,day)=="CHASE": chance *= 1.35
-	if day<=1: return life_roll(p,day,"ranked-arrival/%d"%floori(float(minute)/15.0))<clampi(roundi(chance),3,85)
+	if day<=1 and casual_age_factor(p,"FACEIT")==1.0: return life_roll(p,day,"ranked-arrival/%d"%floori(float(minute)/15.0))<clampi(roundi(chance),3,85)
 	# No artificial minimum probability: a person can genuinely lose interest.
 	return life_roll(p,day,"ranked-arrival/%d"%floori(float(minute)/15.0),10000)<clampi(roundi(chance*100.0),0,8500)
 

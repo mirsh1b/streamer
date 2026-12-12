@@ -689,6 +689,8 @@ static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: i
 	chance *= Activity.daily_mode_interest(p,day,"DM")*TrainingPlan.motivation(p,day)*Habits.interest(npc_habit(p,day))*Activity.weekend_interest(p,day)
 	if Activity.count(p,day)>0:
 		chance *= 1.12
+	if Activity.casual_age_factor(p,"DM")<1.0:
+		return _personal_choice(p,"dm-arrival/%d"%bucket,10000)<clampi(roundi(chance*100.0),0,9000)
 	return _personal_choice(p,"dm-arrival/%d"%bucket,100)<clampi(roundi(chance),2,90)
 
 static func npc_pass(c: Dictionary,p: Dictionary,at: int) -> bool:

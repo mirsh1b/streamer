@@ -259,6 +259,10 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 			Generations.archive_public_aliases(career,int(career.get("day",1)))
 			LinkConnections.sync_pro_connections(career)
 			career["public_npc_primary_v1"]=true
+		if not bool(career.get("casual_retirement_migration_v2",false)):
+			Generations.restore_public_careers(career,int(career.get("day",1)))
+			LinkConnections.sync_pro_connections(career)
+			career["casual_retirement_migration_v2"]=true
 		AntiCheat.initialize(career)
 		_migrate_npc_sleep(career)
 		if not bool(career.get("chronicle_v1",false)):
@@ -377,6 +381,9 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	_migrate_npc_sleep(career)
 	for p in career["faceit_players"]: Chronicle.observe(p,int(career.get("day",1)),true)
 	career["chronicle_v1"] = true
+	Generations.restore_public_careers(career,int(career.get("day",1)))
+	LinkConnections.sync_pro_connections(career)
+	career["casual_retirement_migration_v2"]=true
 	AntiCheat.initialize(career)
 
 # Backfill metadata for media NPCs saved before performer schedules were persisted.

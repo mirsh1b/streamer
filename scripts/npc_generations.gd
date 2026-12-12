@@ -322,6 +322,24 @@ static func _restore_scream_prime(c: Dictionary,day: int,s: Dictionary) -> void:
 static func _casual_public(person: Dictionary) -> bool:
 	return str(person.get("npc_category","")) in ["STREAMER","ATHLETE"] or bool(person.get("streamer_pack",false))
 
+# A professional exit releases the roster position, not the person or account.
+static func retire_pro(c: Dictionary,p: Dictionary,day: int) -> bool:
+	var id:=str(p["id"])
+	var life: Dictionary=p["career_life"]
+	var former:=str(life.get("club",""))
+	if former.is_empty(): return true
+	if not Market.replace_retiree(c,id,day): return false
+	p["pro_retired_day_v1"]=day
+	p["last_club"]=former
+	life["club"]=""
+	life["offer"]={}
+	if p.get("academy_v1") is Dictionary:
+		load("res://scripts/club_academy.gd").finish(p,str(p["academy_v1"].get("club","")),day)
+	p.erase("life_phase_v1")
+	_news(c,p,day,"%s завершил профессиональную карьеру, но продолжает играть в CS в свободное время."%str(p.get("name",id)),"PRO_RETIREMENT")
+	Chronicle.observe(p,day,true)
+	return true
+
 static func restore_public_careers(c: Dictionary,day: int) -> int:
 	var s := state(c)
 	var retired: Dictionary=s["retired"]
@@ -332,8 +350,11 @@ static func restore_public_careers(c: Dictionary,day: int) -> int:
 	var count := 0
 	for id in retired.keys():
 		var old: Variant=retired[id]
-		if not old is Dictionary or not _casual_public(old) or old.get("retirement_reason")!="CAREER_END" or active.has(str(id)): continue
+		if not old is Dictionary or old.get("retirement_reason")!="CAREER_END" or active.has(str(id)): continue
 		var p: Dictionary=old.duplicate(true)
+		var exit_day:=int(p.get("retired_day",day))
+		if not str(p.get("last_club","")).is_empty() or int(p.get("career_life",{}).get("pro_maps",0))>0:
+			p["pro_retired_day_v1"]=exit_day
 		p.erase("retired_day")
 		p.erase("retired")
 		p.erase("retirement_reason")
@@ -416,7 +437,8 @@ static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 			var age := int(Attributes.ensure(p)["age"])
 			var professional := not str(p["career_life"].get("club","")).is_empty()
 			var chance := retirement_probability(age,professional,float(p["skill"]))
-			if _casual_public(p): chance=0.0
+			# Age alone never removes casual players from public servers.
+			if not professional or p.has("pro_retired_day_v1"): chance=0.0
 			var injury := Injuries.episode(Injuries.condition(p))
 			if not injury.is_empty() and bool(injury.get("career_ending",false)) and int(injury["severity"])==3 and day>=int(injury["start"])+28 and day<int(injury["end"]):
 				pending[id]={"day":day,"age":100+age,"reason":"INJURY"}
@@ -438,7 +460,8 @@ static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 				continue
 			if reserved.has(id): continue
 			var decision: Dictionary=pending[id]
-			if _casual_public(players[int(slots[id])]) and decision.get("reason")=="CAREER_END":
+			var person: Dictionary=players[int(slots[id])]
+			if decision.get("reason")=="CAREER_END" and (str(person.get("career_life",{}).get("club","")).is_empty() or person.has("pro_retired_day_v1")):
 				pending.erase(id)
 				continue
 			candidates.append({"id":id,"slot":slots[id],"age":int(decision["age"]),"day":int(decision["day"]),"reason":str(decision["reason"])})
@@ -447,9 +470,15 @@ static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 			if int(a["day"])!=int(b["day"]): return int(a["day"])<int(b["day"])
 			return str(a["id"])<str(b["id"]))
 		for candidate in candidates:
-			if replace(c,int(candidate["slot"]),day,str(candidate["reason"])):
-				count+=1
-				s["review_replacements_v2"]=int(s["review_replacements_v2"])+1
+			var slot:=int(candidate["slot"])
+			if str(candidate["reason"])=="CAREER_END":
+				if retire_pro(c,players[slot],day):
+					pending.erase(str(candidate["id"]))
+					count+=1
+			else:
+				if replace(c,slot,day,str(candidate["reason"])):
+					count+=1
+					s["review_replacements_v2"]=int(s["review_replacements_v2"])+1
 	if scheduled:
 		var report := distribution(c,day)
 		s["latest_distribution_v2"]=report
