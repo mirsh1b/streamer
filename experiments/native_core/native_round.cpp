@@ -124,24 +124,32 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
     while(winner<0){
         if(!alive[0].n||!alive[1].n){
             if(!alive[ct].n){winner=tt;reason=ELIMINATION;}
-            else if(planted){int d=alive[ct].a[0];for(int j=0;j<alive[ct].n;++j)if(rows[alive[ct].a[j]][1]){d=alive[ct].a[j];break;}
+            else if(planted){int d=alive[ct].a[0];
                 if(model>=4){double best=-std::numeric_limits<double>::infinity();for(int j=0;j<alive[ct].n;++j){int m=alive[ct].a[j];if(rows[m][21]>best){best=rows[m][21];d=m;}}}
+                else for(int j=0;j<alive[ct].n;++j)if(rows[alive[ct].a[j]][1]){d=alive[ct].a[j];break;}
                 if(step-plant_step<=(rows[d][1]?4:3)){winner=ct;reason=DEFUSED;event(DEFUSE,d);}else{winner=tt;reason=BOMBED;event(EXPLODE);}}
             else{winner=ct;reason=ELIMINATION;}break;
         }
-        double plant_chance=std::clamp((tactics[tt]==1?0.42:(tactics[tt]==2?0.28:0.34))+0.065*double(alive[tt].n-alive[ct].n),0.08,0.75);
-        if(model>=4&&!planted){int count=0;for(int j=0;j<alive[tt].n;++j)count+=util[alive[tt].a[j]];
-            double base=tactics[tt]==1?0.42:(tactics[tt]==2?0.28:0.34);
-            plant_chance=std::clamp(base+0.065*double(alive[tt].n-alive[ct].n)+0.05*(captain[tt]-captain[ct])+0.008*double(std::min(count,5)),0.08,0.75);
-            double cover=0;for(int j=0;j<alive[ct].n;++j)cover+=rows[alive[ct].a[j]][19];
-            plant_chance=std::clamp(plant_chance+std::clamp((2.3-cover)*0.025,-0.04,0.06),0.08,0.75);}
-        if(!emergency&&!planted&&step>=(model>=4?3:2)&&r.f()<plant_chance){int planter=alive[tt].a[alive[tt].n-1];
-            if(model>=4){double best=-std::numeric_limits<double>::infinity();for(int j=0;j<alive[tt].n;++j){int m=alive[tt].a[j];if(rows[m][20]>best){best=rows[m][20];planter=m;}}}
-            planted=true;plant_step=step;event(PLANT,planter);}
+        // Plant probability has no observable effect before eligibility, after
+        // planting, or in emergency rounds. Skip pure work, never RNG draws.
+        if(!emergency&&!planted&&step>=(model>=4?3:2)){
+            const double base=tactics[tt]==1?0.42:(tactics[tt]==2?0.28:0.34);
+            double plant_chance;
+            if(model>=4){int count=0;for(int j=0;j<alive[tt].n;++j)count+=util[alive[tt].a[j]];
+                plant_chance=std::clamp(base+0.065*double(alive[tt].n-alive[ct].n)+0.05*(captain[tt]-captain[ct])+0.008*double(std::min(count,5)),0.08,0.75);
+                double cover=0;for(int j=0;j<alive[ct].n;++j)cover+=rows[alive[ct].a[j]][19];
+                plant_chance=std::clamp(plant_chance+std::clamp((2.3-cover)*0.025,-0.04,0.06),0.08,0.75);
+            }else plant_chance=std::clamp(base+0.065*double(alive[tt].n-alive[ct].n),0.08,0.75);
+            if(r.f()<plant_chance){int planter=alive[tt].a[alive[tt].n-1];
+                if(model>=4){double best=-std::numeric_limits<double>::infinity();for(int j=0;j<alive[tt].n;++j){int m=alive[tt].a[j];if(rows[m][20]>best){best=rows[m][20];planter=m;}}}
+                planted=true;plant_step=step;event(PLANT,planter);}
+        }
         if(planted&&step-plant_step>=4){winner=tt;reason=BOMBED;event(EXPLODE);break;}
         if(!emergency&&planted&&alive[ct].n<=2&&alive[tt].n>=alive[ct].n+2&&step-plant_step>=2){bool valuable=false;for(int j=0;j<alive[ct].n;++j)if(rows[alive[ct].a[j]][0]>=2)valuable=true;
-            double save=0.65;if(model>=4){bool kit=false;for(int j=0;j<alive[ct].n;++j)kit=kit||rows[alive[ct].a[j]][1];save=std::clamp(0.65+0.06*double(alive[tt].n-alive[ct].n-2)-0.20*(captain[ct]-0.5)-(kit?0.08:0.0),0.35,0.85);}
-            if(valuable&&r.f()<save){for(int j=0;j<alive[ct].n;++j)event(SAVE,alive[ct].a[j]);winner=tt;reason=BOMBED;event(SAVED_EXPLODE);break;}}
+            if(valuable){
+                double save=0.65;if(model>=4){bool kit=false;for(int j=0;j<alive[ct].n;++j)kit=kit||rows[alive[ct].a[j]][1];save=std::clamp(0.65+0.06*double(alive[tt].n-alive[ct].n-2)-0.20*(captain[ct]-0.5)-(kit?0.08:0.0),0.35,0.85);}
+                if(r.f()<save){for(int j=0;j<alive[ct].n;++j)event(SAVE,alive[ct].a[j]);winner=tt;reason=BOMBED;event(SAVED_EXPLODE);break;}
+            }}
         if(!emergency&&!planted&&step>=ROUND_TIMER_START_KILLS&&r.f()<ROUND_TIMER_EXPIRE_CHANCE){winner=ct;reason=EXPIRED;event(TIME);break;}
         for(int side=0;side<2;++side)if(alive[side].n==1&&alive[1-side].n>=2)clutch[side]=alive[side].a[0];
         int phase=step<3?0:(step<4?1:2);
@@ -187,7 +195,7 @@ void call_round(void* checked,GDExtensionClassInstancePtr,const GDExtensionConst
     if(argc!=2||type(args[0])!=F64||type(args[1])!=OBJ){finish();return;}
     Value data(F64,args[0]);auto n=size(data.ptr());auto rng=object_from_id(object_id(args[1]));
     if(!rng||!cast(rng,rng_tag)||n!=HEADER+10*STRIDE){finish();return;}
-    const double*p=f_index(data.ptr(),0);if(!round_input(p,n)){finish();return;}
+    const double*p=f_index(data.ptr(),0);if(!p||!round_input(p,n)){finish();return;}
     RoundTrace out;simulate(p,RoundRng{rng},out);
     if(out.complete&&(!checked||trace_valid(out.data.data(),int64_t(out.length)))&&resize(result.ptr(),int64_t(out.length)))std::copy_n(out.data.data(),out.length,f_write(result.ptr(),0));
     finish();

@@ -3,11 +3,24 @@
 import argparse
 import hashlib
 import json
+import struct
 from pathlib import Path
 import subprocess
 import tempfile
 
 SUPPORTED_ENGINE_PREFIXES = ("4.8.stable.official.6b1d9928d",)
+
+def is_x86_64_payload(data, platform):
+    """Check actual architecture, not merely ELF/PE magic."""
+    if platform == "Linux":
+        return (len(data) >= 64 and data[:6] == b"\x7fELF\x02\x01"
+                and struct.unpack_from("<HH", data, 16) == (3, 62))
+    if len(data) < 64 or data[:2] != b"MZ":
+        return False
+    pe = struct.unpack_from("<I", data, 60)[0]
+    return (pe >= 64 and pe + 26 <= len(data) and data[pe:pe+4] == b"PE\0\0"
+            and struct.unpack_from("<H", data, pe+4)[0] == 0x8664
+            and struct.unpack_from("<H", data, pe+24)[0] == 0x20B)
 
 
 def main():
@@ -49,8 +62,7 @@ def main():
     try:
         cached = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
         if cached.get("cache_key") == cache_key and cached.get("engine") == engine and cached.get("platform") == args.platform:
-            magic = b"MZ" if args.platform == "Windows" else b"\x7fELF"
-            if all((data := (output / (name + ".bin")).read_bytes()).startswith(magic) and hashlib.sha256(data).hexdigest() == cached.get(name) for name in ("core", "round")):
+            if all(is_x86_64_payload(data := (output / (name + ".bin")).read_bytes(), args.platform) and hashlib.sha256(data).hexdigest() == cached.get(name) for name in ("core", "round")):
                 print("PASS verified cached native payload", args.platform, cache_key)
                 return
     except (OSError, ValueError, TypeError, AttributeError):
@@ -62,7 +74,7 @@ def main():
         if not header.is_file():
             raise SystemExit("Godot did not generate GDExtension ABI header")
         flags = ["-O3", "-std=c++17", "-march=x86-64", "-mtune=generic", "-shared", "-fno-fast-math", "-ffp-contract=off", "-Wall", "-Wextra", "-Werror", "-I", str(temp)]
-        flags += ["-static", "-static-libgcc", "-static-libstdc++"] if args.platform == "Windows" else ["-fPIC"]
+        flags += ["-static", "-static-libgcc", "-static-libstdc++"] if args.platform == "Windows" else ["-fPIC", "-fvisibility=hidden"]
         if args.lto: flags.append("-flto")
         manifest = {"engine": engine, "platform": args.platform, "cache_key": cache_key, "module_keys": module_keys,
                     "optimization": "release-lto" if args.lto else "release",
@@ -78,8 +90,7 @@ def main():
             try:
                 if isinstance(cached, dict) and cached.get("module_keys", {}).get(name) == module_keys[name] and not any(("native_" + other + ".cpp").encode() in p.read_bytes() for p in sources.rglob("*") if p.is_file()):
                     data = (output / (name + ".bin")).read_bytes()
-                    magic = b"MZ" if args.platform == "Windows" else b"\x7fELF"
-                    if data.startswith(magic) and hashlib.sha256(data).hexdigest() == cached.get(name):
+                    if is_x86_64_payload(data, args.platform) and hashlib.sha256(data).hexdigest() == cached.get(name):
                         payloads[name] = data
                         manifest[name] = cached[name]
                         print("PASS reused native module", name)
@@ -88,8 +99,7 @@ def main():
                 pass
             subprocess.run([args.cxx, *flags, str(source), "-o", str(binary)], check=True, timeout=120)
             data = binary.read_bytes()
-            magic = b"MZ" if args.platform == "Windows" else b"\x7fELF"
-            if not data.startswith(magic):
+            if not is_x86_64_payload(data, args.platform):
                 raise SystemExit(f"Incorrect native target: {name}")
             payloads[name] = data
             manifest[name] = hashlib.sha256(data).hexdigest()

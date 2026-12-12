@@ -11,11 +11,10 @@ constexpr double ODDS[7][3]={
     {0.85,1.55,2.10},{0.68,0.52,0.44},{0.53,0.36,0.23},{0.56,0.29,0.14}};
 constexpr double WEIGHTS[3]={0.30,0.50,0.20};
 double lerp(double a,double b,double t){return a+(b-a)*t;}
-double chance(double a,double b,int n,int w,int e){
+double chance(double a,double b,double contested,int w,int e){
     double gap=a-b;
     double clear=1.0/(1.0+std::exp(-gap/25.0));
     double messy=1.0/(1.0+std::exp(-gap/110.0));
-    double contested=lerp(0.45,0.55,std::clamp(double(n-2)/18.0,0.0,1.0));
     double base=lerp(clear,messy,contested);
     if(w==e)return base;
     double result=0.0;
@@ -47,6 +46,7 @@ int upper(const double*prefix,int n,double value){
 }
 void simulate_slice(const double*p,const RoundRng&r,double*out){
     int n=int(p[0]),events=int(p[1]);double total=p[2];bool rank=p[3]!=0;
+    const double contested=lerp(0.45,0.55,std::clamp(double(n-2)/18.0,0.0,1.0));
     std::array<double,MAX_N> prefix{},weight{},power{},hs{},remaining{},left{};
     std::array<int,MAX_N> weapon{};
     std::array<bool,MAX_N> tilt{};
@@ -69,7 +69,7 @@ void simulate_slice(const double*p,const RoundRng&r,double*out){
         if(rank)out[n*OUT+pair]+=1;
         double prob=cache[pair];
         if(prob<0.0){
-            prob=chance(power[a],power[b],n,weapon[a],weapon[b]);
+            prob=chance(power[a],power[b],contested,weapon[a],weapon[b]);
             cache[pair]=prob;cache[b*n+a]=1.0-prob;
         }
         int winner=r.f()<prob?a:b,loser=winner==a?b:a;
@@ -89,9 +89,11 @@ void call_dm_slice(void*,GDExtensionClassInstancePtr,const GDExtensionConstVaria
     Value data(F64,args[0]);auto length=size(data.ptr());auto rng=object_from_id(object_id(args[1]));
     if(!rng||!cast(rng,rng_tag)||length<nr_dm::HEAD){finish();return;}
     const double*p=f_index(data.ptr(),0);
-    if(!nr_dm::valid(p,length)){finish();return;}
+    if(!p||!nr_dm::valid(p,length)){finish();return;}
     int n=int(p[0]);int count=n*nr_dm::OUT+(p[3]?n*n:0);
     if(!resize(result.ptr(),count)){finish();return;}
-    nr_dm::simulate_slice(p,RoundRng{rng},f_write(result.ptr(),0));
+    double* dest=f_write(result.ptr(),0);
+    if(!dest){Value empty(F64);destroy(ret);from_type(F64)(ret,empty.ptr());return;}
+    nr_dm::simulate_slice(p,RoundRng{rng},dest);
     finish();
 }

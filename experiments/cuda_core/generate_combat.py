@@ -39,7 +39,14 @@ def main():
     # Host validation functions intentionally stay host-only.
     output.write_text("// Generated; do not edit. CPU combat sources are authoritative.\n" + s, encoding="utf-8")
     checked = (source / "trace_validation.inc").read_text(encoding="utf-8")
-    validation.write_text(section(checked, "bool trace_valid(", "void call_validate("), encoding="utf-8")
+    host_trace = section(checked, "bool trace_valid(", "void call_validate(")
+    # The CPU uses runtime SIMD; CUDA host validation must remain portable
+    # and must not pull x86 intrinsics into the generated device translation unit.
+    old_check = "nr_cpu::integral(v,static_cast<size_t>(n),-1.0,100.0)"
+    if host_trace.count(old_check) != 1:
+        raise SystemExit("CUDA trace validation anchor changed")
+    host_trace = host_trace.replace(old_check, "integral(v,static_cast<size_t>(n),-1.0,100.0)")
+    validation.write_text(host_trace, encoding="utf-8")
 
 if __name__ == "__main__":
     main()

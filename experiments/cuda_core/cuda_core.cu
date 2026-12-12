@@ -32,6 +32,10 @@ template<class T> __device__ const T* upper_bound_values(const T* a,const T* b,T
 bool bounded(const double*p,size_t n,double limit){for(size_t i=0;i<n;++i)if(!std::isfinite(p[i])||std::abs(p[i])>limit)return false;return true;}
 bool integer(double v,double lo,double hi){return std::isfinite(v)&&v>=lo&&v<=hi&&std::trunc(v)==v;}
 bool flag(double v){return v==0||v==1;}
+bool integral(const double*p,size_t n,double lo,double hi){
+    for(size_t i=0;i<n;++i)if(!integer(p[i],lo,hi))return false;
+    return true;
+}
 
 // PCG-XSH-RR, same candidate stream as standard-precision Godot RandomPCG.
 // Algorithm: Melissa O'Neill, PCG (Apache-2.0); float conversion follows
