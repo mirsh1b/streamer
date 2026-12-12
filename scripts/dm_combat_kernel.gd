@@ -55,9 +55,9 @@ static func _integer(value: Variant,lo: int,hi: int) -> bool:
 # Prepare typed data without changing rows or counters; validate the entire
 # result before committing any changes. On rejection restore the RNG state.
 # The same reference expectation helper consumes the native contact ledger.
-static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float],weights: Array[float],total_weight: float,events: int,rng: RandomNumberGenerator,counts: Dictionary,ranking: Variant,weapon_power: Dictionary) -> bool:
+static func _prepare_native(rows: Array,fluctuating: Dictionary,prefix: Array[float],weights: Array[float],total_weight: float,events: int,rng: RandomNumberGenerator,counts: Dictionary,ranking: Variant) -> Dictionary:
 	var n:=rows.size()
-	if n<2 or n>64 or events<1 or events>1000000 or prefix.size()!=n or weights.size()!=n or not native_available(): return false
+	if n<2 or n>64 or events<1 or events>1000000 or prefix.size()!=n or weights.size()!=n or not native_available(): return {}
 	var rank_enabled: bool=ranking is Dictionary and n>=6
 	var ids: Array=[]
 	var seen: Dictionary={}
@@ -67,21 +67,21 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 	var input:=PackedFloat64Array([n,events,total_weight,int(rank_enabled)])
 	for i in range(n):
 		var raw: Variant=rows[i]
-		if not raw is Dictionary: return false
+		if not raw is Dictionary: return {}
 		var row: Dictionary=raw
 		var id: Variant=row.get("id")
-		if not id is String or id=="you" or id.is_empty() or seen.has(id) or row.is_read_only(): return false
+		if not id is String or id=="you" or id.is_empty() or seen.has(id) or row.is_read_only(): return {}
 		var counter: Variant=counts.get(id)
-		if not counter is Array or counter.size()<3 or counter.is_read_only(): return false
+		if not counter is Array or counter.size()<3 or counter.is_read_only(): return {}
 		var power: Variant=fluctuating.get(id)
-		if not (power is int or power is float): return false
+		if not (power is int or power is float): return {}
 		var weapon:=str(row.get("weapon","AK-47"))
 		var slot:=types.find(weapon)
-		if slot<0: return false
+		if slot<0: return {}
 		var tilted: bool=row.get("habit","")=="TILT"
 		var streak: Variant=row.get("death_streak",0) if tilted else 0
 		var worst: Variant=row.get("worst_streak",0) if tilted else 0
-		if not _integer(streak,0,1000000000) or not _integer(worst,0,1000000000): return false
+		if not _integer(streak,0,1000000000) or not _integer(worst,0,1000000000): return {}
 		var sniper:=str(row.get("weapon",""))=="AWP"
 		var rhythm_scale:=0.0005 if sniper else 0.002
 		var hs_max:=0.25 if sniper else 0.90
@@ -91,12 +91,24 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 		powers.append(float(power))
 		weapons.append(weapon)
 		input.append_array(PackedFloat64Array([prefix[i],weights[i],float(power),slot,hs,int(tilted),int(streak),int(worst)]))
+	return {"input":input,"ids":ids,"powers":powers,"weapons":weapons,"rank_enabled":rank_enabled,"state":rng.state}
+
+static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float],weights: Array[float],total_weight: float,events: int,rng: RandomNumberGenerator,counts: Dictionary,ranking: Variant,weapon_power: Dictionary,wave_context: Dictionary={}) -> bool:
+	var wave: bool=bool(wave_context.get("wave",false))
+	var prepared: Dictionary=wave_context.get("prepared",{}) if wave else _prepare_native(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,ranking)
+	if prepared.is_empty() or int(prepared["state"])!=rng.state: return false
+	var n:=rows.size()
+	var rank_enabled: bool=prepared["rank_enabled"]
+	var ids: Array=prepared["ids"]
+	var powers: PackedFloat64Array=prepared["powers"]
+	var weapons: PackedStringArray=prepared["weapons"]
+	var input: PackedFloat64Array=prepared["input"]
 	var saved_rng: int=rng.state
 	var observe_cuda:=Cuda.mode!=0
-	var candidate: Dictionary={}
-	# Only the explicitly registered private-world coordinator may wait for a
-	# DM candidate. The normal main-thread server loop observes asynchronously.
-	if observe_cuda and OS.get_thread_caller_id()!=OS.get_main_thread_id() and ComputeScheduler.can_dispatch():
+	var candidate: Dictionary=wave_context.get("candidate",{}) if wave else {}
+	# Explicit waves have already offered every independent input together.
+	# The normal main-thread server loop observes asynchronously.
+	if not wave and observe_cuda and OS.get_thread_caller_id()!=OS.get_main_thread_id() and ComputeScheduler.can_dispatch():
 		candidate=Cuda.offer(Cuda.DM,input,saved_rng)
 	var started: int=Time.get_ticks_usec() if observe_cuda else 0
 	var raw_result: Variant
@@ -144,7 +156,11 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 	if not candidate.is_empty():
 		rng.state=int(candidate["state"])
 	elif observe_cuda:
-		Cuda.observe(Cuda.DM,input,saved_rng,result,rng.state,Time.get_ticks_usec()-started)
+		var elapsed:=Time.get_ticks_usec()-started
+		if wave:
+			wave_context["observation"]={"input":input,"state":saved_rng,"trace":result,"next":rng.state,"cpu_us":elapsed}
+		else:
+			Cuda.observe(Cuda.DM,input,saved_rng,result,rng.state,elapsed)
 	for i in range(n):
 		var off:=i*5
 		var counter: Array=counts[ids[i]]
@@ -159,13 +175,46 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 	return true
 
 
+# The world coordinator calls this only after proving server/person independence.
+# Every context belongs to a single worker; the outer array is read-only.
+static func cuda_wave_enabled() -> bool:
+	return native_dm_enabled and Cuda.mode!=0 and OS.get_environment("NR_CUDA_WAVES")=="1"
+
+static func prepare_cuda_wave(packets: Array) -> Array:
+	var contexts: Array=[]
+	var jobs: Array=[]
+	var slots: Array[int]=[]
+	for i in range(packets.size()):
+		var packet: Dictionary=packets[i]
+		var prefix: Array[float]=packet["prefix"]
+		var weights: Array[float]=packet["weights"]
+		var prepared: Dictionary={}
+		if not bool(packet["connected"]):
+			prepared=_prepare_native(packet["rows"],packet["fluctuating"],prefix,weights,float(packet["total_weight"]),int(packet["events"]),packet["rng"],packet["counts"],packet["ranking"])
+		contexts.append({"wave":true,"prepared":prepared,"candidate":{}})
+		if not prepared.is_empty():
+			jobs.append({"input":prepared["input"],"state":prepared["state"]})
+			slots.append(i)
+	if Cuda.mode==2 and not jobs.is_empty():
+		var candidates:=Cuda.offer_wave(Cuda.DM,jobs)
+		if candidates.size()==slots.size():
+			for i in range(slots.size()): contexts[slots[i]]["candidate"]=candidates[i]
+	return contexts
+
+static func observe_cuda_wave(contexts: Array) -> void:
+	var observations: Array=[]
+	for context in contexts:
+		var observation: Dictionary=context.get("observation",{})
+		if not observation.is_empty(): observations.append(observation)
+	if not observations.is_empty(): Cuda.observe_wave(Cuda.DM,observations)
+
 static func ranking_expectation(weapon: String,enemy_weapon: String,enemy_power: float,population: int,weapon_power: Dictionary) -> float:
 	return weapon_hit_chance(RANK_REFERENCE_POWER+float(weapon_power.get(weapon,0.0)),enemy_power,population,weapon,enemy_weapon)
 
-static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], weights: Array[float], total_weight: float, events: int, rng: RandomNumberGenerator, counts: Dictionary, connected: bool, encounters: Dictionary, slice_pairs: Dictionary, ranking: Variant = null, weapon_power: Dictionary = {}) -> void:
+static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], weights: Array[float], total_weight: float, events: int, rng: RandomNumberGenerator, counts: Dictionary, connected: bool, encounters: Dictionary, slice_pairs: Dictionary, ranking: Variant = null, weapon_power: Dictionary = {}, wave_context: Dictionary={}) -> void:
 	var n := rows.size()
 	if n<2 or events<=0: return
-	if native_dm_enabled and not connected and _try_native(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,ranking,weapon_power): return
+	if native_dm_enabled and not connected and _try_native(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,ranking,weapon_power,wave_context): return
 	var ids: Array = []
 	var powers := PackedFloat64Array()
 	var weapons := PackedStringArray()

@@ -109,7 +109,8 @@ class Scheduler {
     bool profitable(int kind,int count,bool ready_wave) const {
         const auto& c=stats_[kind];
         const auto& t=c.by_size[ready_wave?1:0][count];
-        if(count<MIN_BATCH[kind]||t.samples<4||c.matched<MIN_PARITY||c.quarantine)return false;
+        const int minimum=kind==1&&ready_wave?2:MIN_BATCH[kind];
+        if(count<minimum||t.samples<4||c.matched<MIN_PARITY||c.quarantine)return false;
         const double cpu=t.cpu_us*std::ceil(double(count)/double(cpu_workers_));
         const double collection=ready_wave?0.0:double(std::chrono::duration_cast<Micros>(COLLECT).count());
         return t.gpu_us+std::max(collection,t.queue_us)<cpu*0.85;
@@ -117,7 +118,7 @@ class Scheduler {
     bool can_offer(int kind,bool ready_wave=false) const{
         const auto& c=stats_[kind];
         if(mode_!=2||stopping_||unavailable_||pressure_||c.quarantine||c.matched<MIN_PARITY)return false;
-        for(int i=MIN_BATCH[kind];i<=MAX_BATCH;++i)if(profitable(kind,i,ready_wave))return true;
+        for(int i=kind==1&&ready_wave?2:MIN_BATCH[kind];i<=MAX_BATCH;++i)if(profitable(kind,i,ready_wave))return true;
         return false;
     }
     static void complete(const JobPtr&j,bool ok,const double*p=nullptr,int len=0,uint64_t state=0){
