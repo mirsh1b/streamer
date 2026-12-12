@@ -39,6 +39,9 @@ func _run() -> void:
 	c.player_portrait=24
 	c.elo=903
 	c.matches=48
+	c.faceit_history = [{"kills":99,"deaths":1,"won":true,"rounds":21,"damage":5000}]
+	for n in 20:
+		c.faceit_history.append({"kills":18,"deaths":15,"won":n%5 in [0,2,3],"rounds":20,"damage":1640,"headshots":9,"rating":1.14})
 	c.stats_totals={"kills":86,"deaths":100}
 	s.own.main.name="PickerProbe"
 	s.own.main.avatar_portrait=24
@@ -54,6 +57,7 @@ func _run() -> void:
 	assert(picker.find_child("FaceitLogin_main",true,false).visible)
 	c.pro_career.balance=500
 	s.own["alt_1"]={"name":"Trader","account_uid":"sell","data":Accounts._fresh(),"created":1,"pin_digest":"test"}
+	s.own.alt_1.data.faceit_history = [{"kills":14,"deaths":7,"rounds":14,"damage":980,"won":false,"headshots":7,"rating":1.01}]
 	c.darknet_market={"listings":{"sell":{"seller":"you","price":1500}}}
 	c.darknet_service={"npc_clients":{"you":"npc_0994"}}
 	game._show_page("FACEIT")
@@ -64,11 +68,20 @@ func _run() -> void:
 	var pin := protected_slot.find_children("*","LineEdit",true,false)[0] as LineEdit
 	assert(pin.secret and pin.max_length==8)
 	assert(not Accounts.sign_in(c,"alt_1","1234"))
+	var primary = game.find_child("FaceitRecent_main",true,false)
+	var other = game.find_child("FaceitRecent_alt_1",true,false)
+	assert(primary.find_child("Sample",true,false).text=="20 / 20")
+	assert(other.find_child("Sample",true,false).text=="1 / 20")
+	for i in 6:
+		assert(primary.find_child("RecentValue%d"%i,true,false).text==["82,0","1,20","60%","50%","18,0","1,14"][i])
+	assert(other.find_child("RecentValue0",true,false).text=="70,0")
+	assert(other.find_child("RecentValue1",true,false).text=="2,00")
 	c.darknet_service.npc_clients.clear()
 	s.own["alt_2"]={"name":"Temporary","account_uid":"loan","data":Accounts._fresh(),"created":1,"locked":true,"darknet_contract":true}
 	s.own.alt_2.data.elo=4201
 	game._show_page("FACEIT")
 	await check_layout(game,"full")
+	assert(game.find_child("FaceitRecent_alt_2",true,false).find_child("Sample",true,false).text=="0 / 20")
 	assert(game.find_child("FaceitDelete_alt_2",true,false).disabled)
 	assert(not game.find_child("FaceitLogin_alt_2",true,false).disabled)
 	var menu = game.find_child("FaceitOptions_alt_1",true,false)

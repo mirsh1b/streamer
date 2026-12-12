@@ -7,6 +7,7 @@ const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
 const Matchroom = preload("res://scripts/matchroom_layout.gd")
+const RecentStats = preload("res://scripts/faceit_recent_stats.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
@@ -194,6 +195,64 @@ static func _picker_rating(ui, parent: Control, elo: int, large: bool) -> void:
 		bar.add_theme_stylebox_override(part,style)
 	parent.add_child(bar)
 
+static func _picker_recent(ui, entry: Control, key: String) -> void:
+	# Active and parked accounts use different storage. Always resolve the slot,
+	# including purchased accounts and temporary loans.
+	var raw: Variant = Accounts.value(ui.career,key,"faceit_history",[])
+	var history: Array = raw if raw is Array else []
+	var stats := RecentStats.stats({"history":history})
+	var count := int(stats.count)
+	var frame := _picker_panel(entry,false,15)
+	frame.name = "FaceitRecent_" + key
+	var style := frame.get_theme_stylebox("panel") as StyleBoxFlat
+	style.bg_color = Color("#121419")
+	style.border_color = Color("#33373f")
+	style.set_corner_radius_all(10)
+	var box := _picker_box(frame,10)
+	var heading := _picker_box(box,8,true)
+	var caption := line(ui,heading,"ПОСЛЕДНИЕ МАТЧИ",15,Color("#d7dbe3"),true)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sample := line(ui,heading,"%d / 20" % count,16,ORANGE,true)
+	sample.name = "Sample"
+	sample.autowrap_mode = TextServer.AUTOWRAP_OFF
+	if count==0:
+		line(ui,box,"Статистика появится после первого матча FACEIT.",16,MUTED)
+		return
+	var strip := _picker_box(box,4,true)
+	strip.name = "RecentResults"
+	strip.tooltip_text = "Слева направо — от старых игр к новым. Зелёный — победа, красный — поражение."
+	var start := maxi(0,history.size()-20)
+	for i in 20:
+		var mark := ColorRect.new()
+		mark.custom_minimum_size = Vector2(3,8)
+		mark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mark.color = Color("#343943")
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if start+i < history.size():
+			var row: Variant = history[start+i]
+			if row is Dictionary and row.get("won") is bool:
+				mark.color = Color("#54d6a1") if row.won else Color("#f16b79")
+				mark.mouse_filter = Control.MOUSE_FILTER_STOP
+				mark.tooltip_text = "Матч %d · %s" % [i+1,"Победа" if row.won else "Поражение"]
+		strip.add_child(mark)
+	var values := [
+		["ADR","%.1f" % stats.adr if stats.adr>=0 else "—","Средний урон за раунд"],
+		["K/D","%.2f" % stats.kd if stats.kd_available else "—","Убийства / смерти"],
+		["Победы","%.0f%%" % stats.winrate,"Доля выигранных матчей"],
+		["HS%","%.0f%%" % stats.hs if stats.kills>0 else "—","Доля убийств в голову"],
+		["Уб. за матч","%.1f" % stats.avg_kills,"Среднее число убийств за матч"],
+		["Рейтинг","%.2f" % stats.rating if stats.rating>=0 else "—","Средний рейтинг за матч"]]
+	for offset in [0,3]:
+		var row := _picker_box(box,8,true)
+		for i in range(offset,offset+3):
+			var cell := _picker_box(row,0)
+			var label := line(ui,cell,values[i][0],15,MUTED)
+			var value := line(ui,cell,str(values[i][1]).replace(".",","),24,WHITE,true)
+			value.name = "RecentValue%d" % i
+			for item in [label,value]:
+				item.mouse_filter = Control.MOUSE_FILTER_PASS
+				item.tooltip_text = values[i][2]
+
 static func _picker_account(ui, parent: Control, state: Dictionary, key: String, large: bool, featured: bool, confirmed: bool, busy: bool) -> void:
 	var c: Dictionary = ui.career
 	var account: Dictionary = state.own[key]
@@ -256,11 +315,8 @@ static func _picker_account(ui, parent: Control, state: Dictionary, key: String,
 	var totals: Dictionary = Accounts.value(c,key,"stats_totals",{})
 	var deaths := int(totals.get("deaths",0))
 	var kd := ("%.2f" % (float(totals.get("kills",0))/deaths)).replace(".",",") if deaths>0 else "—"
-	var metrics := _picker_box(entry,12,true)
-	for pair in [["Матчи",str(int(Accounts.value(c,key,"matches",0)))],["K/D",kd]]:
-		var stat := _picker_box(metrics,2)
-		line(ui,stat,pair[0],17,MUTED)
-		line(ui,stat,pair[1],28,WHITE,true)
+	line(ui,entry,"Всего матчей · %d     /     K/D за всё время · %s" % [int(Accounts.value(c,key,"matches",0)),kd],16,MUTED)
+	_picker_recent(ui,entry,key)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	entry.add_child(spacer)
@@ -368,8 +424,9 @@ static func accounts(ui) -> void:
 	outer.add_child(inset)
 	var side := maxi(18,int((width-(1050 if state.own.is_empty() else 1660))/2))
 	for edge in ["left","right"]: inset.add_theme_constant_override("margin_"+edge,side)
-	for edge in ["top","bottom"]: inset.add_theme_constant_override("margin_"+edge,24 if confirmed else 58)
-	var card := _picker_box(inset,26)
+	var compact: bool = confirmed or state.own.size() >= Accounts.LIMIT
+	for edge in ["top","bottom"]: inset.add_theme_constant_override("margin_"+edge,22 if compact else 58)
+	var card := _picker_box(inset,18 if compact else 26)
 	card.alignment = BoxContainer.ALIGNMENT_CENTER
 	var title := _picker_box(card,8)
 	title.name = "FaceitPortalBanner" if not confirmed else "FaceitPickerTitle"
