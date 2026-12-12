@@ -16,6 +16,7 @@ var mode := "cpu"
 var report_path := ""
 var workers := 1
 var last_report_at := 0
+var reference_digest := ""
 
 func fixture(i:int,r:RandomNumberGenerator) -> PackedFloat64Array:
 	var model:=4
@@ -61,6 +62,8 @@ func prepare(k: int) -> bool:
 	kind=k
 	fixtures.clear()
 	references.clear()
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
 	var gen := RandomNumberGenerator.new()
 	gen.seed=44313+k
 	var rng := RandomNumberGenerator.new()
@@ -72,6 +75,8 @@ func prepare(k: int) -> bool:
 		if not expected["trace"] is PackedFloat64Array or expected["trace"].is_empty(): return false
 		fixtures.append(job)
 		references.append(expected)
+		digest.update(var_to_bytes([expected["trace"],int(expected["next"])]))
+	reference_digest=digest.finish().hex_encode()
 	return true
 
 func wave(hybrid: bool) -> Dictionary:
@@ -145,7 +150,7 @@ func sample(k: int,hybrid: bool,completed: Dictionary) -> Dictionary:
 	latencies.sort()
 	var metrics:=Cuda.metrics() if hybrid else {}
 	var counters: Dictionary=metrics.get("faceit" if k==0 else "dm",{})
-	return {"jobs":jobs,"seconds":duration/1000000.0,"per_second":jobs*1000000.0/maxi(1,duration),"events_per_second":events*1000000.0/maxi(1,duration),"gpu_jobs":gpu_jobs,"gpu_share":float(gpu_jobs)/maxi(1,jobs),"p95_ms":latencies[mini(latencies.size()-1,floori(latencies.size()*0.95))]/1000.0,"mismatch":mismatch+int(counters.get("mismatch",0)),"shadow_matched":int(counters.get("matched",0)),"quarantined":bool(counters.get("quarantined",0))}
+	return {"reference_sha256":reference_digest,"jobs":jobs,"seconds":duration/1000000.0,"per_second":jobs*1000000.0/maxi(1,duration),"events_per_second":events*1000000.0/maxi(1,duration),"gpu_jobs":gpu_jobs,"gpu_share":float(gpu_jobs)/maxi(1,jobs),"p95_ms":latencies[mini(latencies.size()-1,floori(latencies.size()*0.95))]/1000.0,"mismatch":mismatch+int(counters.get("mismatch",0)),"shadow_matched":int(counters.get("matched",0)),"quarantined":bool(counters.get("quarantined",0))}
 
 func run(request: String,path: String) -> int:
 	mode=request

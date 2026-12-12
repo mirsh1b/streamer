@@ -80,6 +80,11 @@ var volume_slider: HSlider
 
 
 func _ready() -> void:
+	# A benchmark must never start career discovery or migration, even if an
+	# export template ignores a command-line scene override.
+	if DisplayServer.get_name()=="headless" and "--ftl-benchmark" in OS.get_cmdline_user_args():
+		get_tree().change_scene_to_file.call_deferred("res://scenes/compute_benchmark.tscn")
+		return
 	# Apply the fixed 75% interface density before attaching any visible controls.
 	# This keeps the boot notice and the finished menu on the same first-frame scale.
 	ui_scale = InterfaceUI.SCALE_DEFAULT
