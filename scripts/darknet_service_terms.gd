@@ -2,9 +2,22 @@ extends RefCounted
 # Integer cents, no flat acceptance fee; both directions use the same bands.
 const BOUNDS := [1000,1500,2000,2500,3000,3500,5001]
 const RATES := [3,4,7,10,16,27,45]
-const TARIFF_VERSION := 2
+const TARIFF_VERSION := 3
+const PREVIOUS_TARIFF_VERSION := 2
 const LEGACY_TARIFF_VERSION := 1
 const PRICE_PERCENT := 115
+const CURRENT_RATES := [5,6,10,25,40,65,100] # cents per Elo
+const MIN_ORDER_ELO := 50
+const MAX_ORDER_ELO := 1000
+const MAX_TARGET_ELO := 5000
+
+static func valid_new_order(start: int,target: int) -> bool:
+	return start>=400 and target<=MAX_TARGET_ELO and target-start>=MIN_ORDER_ELO and target-start<=MAX_ORDER_ELO
+
+static func fee(gross: int,version: int=TARIFF_VERSION) -> int:
+	if gross<=10: return 0
+	var ordinary:=floori(float(gross)*0.05)
+	return maxi(1,ordinary) if version>=TARIFF_VERSION else ordinary
 
 # Old funded orders retain their original price schedule, including reprices
 # after a real rating change. Apply the uplift before whole-dollar rounding.
@@ -13,13 +26,14 @@ static func quote(start: int,target: int,version: int = TARIFF_VERSION) -> int:
 	var low:=mini(start,target)
 	var high:=maxi(start,target)
 	var cents:=0
+	var rates:=CURRENT_RATES if version>=TARIFF_VERSION else RATES
 	for i in range(BOUNDS.size()):
 		var end:=mini(high,int(BOUNDS[i]))
 		if end>low:
-			cents+=(end-low)*int(RATES[i])
+			cents+=(end-low)*int(rates[i])
 			low=end
 		if low>=high: break
-	var percent := 100 if version==LEGACY_TARIFF_VERSION else PRICE_PERCENT
+	var percent := PRICE_PERCENT if version==PREVIOUS_TARIFF_VERSION else 100
 	return maxi(1,ceili(float(cents*percent)/10000.0))
 
 static func distance(contract: Dictionary) -> int:
@@ -69,8 +83,8 @@ static func settlement(contract: Dictionary,progress: int,completed: bool,banned
 	var gross:=0
 	if not banned and total>0:
 		gross=escrow if completed else floori(float(escrow)*clampi(progress,0,total)/total)
-	var fee:=floori(float(gross)*0.05)
-	return {"gross":gross,"fee":fee,"paid":gross-fee,"refund":escrow-gross}
+	var commission:=fee(gross,int(contract.get("tariff_version",LEGACY_TARIFF_VERSION)))
+	return {"gross":gross,"fee":commission,"paid":gross-commission,"refund":escrow-gross}
 
 static func record(contract: Dictionary,match_id: String,delta: int,elo: int,day: int,min_maps: int) -> bool:
 	if contract.is_empty() or match_id.is_empty() or day<int(contract.get("accepted",1)) or day>int(contract.get("deadline",0)) or int(contract.get("ready_day",0))>0: return false

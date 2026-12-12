@@ -271,7 +271,7 @@ func _render() -> void:
 	SharedUI.stabilize_layout(self)
 
 func _market() -> void:
-	_section(root_body,"Рынок аккаунтов","Аккаунты FACEIT на продажу. Сравнивай рейтинг, историю и цену.")
+	_section(root_body,"Рынок аккаунтов","Аккаунты FACEIT от 1000 ELO. Сравнивай рейтинг, историю и цену.")
 	var filters := _box(root_body)
 	var row := _flow(filters)
 	var search := LineEdit.new()
@@ -283,7 +283,7 @@ func _market() -> void:
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	row.add_child(search)
 	var elo := SpinBox.new()
-	elo.min_value=400
+	elo.min_value=Market.MIN_SALE_ELO
 	elo.max_value=10000
 	elo.step=50
 	elo.value=min_elo
@@ -551,9 +551,11 @@ func _sell() -> void:
 	box.add_child(check)
 	var btn := _button(box,"Выставить на продажу" if existing.is_empty() else "Изменить цену",func():_trade("publish",uid,int(price.value),check.button_pressed),true)
 	btn.name="DarknetSaveSale"
-	btn.disabled=int(a["quote"])<=0 or bool(a.get("locked",false)) or not transfer_allowed or not Service.state(c)["active"].is_empty() or not check.button_pressed
-	check.toggled.connect(func(v):btn.disabled=int(a["quote"])<=0 or bool(a.get("locked",false)) or not transfer_allowed or not Service.state(c)["active"].is_empty() or not v)
-	if bool(a.get("locked",false)):
+	btn.disabled=not Market.sale_elo_allowed(int(a["elo"])) or int(a["quote"])<=0 or bool(a.get("locked",false)) or not transfer_allowed or not Service.state(c)["active"].is_empty() or not check.button_pressed
+	check.toggled.connect(func(v):btn.disabled=not Market.sale_elo_allowed(int(a["elo"])) or int(a["quote"])<=0 or bool(a.get("locked",false)) or not transfer_allowed or not Service.state(c)["active"].is_empty() or not v)
+	if not Market.sale_elo_allowed(int(a["elo"])):
+		_label(box,"Продажа доступна только от 1000 ELO. Повысь рейтинг аккаунта.",12,AMBER)
+	elif bool(a.get("locked",false)):
 		_label(box,"Аккаунт временно занят действующим договором и недоступен для продажи.",12,AMBER)
 	elif not transfer_allowed:
 		_label(box,"Профессиональная карьера требует сохранить хотя бы одну привязку FACEIT ↔ LINK. Этот аккаунт сейчас нельзя передать.",12,AMBER)
@@ -713,13 +715,13 @@ func _customer_order() -> void:
 		_label(box,"Нет аккаунтов для заказа.",13,MUTED)
 		return
 	var start:=int(a["elo"])
-	if start>=5000:
-		_label(box,"Нет доступной цели.",13,MUTED)
+	if start+Service.Terms.MIN_ORDER_ELO>Service.Terms.MAX_TARGET_ELO:
+		_label(box,"До максимума рейтинга осталось менее 50 ELO. Заказ недоступен.",13,MUTED)
 		return
-	_label(box,"2. Укажи желаемый ELO",14,MUTED)
+	_label(box,"2. Укажи желаемый ELO · от +50 до +1000",14,MUTED)
 	var target:=SpinBox.new()
 	target.name="DarknetOrderTarget"
-	target.min_value=start+1
+	target.min_value=start+Service.Terms.MIN_ORDER_ELO
 	target.max_value=mini(5000,start+1000)
 	target.value=mini(5000,start+100)
 	target.suffix=" ELO"
@@ -860,7 +862,7 @@ func _work() -> void:
 		var p := Service.progress(c)
 		_label(box,"%s · %d → %d ELO · %s"%["Буст",active["start"],active["target"],Data.alias(str(active["client"]))],20)
 		_contract_dashboard(box,active,p,false)
-		var full_net:=int(active["escrow"])-Trade.fee(int(active["escrow"]))
+		var full_net:=int(active["escrow"])-Service.Terms.fee(int(active["escrow"]),int(active.get("tariff_version",Service.Terms.LEGACY_TARIFF_VERSION)))
 		if not str(active.get("helper","")).is_empty(): full_net-=floori(float(full_net)/2.0)
 		_label(box,"К получению сейчас $%d · при выполнении $%d"%[int(p.get("payable",0)),full_net],18,GREEN)
 		if not str(active.get("helper","")).is_empty():
@@ -952,7 +954,7 @@ func _work() -> void:
 			_label(card,"Прогноз: %d матчей по плану / %d ориентир · до дня %d"%[int(regular["scheduled_maps"]),int(regular["estimated_maps"]),int(regular["due"])],12,MUTED)
 			_forecast_line(card,regular)
 		var actions:=_flow(card)
-		var net:=maxi(0,int(regular.get("quote",0))-Trade.fee(int(regular.get("quote",0))))
+		var net:=maxi(0,int(regular.get("quote",0))-Service.Terms.fee(int(regular.get("quote",0)),Service.order_tariff_version(row)))
 		var btn:=_button(actions,"Заявка · чистыми $%d"%net,_service_action.bind("bid",str(row["id"])),true)
 		btn.name="DarknetAcceptService_"+str(row["id"])
 		btn.disabled=not can_accept or not priority_ok or not rating_ok or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
@@ -1177,7 +1179,7 @@ func _risks() -> void:
 	_section(root_body,"Правила и риски","Теневая карьера не гарантирует прибыль или безопасность аккаунта.")
 	for rule in [
 		["01 / Блокировка аккаунта","Санкции влияют на доступ к FACEIT и карьеру. При блокировке по заказу средства возвращаются заказчику.",RED],
-		["02 / Резерв и выплата","Комиссия 5% с округлением вниз до целого доллара. Выплата зависит от достигнутого ELO; минимум 3 матча.",AMBER],
+		["02 / Резерв и выплата","Буст до $10 включительно — без комиссии. Для новых заказов свыше $10 — 5%, минимум $1. Выплата зависит от достигнутого ELO; минимум 3 матча.",AMBER],
 		["03 / Владение аккаунтом","Покупка не меняет навыки. Продажа последнего аккаунта лишает доступа к FACEIT; новая регистрация стоит $100.",TEXT],
 		["04 / Репутация и конкуренция","Заявленный ELO исполнителя может быть неверным. Проверяй историю и реальные результаты. Цена не гарантирует успех.",TEXT]]:
 		var panel:=_box(root_body)

@@ -65,7 +65,7 @@ static func offers(c: Dictionary) -> Array:
 		var owner:=str(row["seller"])
 		if not Trade.eligible(c,owner,day) or day-int(row["day"])>=Trade.EXPIRY: continue
 		var a:=Trade.find(c,owner,str(row["uid"]))
-		if a.is_empty() or a["locked"]: continue
+		if a.is_empty() or a["locked"] or not Market.sale_elo_allowed(int(a["data"].get("elo",650))): continue
 		var data: Dictionary=a["data"]
 		var nickname:=str(a["name"])
 		# Legacy NPC identity and main account share a name; mask this until transfer.
@@ -91,7 +91,7 @@ static func boost_interest(c: Dictionary) -> Array:
 	return result
 
 static func boost_quote(from_elo: int, target: int) -> int:
-	return Terms.quote(from_elo,target) if target>from_elo else 0
+	return Terms.quote(from_elo,target) if Terms.valid_new_order(from_elo,target) else 0
 
 static func drafts(c: Dictionary) -> Dictionary:
 	var data: Variant = c.get("darknet_drafts",{})
@@ -109,7 +109,7 @@ static func change_draft(c: Dictionary, kind: String, account: String, amount: i
 		for row in own_accounts(c):
 			if row["id"]==account: selected=row; break
 		if selected.is_empty() or int(selected["quote"])<=0: return false
-		if kind=="sale" and (amount<1 or amount>10000000): return false
+		if kind=="sale" and (not Market.sale_elo_allowed(int(selected["elo"])) or amount<1 or amount>10000000): return false
 		if kind=="boost" and (amount-int(selected["elo"])>1000 or boost_quote(int(selected["elo"]),amount)<=0): return false
 		rows[account]={"amount":amount,"day":int(c.get("day",1)),"elo":int(selected["elo"])}
 	next[kind]=rows

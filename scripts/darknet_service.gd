@@ -78,7 +78,7 @@ static func set_player_profile(c: Dictionary, claimed_elo: int) -> bool:
 	return true
 
 static func price(start: int, target: int) -> int:
-	return Terms.quote(start,target)
+	return Terms.quote(start,target) if Terms.valid_new_order(start,target) else 0
 
 static func order_tariff_version(job: Dictionary) -> int:
 	# A funded pre-update posting has no version field and must keep v1.
@@ -128,11 +128,12 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 		var reason:="REPEAT" if repeat>0 else "LOSSES" if losses>=5 else ("STALLED" if history_rows.size()>=6 and gain<=0 else ("AMBITION" if ambition>=65 else ("HIGH_ELO" if roll%2==0 else "IMPRESS")))
 		for boundary in [500,750,900,1050,1200,1350,1530,1750,2000]:
 			if boundary>start and boundary-start<=100:
-				target=boundary+5
+				target=maxi(start+Terms.MIN_ORDER_ELO,boundary+5)
 				if reason!="REPEAT": reason="LEVEL"
 				break
 		var term := Policy.standard_days(target-start)
 		var cost := price(start,target)
+		if cost<=0: continue
 		if int(Market.funds(c,id)["available"]) < cost: continue
 		var token := ("service/%s/%s/%d/%d/%d/%d" % [id,uid,week,start,target,cost]).sha256_text().substr(0,20)
 		result.append({"id":token,"client":id,"uid":uid,"start":start,"target":target,"price":cost,"term":term,"reason":reason,"kind":"BOOST","preferred_worker":str(memory.get("preferred","")),"repeat_priority":repeat})
@@ -165,7 +166,7 @@ static func post(c: Dictionary,offer: Dictionary,day: int) -> bool:
 	var cost:=Policy.quote(base,percent)
 	if a.is_empty() or a["locked"] or not Trade.can_transfer(c,client,a) or Trade.state(c)["listings"].has(uid) or wallet.is_empty(): return false
 	if int(a["data"]["elo"])!=start or cost<=0 or int(offer.get("price",0))!=base or int(Market.funds(c,client)["available"])<cost: return false
-	if kind!="BOOST" or target<=start or target-start>1000: return false
+	if kind!="BOOST" or not Terms.valid_new_order(start,target): return false
 	var row:=offer.duplicate(true)
 	var search_until:=day+Policy.search_days(target-start)
 	row.merge({"price":cost,"base_price":base,"tariff_version":Terms.TARIFF_VERSION,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"term":Policy.work_term(offer),"search_deadline":search_until,"deadline":search_until,"player_priority_until":day if client!="you" else 0},true)
@@ -208,7 +209,8 @@ static func reprice_post(c: Dictionary,id: String,day: int) -> bool:
 	var a:=Trade.find(c,client,str(row["uid"]))
 	var start:=int(a["data"]["elo"])
 	var target:=int(row["target"])
-	if not Policy.is_boost(row) or start>=target or target-start>1000: return false
+	if not Policy.is_boost(row) or start>=target or target-start>Terms.MAX_ORDER_ELO: return false
+	if order_tariff_version(row)>=Terms.TARIFF_VERSION and not Terms.valid_new_order(start,target): return false
 	var base:=Terms.quote(start,target,order_tariff_version(row))
 	var cost:=Policy.quote(base,int(row.get("budget_percent",100)))
 	if client=="you" and cost>int(row["escrow"]): return false
@@ -575,7 +577,7 @@ static func _restore_customer(c: Dictionary,a: Dictionary,active: Dictionary,day
 static func _can_offer_helper(c: Dictionary,id: String) -> bool:
 	var active: Dictionary=state(c)["active"]
 	if active.is_empty() or active.get("kind","")!="BOOST" or Accounts.session_busy(c) or Accounts.active_id(c)!=str(active["slot"]) or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty(): return false
-	if int(active.get("escrow",0))-Trade.fee(int(active.get("escrow",0)))<2: return false
+	if int(active.get("escrow",0))-Terms.fee(int(active.get("escrow",0)),int(active.get("tariff_version",Terms.LEGACY_TARIFF_VERSION)))<2: return false
 	var owner:=Accounts.owner_id(id)
 	var person:=Trade.person(c,owner)
 	var day:=int(c.get("day",1))
@@ -590,7 +592,7 @@ static func helper_candidates(c: Dictionary,limit: int=6) -> Array:
 	var result: Array=[]
 	var active: Dictionary=state(c)["active"]
 	if active.is_empty() or active.get("kind","")!="BOOST" or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty() or Accounts.active_id(c)!=str(active["slot"]): return result
-	if int(active.get("escrow",0))-Trade.fee(int(active.get("escrow",0)))<2: return result
+	if int(active.get("escrow",0))-Terms.fee(int(active.get("escrow",0)),int(active.get("tariff_version",Terms.LEGACY_TARIFF_VERSION)))<2: return result
 	var rules=load("res://scripts/faceit_rules.gd")
 	var day:=int(c.get("day",1))
 	var minute:=int(c.get("calendar",{}).get("minute",1140))
@@ -669,6 +671,7 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 		debit["balance"] = int(debit["balance"])-int(offer["price"])
 		debit["darknet_service_spent"] = int(debit.get("darknet_service_spent",0))+int(offer["price"])
 	var active := offer.duplicate(true)
+	active["tariff_version"]=order_tariff_version(offer)
 	if agreed_price!=-1: active["price"]=agreed_price
 	active.merge({"slot":slot,"previous":previous,"previous_signed":signed,"accepted":day,"term":work_days,"deadline":day+work_days,"start_matches":int(a["data"].get("matches",0)),"start_known":int(a["data"].get("wins",0))+int(a["data"].get("losses",0)),"escrow":int(active["price"]),"net_match_delta":0,"completed_maps":0,"ready_day":0,"settled_matches":[]},true)
 	if agreed_due!=-1: active["deadline"]=agreed_due
@@ -1007,7 +1010,7 @@ static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,help
 	if Work.paused(s,helper,day): return false
 	if bool(p.get("faceit_no_account",false)) or float(p.get("condition",{}).get("fatigue",0.0))>=55.0: return false
 	if Balance.skill_elo(float(p.get("skill",34.0)))<int(offer["target"]) or helper_slot(c,helper,int(offer["start"])).is_empty(): return false
-	if int(offer["price"])-Trade.fee(int(offer["price"]))<2 or offer["kind"]!="BOOST": return false
+	if int(offer["price"])-Terms.fee(int(offer["price"]),order_tariff_version(offer))<2 or offer["kind"]!="BOOST": return false
 	var parties=load("res://scripts/npc_parties.gd")
 	var bond: Dictionary=parties.bond(lead,p)
 	var reverse: Dictionary=parties.bond(p,lead)
@@ -1060,6 +1063,7 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 
 static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="",flexible: bool=false) -> bool:
 	if not Policy.is_boost(offer): return false
+	if not bool(offer.get("reserved",false)) and not Terms.valid_new_order(int(offer["start"]),int(offer["target"])): return false
 	var priority:=Business.priority_workers(offer,day)
 	if not Business.priority_allows(offer,executor,day): return false
 	var s := state(c)
@@ -1089,7 +1093,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var negotiated:=int(terms["quote"])
 	if negotiated>cost: return false
 	var partner_slot:=helper_slot(c,helper,int(offer["start"])) if not helper.is_empty() else ""
-	if not helper.is_empty() and (negotiated-Trade.fee(negotiated)<2 or partner_slot.is_empty() or not Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer))): return false
+	if not helper.is_empty() and (negotiated-Terms.fee(negotiated,order_tariff_version(offer))<2 or partner_slot.is_empty() or not Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer))): return false
 	var refund:=cost-negotiated
 	var capacity_curve:=npc_capacity(c,person,day,28,Terms.distance(offer))
 	var return_meta: Dictionary={}
@@ -1116,6 +1120,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 		debit["darknet_service_spent"]=int(debit.get("darknet_service_spent",0))+negotiated
 	cost=negotiated
 	var active := offer.duplicate(true)
+	active["tariff_version"]=order_tariff_version(offer)
 	active["price"]=cost
 	active["advertised_elo"]=advertised["claimed"]
 	active["tariff_percent"]=terms["tariff"]

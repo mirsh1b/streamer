@@ -4,6 +4,10 @@ const RATINGS := [400,500,1000,1500,2000,2500,3000,3500,4000,4500]
 const PRICES := [20,90,250,700,1800,4500,10000,25000,60000,150000]
 const REGISTRATION := 100
 const ACCOUNT_LIMIT := 5
+const MIN_SALE_ELO := 1000
+
+static func sale_elo_allowed(elo: int) -> bool:
+	return elo>=MIN_SALE_ELO
 
 static func base_price(elo: int) -> int:
 	if elo <= RATINGS[0]: return PRICES[0]
@@ -70,7 +74,7 @@ static func intent(p: Dictionary, wallet: Dictionary, owned: Array, day: int) ->
 		var best := {}
 		var best_price := 0
 		for account in owned:
-			if bool(account.get("locked",false)): continue
+			if bool(account.get("locked",false)) or not sale_elo_allowed(int(account.get("elo",650))): continue
 			var price := quote(account,day)
 			if price>best_price and (count>1 or price>=REGISTRATION*3):
 				best = account
@@ -83,17 +87,17 @@ static func intent(p: Dictionary, wallet: Dictionary, owned: Array, day: int) ->
 		var cheapest := {}
 		var ask := 10000000
 		for account in owned:
-			if bool(account.get("locked",false)) or int(account.get("elo",650))>750: continue
+			if bool(account.get("locked",false)) or not sale_elo_allowed(int(account.get("elo",650))) or int(account.get("elo",650))>1250: continue
 			var value := quote(account,day)
 			if value>=40 and value<ask and (count>1 or int(account.get("matches",0))>=10):
 				cheapest=account
 				ask=value
 		if not cheapest.is_empty(): return {"kind":"SELL","account_id":str(cheapest.get("id","")),"ask":ask,"reentry_cost":REGISTRATION if count==1 else 0}
 	var skill := float(p.get("skill",34.0))
-	if count<ACCOUNT_LIMIT and available>=100 and roll>=900 and roll<950 and style in ["TRADER","GRINDER","COLLECTOR"]:
-		return {"kind":"BUY","budget":mini(available,200),"target_elo":500+50*(roll%5),"max_gap":150}
+	if count<ACCOUNT_LIMIT and available>=250 and roll>=900 and roll<950 and style in ["TRADER","GRINDER","COLLECTOR"]:
+		return {"kind":"BUY","budget":mini(available,400),"target_elo":1000+50*(roll%5),"max_gap":150}
 	if count<ACCOUNT_LIMIT and available>=250 and roll>=950 and style in ["SPENDER","TRADER","COLLECTOR","GRINDER"]:
-		return {"kind":"BUY","budget":mini(available,roundi(available*0.65)),"target_elo":clampi(roundi(650+skill*25),650,4000)}
+		return {"kind":"BUY","budget":mini(available,roundi(available*0.65)),"target_elo":clampi(roundi(650+skill*25),MIN_SALE_ELO,4000)}
 	if available>=20 and roll>=985 and style in ["SPENDER","GRINDER"]:
 		return {"kind":"BOOST","account_id":str(owned[0].get("id","")),"budget":mini(available,roundi(available*0.10))}
 	return {}
