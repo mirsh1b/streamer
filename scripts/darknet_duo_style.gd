@@ -137,4 +137,4 @@ static func button(node: Button,primary: bool=false,danger: bool=false) -> void:
 	node.add_theme_color_override("font_disabled_color",MUTED)
 
 static func status_text(status: String) -> String:
-	return str({"ACTIVE":"В РАБОТЕ","READY":"ЦЕЛЬ ДОСТИГНУТА","BANNED":"БЛОКИРОВКА","EXPIRED":"СРОК ИСТЁК","INELIGIBLE":"НЕДОСТУПЕН","SERVICE_REMOVED":"УСЛУГА НЕДОСТУПНА","MISSING":"АККАУНТ НЕ НАЙДЕН"}.get(status,"НЕИЗВЕСТНЫЙ СТАТУС"))
+	return str({"ACTIVE":"В РАБОТЕ","READY":"ЦЕЛЬ ДОСТИГНУТА","BANNED":"БЛОКИРОВКА","EXPIRED":"СРОК ИСТЁК","INELIGIBLE":"НЕДОСТУПЕН","SERVICE_REMOVED":"УСЛУГА НЕДОСТУПНА","MISSING":"АККАУНТ НЕ НАЙДЕН","CANCELLED":"ОТМЕНЁН","COMPLETED":"ВЫПОЛНЕНО"}.get(status,"НЕИЗВЕСТНЫЙ СТАТУС"))

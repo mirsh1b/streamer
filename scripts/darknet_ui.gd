@@ -670,7 +670,10 @@ func _customer_order() -> void:
 			if bool(row.get("flexible",false)): _label(box,"Согласованы скидка и увеличенный срок.",13,GREEN)
 			if row.has("advertised_elo"): _label(box,"Заявленный ELO: %d · тариф %d%%"%[row["advertised_elo"],row["tariff_percent"]],13,MUTED)
 			var helper:=str(row.get("helper",""))
-			if not helper.is_empty(): _label(box,"Совместный буст · напарник %s"%Data.alias(helper),13,MUTED)
+			if not helper.is_empty():
+				var duo_card:=DuoStyle.surface(box,Color("#162a29"),Color("#365b50"),11)
+				_duo_identity(duo_card,helper,"Согласованный напарник",GREEN)
+				DuoStyle.button(_button(duo_card,"Открыть парный заказ",_set_boost_mode.bind("duo"),true),true)
 			_label(box,"Аккаунт временно недоступен. Вернётся с результатами сыгранных матчей.",12,MUTED)
 			var request: Dictionary=row.get("extension_request",{})
 			if request.get("status","")=="PENDING" and Service.extension_available(c,row,executor,int(c.get("day",1))):
@@ -879,9 +882,7 @@ func _duo_work() -> void:
 		var own_order:=Service.customer_order(c)
 		var empty:=DuoStyle.surface(root_body,PANEL,EDGE,14)
 		if not own_order.is_empty() and not str(own_order.get("helper","")).is_empty():
-			_label(empty,"Твой заказ исполняет пара",20,GREEN)
-			_stat(_flow(empty),"Цель",str(own_order.get("target",0))+" ELO")
-			_label(empty,"Ведущий: "+Data.alias(str(own_order.get("executor","")))+" · напарник: "+Data.alias(str(own_order["helper"])),13,MUTED)
+			_duo_customer_overview(empty,own_order,day)
 			DuoStyle.button(_button(empty,"Открыть свой заказ",_set_boost_mode.bind("customer"),true),true)
 		else:
 			_label(empty,"Собери свою первую пару",22,TEXT)
@@ -1024,6 +1025,42 @@ func _duo_work() -> void:
 			chart.setup(recent,int(active["target"]))
 		_button(root_body,"Вернуться к работе бустером",_set_boost_mode.bind("work"))
 
+# Customer view uses the same authoritative contract projection as the
+# existing order screen. Anonymous identities, no extra simulation.
+func _duo_customer_overview(parent: Control,order: Dictionary,day: int) -> void:
+	var progress:=Service.customer_progress(c,order)
+	var status:=str(progress.get("status","MISSING"))
+	var heading:=_flow(parent)
+	_label(heading,"Твой заказ исполняет пара",21,TEXT)
+	DuoStyle.chip(heading,DuoStyle.status_text(status),GREEN if status in ["ACTIVE","READY"] else AMBER)
+	var workers:=_flow(parent)
+	for entry in [[str(order.get("executor","")),"Основной исполнитель",GREEN],[str(order["helper"]),"Напарник",Color("#8ab9ef")]]:
+		var card:=DuoStyle.surface(workers,BG,EDGE,10,205)
+		_duo_identity(card,str(entry[0]),str(entry[1]),entry[2])
+		DuoStyle.chip(card,"Репутация %d/100"%Service.rating(Service.state(c),str(entry[0])),MUTED)
+	var scores:=_flow(parent)
+	DuoStyle.metric(scores,"Начало",str(order["start"])+" ELO",MUTED)
+	DuoStyle.metric(scores,"Сейчас",str(progress.get("elo","—")),TEXT)
+	DuoStyle.metric(scores,"Цель",str(order["target"])+" ELO",GREEN)
+	if status!="MISSING":
+		var goal:=Service.Terms.distance(order)
+		var achieved:=int(progress.get("achieved",0))
+		_label(parent,"Засчитано +%d / +%d ELO"%[achieved,goal],14,GREEN)
+		DuoStyle.ratio(parent,achieved,goal)
+		var facts:=_flow(parent)
+		DuoStyle.chip(facts,"Матчей: %d"%int(progress.get("maps",0)),MUTED)
+		DuoStyle.chip(facts,"Осталось дней: %d"%maxi(0,int(order["deadline"])-day),AMBER)
+		DuoStyle.chip(facts,"Резерв $%d"%int(order.get("escrow",0)),Color("#8ab9ef"))
+		DuoStyle.chip(facts,"До "+_duo_date(int(order["deadline"])),MUTED)
+		var recent: Array=order.get("recent_results",[])
+		if not recent.is_empty():
+			var chart:=DuoChart.new()
+			parent.add_child(chart)
+			chart.setup(recent,int(order["target"]))
+	else:
+		_label(parent,"Нет подтверждённых данных об аккаунте заказа.",13,AMBER)
+	_label(parent,"Управление сроком, возвратом и заказом доступно в разделе заказчика.",12,MUTED)
+
 func _set_duo_view(mode: String) -> void:
 	if mode==duo_view: return
 	duo_view=mode
@@ -1114,6 +1151,10 @@ func _duo_history(rows: Array) -> void:
 		DuoStyle.metric(figures,"Матчей",str(row.get("maps",0)),TEXT)
 		DuoStyle.metric(figures,"Тебе","$%d"%int(row.get("paid",0)),GREEN)
 		DuoStyle.metric(figures,"Напарнику","$%d"%int(row.get("helper_paid",0)),Color("#8ab9ef"))
+		var charges:=_flow(card)
+		if row.has("fee"): DuoStyle.chip(charges,"Комиссия $%d"%int(row["fee"]),MUTED)
+		if row.has("refund"): DuoStyle.chip(charges,"Возврат $%d"%int(row["refund"]),AMBER)
+		if not success: DuoStyle.chip(charges,DuoStyle.status_text(str(row.get("status","MISSING"))),AMBER)
 	_duo_pager(history,"history",duo_history_page,visible_rows.size(),6)
 
 func _duo_payment_panel(parent: Control,active: Dictionary,progress: Dictionary,full: Dictionary,paired: bool) -> void:
