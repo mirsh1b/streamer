@@ -374,10 +374,10 @@ func _show_view(view: String) -> void:
 		notice.add_child(message)
 		content.move_child(notice.get_parent().get_parent(), 0)
 	InterfaceUI.stabilize_layout(content)
-	Motion.reset(content)
-	content.modulate.a = 1.0
 	if changed and animate_pages:
 		view_tween=Motion.reveal(content,0.12,0.86)
+	elif not animate_pages:
+		Motion.reset(content)
 
 
 func _header(kicker: String, heading: String, description: String) -> void:
@@ -736,6 +736,8 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 		loading_bar.indeterminate = false
 		loading_percent.show()
 	_update_loading({"stage": "population" if new_world else "enter"})
+	# The opaque loading background keeps blocking input immediately.
+	if animate_pages: Motion.reveal(column,0.15,0.82)
 
 
 func _update_loading(data: Dictionary) -> void:

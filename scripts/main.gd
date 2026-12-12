@@ -785,8 +785,10 @@ func _show_page(page_id: String) -> void:
 	active_page = page_id
 	if page_container == null:
 		return
-	Motion.reset(page_container)
-	page_container.modulate = Color.WHITE
+	# The page container survives rebuilding its children. Keep an existing
+	# reveal alive on same-route redraws, especially during live updates.
+	if not animate_pages:
+		Motion.reset(page_container)
 	_clear_orphan_chat_navigation()
 	_clear_fixed_page_bar()
 	map_cards.clear()
@@ -1198,6 +1200,7 @@ func _select_page_section(id: String, reset_scroll: bool = true) -> void:
 		room_details_open = id=="STATS"
 	for key in page_sections:
 		var section: Control = page_sections[key]
+		if key!=id and section.visible: Motion.reset(section)
 		section.visible = key==id
 	for key in page_section_buttons:
 		var button: Button = page_section_buttons[key]

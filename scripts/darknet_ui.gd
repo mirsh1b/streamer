@@ -1,6 +1,7 @@
 extends VBoxContainer
 
 const UISizes = preload("res://scripts/interface_ui.gd")
+const Motion = preload("res://scripts/ui_motion.gd")
 const Studio = preload("res://scripts/studio_art.gd")
 
 const SharedUI = preload("res://scripts/interface_ui.gd")
@@ -204,8 +205,9 @@ func _nav(parent: Control) -> void:
 		btn.add_theme_stylebox_override("normal",skin)
 		btn.add_theme_color_override("font_color",MARKET_ACCENT if section==key else MUTED)
 
-func _view(key: String) -> void:
+func _view(key: String, force_motion: bool = false) -> void:
 	if not key in Data.SECTIONS: return
+	var changed := section!=key or force_motion
 	section=key
 	notice=""
 	var ancestor: Node=get_parent()
@@ -214,6 +216,7 @@ func _view(key: String) -> void:
 	form_account=""
 	_remember()
 	_render()
+	if changed and Motion.enabled(host): Motion.reveal(root_body,0.12,0.86)
 
 func refresh_from_clock() -> void:
 	# Keep unfinished prices/orders intact. Their actions already revalidate
@@ -784,13 +787,16 @@ func _boost() -> void:
 	else: _work()
 
 func _set_boost_mode(mode: String) -> void:
+	var changed := boost_mode!=mode
 	boost_mode=mode
 	job_page=0
 	_render()
+	if changed and Motion.enabled(host): Motion.reveal(root_body,0.12,0.86)
 
 func _open_boost_mode(mode: String) -> void:
+	var changed := boost_mode!=mode
 	boost_mode=mode
-	_view("boost")
+	_view("boost",changed)
 
 func _job_page(delta: int) -> void:
 	job_page=maxi(0,job_page+delta)

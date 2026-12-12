@@ -9,6 +9,7 @@ const Queue = preload("res://scripts/shared_faceit_queue.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Portal = preload("res://scripts/faceit_portal.gd")
 const Series = preload("res://scripts/party_series.gd")
+const Motion = preload("res://scripts/ui_motion.gd")
 
 static func state(c: Dictionary) -> Dictionary:
 	var social := Rules.social(c)
@@ -702,6 +703,7 @@ static func build(ui,parent: Control) -> void:
 	content.add_theme_constant_override("separation",8)
 	parent.add_child(content)
 	var render := func(index: int):
+		var changed: bool = content.get_child_count()>0 and int(ui.get_meta("PartyHubView",0))!=index
 		ui.set_meta("PartyHubView",index)
 		for child in content.get_children():
 			content.remove_child(child)
@@ -721,14 +723,8 @@ static func build(ui,parent: Control) -> void:
 			1: _hub_friends(ui,content,s,social,busy,true)
 			2: _hub_stacks(ui,content,s,busy)
 			3: _hub_discovery(ui,content,busy)
-		var previous: Variant=content.get_meta("hub_transition") if content.has_meta("hub_transition") else null
-		if previous is Tween and previous.is_valid(): previous.kill()
-		content.modulate.a=1.0
-		if ui.animate_pages:
-			content.modulate.a=0.55
-			var tween := content.create_tween()
-			tween.tween_property(content,"modulate:a",1.0,0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			content.set_meta("hub_transition",tween)
+		if changed and Motion.enabled(ui): Motion.reveal(content,0.12,0.86)
+		elif not Motion.enabled(ui): Motion.reset(content)
 	var captions := [Portal.words(ui,"My teammates","Мои напарники"),Portal.words(ui,"Sessions","Договорённости")+" · "+str(s["plans"].size()+s.get("series",{}).size()),Portal.words(ui,"Stacks","Стаки")+" · "+str(s["stacks"].size())+"/5",Portal.words(ui,"Find players","Поиск")]
 	var colors := [HUB_BLUE,HUB_GOLD,HUB_MINT,Color("#c1a8ff")]
 	var group := ButtonGroup.new()

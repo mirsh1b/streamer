@@ -18,13 +18,13 @@ static func reset(control: Control) -> void:
 	control.remove_meta(ALPHA)
 
 static func reveal(control: Control, duration: float = 0.12, strength: float = 0.86) -> Tween:
-	if not is_instance_valid(control) or not control.is_inside_tree(): return null
+	if not is_instance_valid(control) or not control.is_inside_tree() or not control.is_visible_in_tree(): return null
 	reset(control)
 	var alpha := control.modulate.a
 	if alpha<=0.0: return null
 	control.set_meta(ALPHA,alpha)
 	control.modulate.a=alpha*strength
-	var tween := control.create_tween().set_ignore_time_scale(true)
+	var tween := control.create_tween().set_ignore_time_scale(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	control.set_meta(REVEAL,tween)
 	tween.tween_property(control,"modulate:a",alpha,duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.finished.connect(func():
@@ -37,7 +37,11 @@ static func watch_tabs(tabs: TabContainer, root: Node) -> void:
 	if tabs.has_meta(&"_nr_motion_tabs"): return
 	tabs.set_meta(&"_nr_motion_tabs",true)
 	tabs.tab_changed.connect(func(index: int):
-		if not enabled(root) or not tabs.is_visible_in_tree() or index<0 or index>=tabs.get_tab_count(): return
+		if index<0 or index>=tabs.get_tab_count(): return
+		# Hidden tabs must not keep running transitions after rapid switching.
+		for i in range(tabs.get_tab_count()):
+			if i!=index: reset(tabs.get_tab_control(i))
+		if not enabled(root) or not tabs.is_visible_in_tree(): return
 		var page := tabs.get_tab_control(index)
 		reveal(page,0.11,0.88))
 

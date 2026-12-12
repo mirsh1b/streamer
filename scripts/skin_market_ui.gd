@@ -1,5 +1,6 @@
 extends VBoxContainer
 const SharedUI = preload("res://scripts/interface_ui.gd")
+const Motion = preload("res://scripts/ui_motion.gd")
 const Market = preload("res://scripts/skin_market.gd")
 const Catalog = preload("res://scripts/skin_catalog.gd")
 const Peer = preload("res://scripts/skin_peer_market.gd")
@@ -461,10 +462,15 @@ func refresh_from_clock() -> void:
 	refresh()
 
 func _view(next: String) -> void:
+	var changed := market_view!=next
 	market_view=next
 	selected_id=""
 	page_index=0
 	refresh()
+	if changed and Motion.enabled(ui):
+		Motion.reveal(list,0.12,0.86)
+		if is_instance_valid(inspector) and inspector.is_visible_in_tree():
+			Motion.reveal(inspector,0.12,0.86)
 
 static func filter_items(ids: Array, needle: String) -> Array:
 	var normalized := needle.strip_edges().to_lower()
