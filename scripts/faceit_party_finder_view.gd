@@ -3,6 +3,8 @@ extends MarginContainer
 signal join_requested(ids: Array)
 signal refresh_requested
 signal profile_requested(id: String)
+signal lobby_requested
+signal filters_changed(values: Dictionary)
 const BG := Color("#121212")
 const PANEL := Color("#1b1b1b")
 const EDGE := Color("#393939")
@@ -25,6 +27,8 @@ var notice: Label
 var party: VBoxContainer
 var layout: BoxContainer
 var demo := false
+var controls_locked := false
+var join_pending := false
 var _bold_font: FontVariation
 var textures: Dictionary = {}
 
@@ -38,8 +42,30 @@ func set_data(value: Array, player: Dictionary, members: Array = []) -> void:
 	own_party=members.duplicate(true)
 	if is_instance_valid(rows): _render()
 
-func show_notice(message: String) -> void:
-	if is_instance_valid(notice): notice.text=message; notice.visible=not message.is_empty()
+func show_notice(message: String, success: bool=false) -> void:
+	if not is_instance_valid(notice): return
+	notice.text=message
+	notice.add_theme_color_override("font_color",GREEN if success else GOLD)
+	notice.visible=not message.is_empty()
+
+func filter_state() -> Dictionary:
+	return {"query":query.text,"role":role.selected,"elo":elo_filter.selected,"sort":sort.selected,"available":available.button_pressed}
+
+func set_filters(values: Dictionary) -> void:
+	query.text=str(values.get("query",""))
+	role.select(clampi(int(values.get("role",0)),0,role.item_count-1))
+	elo_filter.select(clampi(int(values.get("elo",0)),0,elo_filter.item_count-1))
+	sort.select(clampi(int(values.get("sort",0)),0,sort.item_count-1))
+	available.set_pressed_no_signal(bool(values.get("available",false)))
+	_render()
+
+func set_join_pending(value: bool) -> void:
+	join_pending=value
+	_render()
+
+func _changed() -> void:
+	_render()
+	filters_changed.emit(filter_state())
 
 func _skin(bg: Color, edge: Color, pad: int=10) -> StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
@@ -106,14 +132,18 @@ func _select(parent: Control,caption: String,options: Array,width: int) -> Optio
 	o.add_theme_stylebox_override("hover",_skin(Color("#303030"),ORANGE,8))
 	field.add_child(o); return o
 
-func _image(parent: Control,path: String,extent: int) -> void:
+func _image(parent: Control,source: Variant,extent: int) -> void:
 	var t:=TextureRect.new()
-	if not textures.has(path):
-		if ResourceLoader.exists(path,"Texture2D"): textures[path]=load(path)
-		else:
-			var image:=Image.load_from_file(path)
-			if image!=null and not image.is_empty(): textures[path]=ImageTexture.create_from_image(image)
-	t.texture=textures.get(path)
+	if source is Texture2D:
+		t.texture=source
+	elif source is String and not source.is_empty():
+		var path: String=source
+		if not textures.has(path):
+			if ResourceLoader.exists(path,"Texture2D"): textures[path]=load(path)
+			elif FileAccess.file_exists(path):
+				var image:=Image.load_from_file(path)
+				if image!=null and not image.is_empty(): textures[path]=ImageTexture.create_from_image(image)
+		t.texture=textures.get(path)
 	t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size=Vector2(extent,extent)
@@ -126,14 +156,15 @@ func _role_color(value: String) -> Color:
 
 func _person(parent: Control,p: Dictionary,extent: int=44) -> void:
 	var row:=HBoxContainer.new(); row.add_theme_constant_override("separation",8); parent.add_child(row)
-	_image(row,str(p.get("avatar","")),extent)
+	_image(row,p.get("avatar",""),extent)
 	var info:=VBoxContainer.new(); info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation",0); row.add_child(info)
 	var name_button:=_button(info,str(p.get("name","—")),func(): profile_requested.emit(str(p.get("id",""))))
 	name_button.alignment=HORIZONTAL_ALIGNMENT_LEFT; name_button.clip_text=true; name_button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; name_button.custom_minimum_size.y=23
+	name_button.tooltip_text=str(p.get("name",""))
 	name_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	var rating:=HBoxContainer.new(); rating.add_theme_constant_override("separation",5); info.add_child(rating)
-	_image(rating,"res://assets/faceit/levels/%d.svg"%int(p.get("level",1)),20)
+	_image(rating,p.get("badge","res://assets/faceit/levels/%d.svg"%int(p.get("level",1))),20)
 	_label(rating,"%s ELO"%str(p.get("elo",0)),14,INK,true)
 	_label(rating,str(p.get("role","—")),13,_role_color(str(p.get("role",""))))
 
@@ -148,7 +179,7 @@ func _slots(parent: Control,count: int) -> void:
 	_label(line,"%d/5"%count,12,MUTED,true)
 
 func _build() -> void:
-	for edge in ["left","right","top","bottom"]: add_theme_constant_override("margin_"+edge,22)
+	for edge in ["left","right","top","bottom"]: add_theme_constant_override("margin_"+edge,22 if demo else 4)
 	var root:=VBoxContainer.new(); root.add_theme_constant_override("separation",10); add_child(root)
 	var head:=_box(root,Color("#211b18"),Color("#67402c"),14)
 	var title:=HBoxContainer.new(); head.add_child(title)
@@ -157,28 +188,35 @@ func _build() -> void:
 	_label(intro,"Поиск пати",34,INK,true)
 	_label(intro,"Найди напарников из общей очереди FACEIT",15,MUTED)
 	if demo: _label(title,"ПРОТОТИП  ·  ДЕМО-ДАННЫЕ",13,GOLD,true)
-	notice=_label(head,"",14,GOLD); notice.hide()
+	notice=_label(head,"",14,GOLD); notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; notice.hide()
 	var filters:=_box(root,PANEL,EDGE,10)
 	var flow:=HFlowContainer.new(); flow.add_theme_constant_override("h_separation",10); filters.add_child(flow)
 	var f:=_field(flow,"НИК УЧАСТНИКА",210)
-	query=LineEdit.new(); query.placeholder_text="Поиск по нику…"; query.clear_button_enabled=true; query.custom_minimum_size.y=38
+	query=LineEdit.new(); query.name="LinkLFGSearch"; query.placeholder_text="Поиск по нику…"; query.clear_button_enabled=true; query.custom_minimum_size.y=38
 	query.add_theme_font_size_override("font_size",15); query.add_theme_stylebox_override("normal",_skin(Color("#242424"),EDGE,8)); f.add_child(query)
-	role=_select(flow,"НУЖНАЯ РОЛЬ",["Любая роль","RIFLER","AWP","SUPPORT","IGL","ENTRY"],130)
-	elo_filter=_select(flow,"СРЕДНИЙ ELO",["Любой ELO","До 1000","1000–1500","1500–2000","2000+"],130)
+	role=_select(flow,"РОЛЬ / ЗАПРОС",["Любая роль","RIFLER","AWP","SUPPORT","IGL","ENTRY"],130)
+	elo_filter=_select(flow,"СРЕДНИЙ ELO",["Любой ELO","До 1000","1000–1500","1500–2000","2000+","Мой диапазон"],130)
 	sort=_select(flow,"СОРТИРОВКА",["Ближе к моему ELO","Высокий ELO","Больше участников","Скоро истекает"],210)
 	var actions:=_field(flow,"ДОСТУПНОСТЬ",190)
 	available=CheckButton.new(); available.text="Только доступные"; available.custom_minimum_size.y=38; actions.add_child(available)
 	var reset_field:=_field(flow,"ДЕЙСТВИЯ",100)
-	_button(reset_field,"Сбросить",func(): query.text=""; role.select(0); elo_filter.select(0); sort.select(0); available.set_pressed_no_signal(false); _render())
+	_button(reset_field,"Сбросить",func(): set_filters({}); filters_changed.emit(filter_state()))
 	var refresh_field:=_field(flow," ",110)
-	_button(refresh_field,"Обновить",func(): refresh_requested.emit())
-	var scroll:=ScrollContainer.new(); scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; root.add_child(scroll)
-	layout=BoxContainer.new(); layout.size_flags_horizontal=Control.SIZE_EXPAND_FILL; layout.add_theme_constant_override("separation",12); scroll.add_child(layout)
+	_button(refresh_field,"Обновить",func(): refresh_requested.emit()).disabled=controls_locked
+	# The real game already owns the page scroll; only the isolated preview needs its own.
+	var host: Control=root
+	if demo:
+		var scroll:=ScrollContainer.new()
+		scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		root.add_child(scroll)
+		host=scroll
+	layout=BoxContainer.new(); layout.size_flags_horizontal=Control.SIZE_EXPAND_FILL; layout.add_theme_constant_override("separation",12); host.add_child(layout)
 	var main:=VBoxContainer.new(); main.size_flags_horizontal=Control.SIZE_EXPAND_FILL; main.size_flags_stretch_ratio=3.0; main.add_theme_constant_override("separation",7); layout.add_child(main)
-	summary=_label(main,"",18,INK,true)
+	summary=_label(main,"",18,INK,true); summary.name="LinkLFGResultCount"
 	rows=VBoxContainer.new(); rows.add_theme_constant_override("separation",7); main.add_child(rows)
 	party=_box(layout,PANEL,EDGE,14); party.get_parent().size_flags_vertical=Control.SIZE_SHRINK_BEGIN; party.get_parent().custom_minimum_size.x=270
-	query.text_changed.connect(func(_v): _render()); role.item_selected.connect(func(_v): _render()); elo_filter.item_selected.connect(func(_v): _render()); sort.item_selected.connect(func(_v): _render()); available.toggled.connect(func(_v): _render())
+	query.text_changed.connect(func(_v): _changed()); role.item_selected.connect(func(_v): _changed()); elo_filter.item_selected.connect(func(_v): _changed()); sort.item_selected.connect(func(_v): _changed()); available.toggled.connect(func(_v): _changed())
 	resized.connect(_reflow); _reflow()
 
 func _reflow() -> void:
@@ -208,19 +246,25 @@ func _render() -> void:
 			2: if avg<1000 or avg>=1500: continue
 			3: if avg<1500 or avg>=2000: continue
 			4: if avg<2000: continue
-		if role.selected>0 and str(g.get("wanted",""))!=wanted: continue
+			5: if not bool(g.get("compatible",allowed)): continue
+		if role.selected>0 and str(g.get("wanted",""))!=wanted and not g["players"].any(func(p): return str(p.get("role",""))==wanted): continue
 		if not term.is_empty() and not g["players"].any(func(p): return str(p["name"]).to_lower().contains(term)): continue
 		result.append(g)
 	result.sort_custom(func(a,b): return _score(a)<_score(b) if _score(a)!=_score(b) else str(a["id"])<str(b["id"]))
 	summary.text="Объявления   %d/%d    ·    Доступно: %d"%[result.size(),groups.size(),eligible]
 	for g in result: _card(g)
-	if result.is_empty(): _label(_box(rows),"Нет подходящих объявлений. Измени фильтры.",18,MUTED)
+	if result.is_empty():
+		var empty:=_box(rows)
+		var message:=_label(empty,"Сейчас нет публичных объявлений." if groups.is_empty() else "Нет подходящих объявлений. Измени фильтры.",18,MUTED)
+		message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_label(party,"МОЯ ПАТИ",13,ORANGE,true); _label(party,"%d из 5 участников"%(own_party.size()+1),23,INK,true)
 	_slots(party,own_party.size()+1)
 	if not own.is_empty(): _person(party,own,48)
 	for p in own_party: _person(party,p)
 	for i in range(maxi(0,4-own_party.size())):
 		var empty:=_box(party,Color("#202020"),Color("#303030"),9); _label(empty,"+   Свободное место",14,MUTED)
+	if not demo:
+		_button(party,"К лобби FACEIT",func(): lobby_requested.emit(),not own_party.is_empty()).disabled=controls_locked
 	_label(party,"ВАЖНО",12,ORANGE,true)
 	var hint:=_label(party,"Отклик не гарантирует вступление. Состав, занятость, ELO и согласие игроков проверяет игровой контроллер.",14,MUTED)
 	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -232,14 +276,17 @@ func _card(g: Dictionary) -> void:
 	var members:=VBoxContainer.new(); members.custom_minimum_size.x=220; members.size_flags_horizontal=Control.SIZE_EXPAND_FILL; members.add_theme_constant_override("separation",4); line.add_child(members)
 	for p in g["players"]: _person(members,p)
 	var details:=VBoxContainer.new(); details.custom_minimum_size.x=190; details.size_flags_horizontal=Control.SIZE_EXPAND_FILL; details.add_theme_constant_override("separation",3); line.add_child(details)
-	_label(details,"Дуэт · в очереди" if g["players"].size()>1 else "Ищет напарника",16,INK,true)
+	var queued: bool=str(g.get("phase",""))=="QUEUED" or (demo and g["players"].size()>1)
+	_label(details,"Дуэт · в очереди" if queued else "Ищет напарника",16,INK,true)
 	_label(details,"%d ELO · средний"%int(g["avg"]),15,ORANGE,true)
-	_label(details,"Ищет: "+str(g["wanted"]),13,_role_color(str(g["wanted"])))
+	if not queued or demo: _label(details,"Ищет: "+str(g["wanted"]),13,_role_color(str(g["wanted"])))
+	if int(g.get("matches",0))>0: _label(details,"Матчей вместе: %d"%int(g["matches"]),13,MUTED)
 	var capacity:=VBoxContainer.new(); capacity.custom_minimum_size.x=125; capacity.size_flags_vertical=Control.SIZE_SHRINK_CENTER; line.add_child(capacity)
-	_slots(capacity,g["players"].size()); _label(capacity,"Ещё %d мин."%int(g["left"]),13,MUTED)
+	_slots(capacity,g["players"].size()); _label(capacity,"Ещё %d мин."%int(g["left"]),13,MUTED).tooltip_text="Оставшееся время объявления в игровых минутах"
 	var action:=VBoxContainer.new(); action.custom_minimum_size.x=150; action.size_flags_vertical=Control.SIZE_SHRINK_CENTER; line.add_child(action)
 	_label(action,"● Доступно" if allowed else "Недоступно",13,GREEN if allowed else GOLD,true)
 	var b:=_button(action,"Откликнуться",func(): join_requested.emit(g["players"].map(func(p): return p["id"])),true)
-	b.disabled=not allowed; b.tooltip_text=reason
+	b.name="LinkLFGJoin"
+	b.disabled=not allowed or controls_locked or join_pending; b.tooltip_text=reason
 	if not allowed:
 		var reason_label:=_label(card,reason,13,GOLD); reason_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART

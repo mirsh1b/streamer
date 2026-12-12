@@ -3834,301 +3834,62 @@ static func career_opportunities(ui,parent: Control) -> void:
 	inbox.name="LinkHQCareerMail"
 	LinkVisuals.decorate(inbox,"ARROW",CYAN,18)
 
-# FACEIT party finder. This is a read-only projection of public LFG adverts;
-# opening, filtering, sorting and refreshing never create queue entries.
-const LFG_ORANGE := Color("#ff762c")
-const LFG_GREEN := Color("#79cf98")
-const LFG_DIM := Color("#aeb0b6")
-const LFG_EDGE := Color("#393939")
-const LFG_BADGE = preload("res://scripts/faceit_level_badge.gd")
+# The very same component is used in the interactive Godot prototype.
+const PartyFinderView = preload("res://scripts/faceit_party_finder_view.gd")
+const PartyFinderBadge = preload("res://scripts/faceit_level_badge.gd")
 
-static func _lfg_surface(parent: Control, bg: Color, edge: Color, ratio: float=1.0) -> VBoxContainer:
-	var body := panel(parent,bg,ratio)
-	var skin := style(bg,edge)
-	skin.set_corner_radius_all(8)
-	body.get_parent().add_theme_stylebox_override("panel",skin)
-	body.add_theme_constant_override("separation",7)
-	return body
-
-static func _lfg_action(ui,parent: Control,title: String,action: Callable,primary: bool=false) -> Button:
-	var b: Button=ui._button(title,action,primary)
-	b.custom_minimum_size.y=36
-	b.add_theme_font_size_override("font_size",14)
-	b.alignment=HORIZONTAL_ALIGNMENT_CENTER
-	b.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.dm_waiting or ui.role_selecting or ui.room_open
-	parent.add_child(b)
-	return b
-
-static func _lfg_select(parent: Control,caption: String,options: Array,selected: int,width: float) -> OptionButton:
-	var field := VBoxContainer.new()
-	field.add_theme_constant_override("separation",3)
-	field.custom_minimum_size.x=width
-	field.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	parent.add_child(field)
-	label(field,caption,12,LFG_DIM)
-	var option := OptionButton.new()
-	for value in options: option.add_item(str(value))
-	option.select(clampi(selected,0,option.item_count-1))
-	option.custom_minimum_size.y=36
-	option.add_theme_font_size_override("font_size",14)
-	field.add_child(option)
-	return option
-
-static func _lfg_player(ui,parent: Control,p: Dictionary,extent: int=42) -> void:
+static func _lfg_player_data(ui,p: Dictionary) -> Dictionary:
+	if p.is_empty(): return {}
 	var id := str(p.get("id",""))
-	if id.is_empty(): return
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation",8)
-	parent.add_child(row)
-	var portrait := LinkVisuals.avatar(Art.account_avatar(ui.career,id),extent)
-	portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	row.add_child(portrait)
-	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation",1)
-	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	row.add_child(info)
-	var name_button := _lfg_action(ui,info,str(p.get("name",id)),Callable(ui,"_open_profile").bind(id,"FACEIT"))
-	name_button.custom_minimum_size.y=24
-	name_button.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	name_button.clip_text=true
-	name_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-	name_button.add_theme_font_override("font",heading_font())
-	var rating := HBoxContainer.new()
-	rating.add_theme_constant_override("separation",5)
-	info.add_child(rating)
-	var elo_value := int(p.get("elo",650))
-	rating.add_child(LFG_BADGE.make(elo_value,true,21.0,0,21.0))
-	label(rating,"%d ELO"%elo_value,13,LFG_DIM).autowrap_mode=TextServer.AUTOWRAP_OFF
-	var preferred := str(p.get("preferred_role",""))
-	if not preferred.is_empty():
-		var role_label := label(rating,preferred,12,role_color(preferred))
-		role_label.clip_text=true
-		role_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		role_label.autowrap_mode=TextServer.AUTOWRAP_OFF
-		role_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-
-static func _lfg_block(ui) -> String:
-	if not ui.party_ids.is_empty(): return "Сначала покинь свою пати"
-	if ui.match_busy or ui.activity_busy or ui.planner_running or ui.dm_waiting or ui.role_selecting or ui.room_open:
-		return "Сначала заверши текущее действие"
-	return ""
+	var elo := int(p.get("elo",650))
+	return {"id":id,"name":str(p.get("name",id)),"elo":elo,"level":PartyFinderBadge.level(elo),"badge":PartyFinderBadge.texture(elo),"role":str(p.get("preferred_role","—")),"avatar":Art.account_avatar(ui.career,id)}
 
 static func lfg(ui,parent: Control) -> void:
 	var registry=load("res://scripts/underground_lfg.gd")
-	var root := VBoxContainer.new()
-	root.name="LinkLFGWorkspace"
-	root.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	root.add_theme_constant_override("separation",9)
-	parent.add_child(root)
 	var own_elo := int(ui.career.get("elo",650))
 	var now := (int(ui.career.get("day",1))-1)*1440+int(ui.career.get("calendar",{}).get("minute",0))
+	var locked: bool=ui.match_busy or ui.activity_busy or ui.planner_running or ui.dm_waiting or ui.role_selecting or ui.room_open
+	var blocked := "Сначала покинь свою пати" if not ui.party_ids.is_empty() else ("Сначала заверши текущее действие" if locked else "")
 	var groups: Array=[]
 	for advert in registry.public_rows(ui.career):
 		var ids: Array=advert["members"]
 		if ids.is_empty(): continue
 		var players: Array=[]
+		var total := 0
 		for id in ids:
 			var p := World.profile(ui.career,str(id))
-			if not p.is_empty(): players.append(p)
+			if p.is_empty(): continue
+			total+=int(p.get("elo",650))
+			players.append(_lfg_player_data(ui,p))
 		if players.size()!=ids.size(): continue
-		groups.append({"ids":ids.duplicate(),"players":players,"avg":roundi(Pro.average(players)),"reason":Rules.join_party_reason(ui.career,ids,true),"phase":advert["phase"],"role":advert["role"],"matches":int(advert.get("matches",0)),"left":maxi(0,int(advert.get("until",now))-now)})
-	var blocked := _lfg_block(ui)
-	var eligible := 0
-	for group in groups:
-		if blocked.is_empty() and str(group["reason"]).is_empty(): eligible+=1
-
-	var hero := _lfg_surface(root,Color("#211b18"),Color("#67402c"))
-	var title_row := HFlowContainer.new()
-	title_row.add_theme_constant_override("h_separation",12)
-	title_row.add_theme_constant_override("v_separation",5)
-	hero.add_child(title_row)
-	var intro := VBoxContainer.new()
-	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	title_row.add_child(intro)
-	label(intro,"FACEIT / ПОИСК ПАТИ",11,LFG_ORANGE,true)
-	label(intro,"Найди свою команду",27,Color("#f5f5f5"),true)
-	label(intro,"Живые объявления игроков из общей очереди FACEIT.",13,LFG_DIM)
-	var totals := HFlowContainer.new()
-	totals.add_theme_constant_override("h_separation",6)
-	title_row.add_child(totals)
-	chip(totals,"Групп: %d"%groups.size(),LFG_ORANGE)
-	chip(totals,"Доступно: %d"%eligible,LFG_GREEN if eligible>0 else LFG_DIM)
-	chip(totals,"Моя пати: %d/5"%(ui.party_ids.size()+1),Color("#8db8e8"))
-	if not str(ui.social_notice).is_empty():
-		var success: bool=ui.social_notice=="JOINED NPC PARTY"
-		var notice := label(hero,ui._t(ui.social_notice),14,LFG_GREEN if success else Color("#edbc86"),true)
-		notice.name="FaceitLFGNotice"
-	if not blocked.is_empty(): label(hero,blocked+". Объявления можно просматривать.",13,Color("#edbc86"))
-
-	var filters := _lfg_surface(root,Color("#1b1b1b"),LFG_EDGE)
-	var fields := HFlowContainer.new()
-	fields.add_theme_constant_override("h_separation",8)
-	fields.add_theme_constant_override("v_separation",6)
-	filters.add_child(fields)
-	var query_box := VBoxContainer.new()
-	query_box.custom_minimum_size.x=190
-	query_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	query_box.add_theme_constant_override("separation",3)
-	fields.add_child(query_box)
-	label(query_box,"Поиск по нику",12,LFG_DIM)
-	var search := LineEdit.new()
-	search.name="LinkLFGSearch"
-	search.placeholder_text="Любой участник пати"
-	search.clear_button_enabled=true
-	search.custom_minimum_size.y=36
-	search.text=str(ui.get_meta("LinkLFGQuery",""))
-	query_box.add_child(search)
-	var elo_values := [0,1000,1500,2000,2500,3000,-1,-2]
-	var elo := _lfg_select(fields,"Средний ELO",["Любой ELO","1000+ ELO","1500+ ELO","2000+ ELO","2500+ ELO","3000+ ELO","До 1000 ELO","Мой диапазон"],int(ui.get_meta("LinkLFGElo",0)),140)
-	var roles := ["ANY","RIFLER","AWP","SUPPORT","IGL","ENTRY"]
-	var role := _lfg_select(fields,"Роль в пати / запрос",["Любая роль","RIFLER","AWP","SUPPORT","IGL","ENTRY"],int(ui.get_meta("LinkLFGRole",0)),150)
-	role.tooltip_text="Фильтрует по роли участника или роли, которую ищет пати."
-	var sort := _lfg_select(fields,"Сортировка",["Ближе к моему ELO","Высокий ELO","Больше участников","Скоро истекает"],int(ui.get_meta("LinkLFGSort",0)),175)
-	var filter_footer := HFlowContainer.new()
-	filter_footer.add_theme_constant_override("h_separation",9)
-	filter_footer.add_theme_constant_override("v_separation",5)
-	filters.add_child(filter_footer)
-	var available := CheckButton.new()
-	available.text="Только доступные"
-	available.button_pressed=bool(ui.get_meta("LinkLFGAvailable",false))
-	available.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	filter_footer.add_child(available)
-	var reset := _lfg_action(ui,filter_footer,"Сбросить",func():
-		search.text=""
-		elo.select(0)
-		role.select(0)
-		sort.select(0)
-		available.set_pressed_no_signal(false)
-		ui.set_meta("LinkLFGQuery","")
-		ui.set_meta("LinkLFGElo",0)
-		ui.set_meta("LinkLFGRole",0)
-		ui.set_meta("LinkLFGSort",0)
-		ui.set_meta("LinkLFGAvailable",false)
-		# Use the same render path as typed input; no queue refresh is needed.
-		search.text_changed.emit(""))
-	reset.custom_minimum_size.x=100
-	var refresh := _lfg_action(ui,filter_footer,"Обновить список",Callable(ui,"_set_faceit_tab").bind("LFG"))
-	refresh.custom_minimum_size.x=140
-
-	# Only the outer page scrolls. Narrow screens stack the roster below the
-	# announcements; no nested scroll area or viewport-height spacer.
-	var layout := _responsive_columns(ui,root,1020.0,9)
-	var body := VBoxContainer.new()
-	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	body.size_flags_stretch_ratio=2.8
-	body.add_theme_constant_override("separation",7)
-	layout.add_child(body)
-	var status := label(body,"",14,LFG_DIM,true)
-	status.name="LinkLFGResultCount"
-	var rows := VBoxContainer.new()
-	rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override("separation",6)
-	body.add_child(rows)
-	var side := _lfg_surface(layout,Color("#1b1b1b"),LFG_EDGE,1.0)
-	side.get_parent().size_flags_vertical=Control.SIZE_SHRINK_BEGIN
-	label(side,"Моя пати",19,Color("#f5f5f5"),true)
-	slots(side,ui.party_ids.size()+1,LFG_ORANGE)
-	for id in ["you"]+ui.party_ids:
-		var p := World.profile(ui.career,str(id))
-		if not p.is_empty(): _lfg_player(ui,side,p,36)
-	label(side,"Свободных мест: %d"%maxi(0,4-ui.party_ids.size()),13,LFG_DIM)
-	_lfg_action(ui,side,"К лобби FACEIT",Callable(ui,"_faceit_open_play"),not ui.party_ids.is_empty())
-	divider(side)
-	label(side,"Как это работает",15,Color("#f1f1f1"),true)
-	label(side,"Отклик — запрос, а не гарантированное вступление. Состав, ELO, занятость и согласие игроков проверяются при запросе. Объявления исчезают, когда игроки уходят из очереди.",13,LFG_DIM)
-
-	var render := func():
-		for child in rows.get_children():
-			rows.remove_child(child)
-			child.queue_free()
-		var visible_groups: Array=[]
-		var query := search.text.strip_edges().to_lower()
-		var band := int(elo_values[elo.selected])
-		var wanted := str(roles[role.selected])
-		for g in groups:
-			if band==-1 and int(g["avg"])>=1000: continue
-			if band==-2 and not registry.compatible_elo(int(g["avg"]),own_elo): continue
-			if band>=0 and int(g["avg"])<band: continue
-			if available.button_pressed and (not blocked.is_empty() or not str(g["reason"]).is_empty()): continue
-			if not query.is_empty() and not g["players"].any(func(p): return str(p.get("name","")).to_lower().contains(query)): continue
-			if wanted!="ANY" and str(g["role"])!=wanted and not g["players"].any(func(p): return str(p.get("preferred_role",""))==wanted): continue
-			visible_groups.append(g)
-		visible_groups.sort_custom(func(a,b):
-			var aa := int(not str(a["reason"]).is_empty())
-			var bb := int(not str(b["reason"]).is_empty())
-			if sort.selected==0 and aa!=bb: return aa<bb
-			var av: int
-			var bv: int
-			match sort.selected:
-				1:
-					av=-int(a["avg"])
-					bv=-int(b["avg"])
-				2:
-					av=-a["ids"].size()
-					bv=-b["ids"].size()
-				3:
-					av=int(a["left"])
-					bv=int(b["left"])
-				_:
-					av=absi(int(a["avg"])-own_elo)
-					bv=absi(int(b["avg"])-own_elo)
-			return str(a["ids"][0])<str(b["ids"][0]) if av==bv else av<bv)
-		status.text="Объявления · %d из %d"%[visible_groups.size(),groups.size()]
-		for g in visible_groups:
-			var reason := blocked if not blocked.is_empty() else str(g["reason"])
-			var can_join := reason.is_empty()
-			var card := _lfg_surface(rows,Color("#202020"),Color("#4b3b32") if can_join else LFG_EDGE)
-			var line := HFlowContainer.new()
-			line.add_theme_constant_override("h_separation",12)
-			line.add_theme_constant_override("v_separation",6)
-			card.add_child(line)
-			var members := VBoxContainer.new()
-			members.custom_minimum_size.x=190
-			members.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			members.add_theme_constant_override("separation",4)
-			line.add_child(members)
-			for p in g["players"]: _lfg_player(ui,members,p,38)
-			var detail := VBoxContainer.new()
-			detail.custom_minimum_size.x=185
-			detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			detail.add_theme_constant_override("separation",4)
-			line.add_child(detail)
-			var queued: bool=g["phase"]=="QUEUED"
-			label(detail,"Дуэт · в очереди" if queued else "Ищет напарника",16,Color("#8db8e8") if queued else Color("#f0f0f0"),true)
-			var metrics := HFlowContainer.new()
-			metrics.add_theme_constant_override("h_separation",5)
-			metrics.add_theme_constant_override("v_separation",3)
-			detail.add_child(metrics)
-			chip(metrics,"%d ELO · средний"%int(g["avg"]),LFG_ORANGE)
-			if not queued: chip(metrics,"Ищет "+str(g["role"]),role_color(str(g["role"])))
-			if int(g["matches"])>0: chip(metrics,"Матчей вместе: %d"%int(g["matches"]),LFG_DIM)
-			slots(detail,g["ids"].size(),LFG_ORANGE)
-			label(detail,"Объявление ещё %d мин. игрового времени"%int(g["left"]),12,LFG_DIM)
-			var actions := VBoxContainer.new()
-			actions.custom_minimum_size.x=152
-			actions.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-			line.add_child(actions)
-			label(actions,"Можно откликнуться" if can_join else "Недоступно",12,LFG_GREEN if can_join else Color("#e8a88c"),true)
-			var ids: Array=g["ids"]
-			var join := _lfg_action(ui,actions,"Откликнуться",Callable(ui,"_request_join_npc_party").bind(str(ids[0]),true,ids.duplicate()),true)
-			join.name="LinkLFGJoin"
-			join.disabled=join.disabled or not can_join
-			if join.disabled:
-				join.tooltip_text=ui._t(reason)
-			if not reason.is_empty():
-				var explanation := label(card,ui._t(reason),12,Color("#e8a88c"))
-				explanation.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		if visible_groups.is_empty():
-			var empty := _lfg_surface(rows,Color("#1b1b1b"),LFG_EDGE)
-			label(empty,"Нет объявлений" if groups.is_empty() else "Ничего не найдено",20,Color("#f3f3f3"),true)
-			label(empty,"Сейчас в общей очереди нет публичных групп. Объявления появятся естественно по мере жизни мира." if groups.is_empty() else "Измени условия поиска или сбрось фильтры, чтобы увидеть остальные группы.",14,LFG_DIM)
-			if not groups.is_empty(): _lfg_action(ui,empty,"Сбросить фильтры",func(): reset.pressed.emit())
-	search.text_changed.connect(func(value): ui.set_meta("LinkLFGQuery",value); render.call())
-	elo.item_selected.connect(func(index): ui.set_meta("LinkLFGElo",index); render.call())
-	role.item_selected.connect(func(index): ui.set_meta("LinkLFGRole",index); render.call())
-	sort.item_selected.connect(func(index): ui.set_meta("LinkLFGSort",index); render.call())
-	available.toggled.connect(func(value): ui.set_meta("LinkLFGAvailable",value); render.call())
-	render.call()
+		var avg := roundi(float(total)/float(players.size()))
+		var raw_reason: String=Rules.join_party_reason(ui.career,ids,true) if blocked.is_empty() else blocked
+		var reason: String="" if raw_reason.is_empty() else str(ui._t(raw_reason))
+		groups.append({"id":str(ids[0]),"players":players,"avg":avg,"compatible":registry.compatible_elo(avg,own_elo),"reason":reason,"phase":str(advert.get("phase","OPEN")),"wanted":str(advert.get("role","—")),"matches":int(advert.get("matches",0)),"left":maxi(0,int(advert.get("until",now))-now)})
+	var own := _lfg_player_data(ui,World.profile(ui.career,"you"))
+	var members: Array=[]
+	for id in ui.party_ids:
+		var p := _lfg_player_data(ui,World.profile(ui.career,str(id)))
+		if not p.is_empty(): members.append(p)
+	var view := PartyFinderView.new()
+	view.name="LinkLFGWorkspace"
+	view.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	view.controls_locked=locked
+	view.set_data(groups,own,members)
+	parent.add_child(view)
+	view.set_filters(ui.get_meta("FaceitPartyFinderFilters",{}))
+	var notice := str(ui._t(ui.social_notice))
+	if notice.is_empty(): notice=blocked
+	view.show_notice(notice,ui.social_notice=="JOINED NPC PARTY")
+	view.filters_changed.connect(func(values): ui.set_meta("FaceitPartyFinderFilters",values))
+	view.refresh_requested.connect(func(): ui._set_faceit_tab("LFG"))
+	view.lobby_requested.connect(func(): ui._faceit_open_play())
+	view.profile_requested.connect(func(id): ui._open_profile(id,"FACEIT"))
+	view.join_requested.connect(func(ids):
+		if ids.is_empty() or not is_instance_valid(view) or view.is_queued_for_deletion() or view.join_pending: return
+		view.set_join_pending(true)
+		await ui._request_join_npc_party(str(ids[0]),true,ids.duplicate())
+		if is_instance_valid(view) and not view.is_queued_for_deletion(): view.set_join_pending(false))
 
 
 static func communication_guide(ui, parent: Control) -> void:
