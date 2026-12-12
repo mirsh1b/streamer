@@ -170,6 +170,12 @@ func _process(delta: float) -> void:
 		var compute:=Scheduler.metrics()
 		values["ПОТОКИ"].text="%d/%d"%[int(compute["active_workers"]),int(compute["capacity"])]
 		values["ОЧЕРЕДЬ"].text=str(compute["queued_jobs"])
+		# Assigned pool slots, not fabricated hardware utilization. The OS CPU
+		# counter above remains the authority for actual system load.
+		var details: PackedStringArray=[]
+		var assigned: Dictionary=compute.get("workers_by_job",{})
+		for job in assigned: details.append("%s: %d"%[str(job),int(assigned[job])])
+		values["ПОТОКИ"].tooltip_text="\n".join(details)
 	if not probe.is_empty():
 		probe_age += delta
 		_poll_probe()

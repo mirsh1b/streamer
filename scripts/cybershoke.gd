@@ -1520,8 +1520,8 @@ static func advance(c: Dictionary,start: int,minutes: int,excluded: Array = []) 
 	return occupied.keys()
 
 
-# Experimental gameplay route. Keep the synchronous API unchanged for
-# generation, existing tools and callers without an owned calendar boundary.
+# Independent script-combat waves use the common CPU pool during gameplay.
+# Native/CUDA remains opt-in; callers without a calendar boundary stay synchronous.
 static func _cooperative_dm_wave(c: Dictionary,s: Dictionary,stop: int,tree: SceneTree) -> bool:
 	if Scheduler.capacity()<2 or not s["session"].is_empty() or (CombatKernel.native_dm_enabled and not CombatKernel.cuda_wave_enabled()): return false
 	var wave:=_prepare_independent_dm_wave(c,s,stop)
@@ -1544,7 +1544,10 @@ static func advance_cooperative(c: Dictionary,start: int,minutes: int,excluded: 
 	var s := state(c)
 	var occupied := {}
 	var cursor := start
-	var allow_parallel:=OS.get_environment("NR_ENABLE_PARALLEL_DM")=="1"
+	# The existing wave admission proves unique physical owners, full slices,
+	# and no connected human. Native/CUDA needs its separate experimental gate.
+	var parallel_setting:=OS.get_environment("NR_ENABLE_PARALLEL_DM")
+	var allow_parallel:=parallel_setting!="0" and (not CombatKernel.native_dm_enabled or parallel_setting=="1")
 	var budget_started:=Time.get_ticks_usec()
 	var end := start+maxi(0,minutes)
 	while cursor<end:
