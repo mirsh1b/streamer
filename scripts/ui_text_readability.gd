@@ -1,4 +1,5 @@
 extends Node
+const Motion = preload("res://scripts/ui_motion.gd")
 ## Native UI typography only. No time, saves, gameplay or input handling.
 ## Apply once to new text controls after construction, including controls
 ## created by a local tab, dialog, paginated list or live widget.
@@ -9,6 +10,8 @@ const CONTROL_TEXT := 14
 const TOOLTIP := 16
 var _pending: Array[WeakRef] = []
 var _scheduled := false
+var _hover_button: Button
+var _hover_down := false
 
 static func label_size(requested: int) -> int:
 	return maxi(CAPTION,requested)
@@ -110,7 +113,7 @@ func _ready() -> void:
 
 func _on_node_added(node: Node) -> void:
 	var root := get_parent()
-	if root==null or not supported(node) or not root.is_ancestor_of(node): return
+	if root==null or not (supported(node) or node is Window) or not root.is_ancestor_of(node): return
 	_pending.append(weakref(node))
 	if _scheduled: return
 	_scheduled=true
@@ -126,3 +129,34 @@ func _flush() -> void:
 		var node = item.get_ref()
 		if is_instance_valid(node) and node.is_inside_tree() and root.is_ancestor_of(node):
 			polish(node)
+			if node is TabContainer: Motion.watch_tabs(node,root)
+			elif node is Window: Motion.watch_window(node,root)
+
+# One lightweight hover lookup per visible workspace instead of a callback or
+# process on each of the thousands of controls created by profiles and lists.
+func _process(_delta: float) -> void:
+	var root := get_parent()
+	if not is_instance_valid(_hover_button): _hover_button=null
+	if not Motion.enabled(root):
+		Motion.clear_feedback(_hover_button)
+		_hover_button=null
+		_hover_down=false
+		return
+	var hovered: Control = get_viewport().gui_get_hovered_control()
+	while is_instance_valid(hovered) and not hovered is Button:
+		hovered=hovered.get_parent() as Control
+	var button := hovered as Button
+	if is_instance_valid(button) and (button.disabled or not root.is_ancestor_of(button) or not button.is_visible_in_tree()):
+		button=null
+	var down := is_instance_valid(button) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if button!=_hover_button:
+		Motion.feedback(_hover_button,Color.WHITE,0.09)
+		_hover_button=button
+		_hover_down=down
+		Motion.feedback(button,Color(0.94,0.94,0.94,1.0) if down else Color(1.045,1.045,1.045,1.0))
+	elif down!=_hover_down:
+		_hover_down=down
+		Motion.feedback(button,Color(0.94,0.94,0.94,1.0) if down else Color(1.045,1.045,1.045,1.0))
+
+func _exit_tree() -> void:
+	Motion.clear_feedback(_hover_button)

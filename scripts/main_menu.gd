@@ -1,4 +1,5 @@
 extends Control
+const Motion = preload("res://scripts/ui_motion.gd")
 
 const Portraits = preload("res://scripts/player_portraits.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
@@ -371,13 +372,10 @@ func _show_view(view: String) -> void:
 		notice.add_child(message)
 		content.move_child(notice.get_parent().get_parent(), 0)
 	InterfaceUI.stabilize_layout(content)
-	if view_tween != null and view_tween.is_valid():
-		view_tween.kill()
+	Motion.reset(content)
 	content.modulate.a = 1.0
 	if changed and animate_pages:
-		content.modulate.a = 0.65
-		view_tween = create_tween()
-		view_tween.tween_property(content, "modulate:a", 1.0, 0.15)
+		view_tween=Motion.reveal(content,0.12,0.86)
 
 
 func _header(kicker: String, heading: String, description: String) -> void:

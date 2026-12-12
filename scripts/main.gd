@@ -1,4 +1,5 @@
 extends Control
+const Motion = preload("res://scripts/ui_motion.gd")
 const DMProgress = preload("res://scripts/dm_progress.gd")
 const MorningSkipSpeed = preload("res://scripts/morning_skip_speed.gd")
 const LiveCenter = preload("res://scripts/faceit_live_center.gd")
@@ -144,6 +145,7 @@ var overview_complete := false
 var market_initialized := false
 var startup_stage := "Reading career save"
 var page_fade: Tween
+var rendered_motion_route: Array = []
 var map_cards: Array[Button] = []
 var map_picker_ref: OptionButton
 var active_page := "OVERVIEW"
@@ -714,6 +716,21 @@ func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 	button.add_theme_color_override("icon_hover_color", Color.WHITE)
 	button.add_theme_color_override("icon_pressed_color", Color.WHITE)
 
+# Only actual navigation changes get a transition. A clock refresh, search
+# filter, or match tick must not repeatedly dim the live workspace.
+func _motion_route(page_id: String) -> Array:
+	var route: Array = [page_id,faceit_workspace]
+	match page_id:
+		"FACEIT": route.append_array([faceit_tab,room_open,faceit_login_required])
+		"PROFILE": route.append_array([profile_id,profile_tab,get_meta("ProfileFACEITView",0)])
+		"AIM": route.append_array([aim_tab,get_meta("aim_platform_profile","you"),aim_cup_id])
+		"CYBERSHOKE": route.append_array([dm_tab,get_meta("dm_platform_profile","you")])
+		"SOCIAL": route.append_array([social_tab,link_dm_peer,get_meta("link_public_identity","you"),social_contact_id])
+		"CLUBS": route.append(get_meta("club_focus_tag",""))
+		"CS_UPDATES": route.append_array([cs_update_tab,cs_update_serial])
+		"LIVE": route.append(live_watch)
+	return route
+
 func _show_page(page_id: String) -> void:
 	set_meta("nr_ui_language",ui_language)
 	if activity_busy and activity_name in ["OFFICIAL","TRIAL"] and page_id!="PRO_LIVE":
@@ -764,8 +781,7 @@ func _show_page(page_id: String) -> void:
 	active_page = page_id
 	if page_container == null:
 		return
-	if page_fade != null and page_fade.is_valid():
-		page_fade.kill()
+	Motion.reset(page_container)
 	page_container.modulate = Color.WHITE
 	_clear_orphan_chat_navigation()
 	_clear_fixed_page_bar()
@@ -971,15 +987,13 @@ func _show_page(page_id: String) -> void:
 		browser_shell.observe()
 	var platform_transition := str(get_meta("platform_transition",""))
 	if has_meta("platform_transition"): remove_meta("platform_transition")
-	if animate_pages and (changed_page or not platform_transition.is_empty()):
-		var tint := Color.WHITE
-		match platform_transition:
-			"FACEIT": tint=Color("#ffddc3")
-			"CYBERSHOKE": tint=Color("#c5ffef")
-			"AIM": tint=Color("#e4d7ff")
-		page_container.modulate=Color(tint,0.42 if not platform_transition.is_empty() else 0.35)
-		page_fade = create_tween()
-		page_fade.tween_property(page_container,"modulate",Color.WHITE,0.26 if not platform_transition.is_empty() else 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var motion_route := _motion_route(active_page)
+	var route_changed := rendered_motion_route!=motion_route
+	rendered_motion_route=motion_route
+	if animate_pages and not live_page_refreshing and (changed_page or route_changed or not platform_transition.is_empty()):
+		# Keep the screen readable from the first frame; never delay input.
+		var platform_changed := not platform_transition.is_empty()
+		page_fade=Motion.reveal(page_container,0.15 if platform_changed else 0.12,0.82 if platform_changed else 0.87)
 
 
 # The platform session owns its theme across internal routes and rebuilds.
@@ -1173,6 +1187,8 @@ func _select_page_section(id: String, reset_scroll: bool = true) -> void:
 	if section_key=="CALENDAR" and id=="WEEK" and not match_busy and not activity_busy and not planner_running:
 		if bool(get_meta("calendar_month_dirty",false)) or int(get_meta("calendar_month_rendered_day",-1))!=int(career["day"]):
 			_build_calendar_month(page_sections[id])
+	var next_section: Control = page_sections[id]
+	var section_changed := not next_section.visible
 	section_preferences[section_key]=id
 	if section_key=="MATCH":
 		room_details_open = id=="STATS"
@@ -1189,6 +1205,8 @@ func _select_page_section(id: String, reset_scroll: bool = true) -> void:
 	if reset_scroll:
 		page_scroll.scroll_vertical = 0
 		page_scroll.set_deferred("scroll_vertical",0)
+		if section_changed and animate_pages:
+			Motion.reveal(next_section,0.11,0.88)
 
 func _finish_sections(default_section: String) -> void:
 	var selected := str(section_preferences.get(section_key,default_section))
