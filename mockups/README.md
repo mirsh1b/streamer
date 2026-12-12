@@ -23,3 +23,4 @@ godot --path . --windowed --resolution 1920x1080 res://mockups/faceit_party_find
 ## Каталог
 - [Поиск пати FACEIT](faceit_party_finder/README.md) — интерактивный нативный прототип.
 - [Развитие игрока](player_development/README.md) — существующая галерея вариантов.
+- [LIVE / Матч-центр FACEIT](faceit_live/README.md) — нативный макет на согласование, с отдельной демонстрационной сценой.
