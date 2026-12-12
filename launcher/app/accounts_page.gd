@@ -7,7 +7,7 @@ const ORANGE := Color("ff8b4c")
 const BLUE := Color("87b6f9")
 var versions: Dictionary={}
 var tints: Dictionary={}
-var release_info: Node
+var release_info: ReleaseInfo
 var refresh_button: Button
 var status_label: Label
 var refreshing := false

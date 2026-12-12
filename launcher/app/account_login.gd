@@ -21,7 +21,7 @@ var account_details: Dictionary = {}
 var account_selected: Dictionary = {}
 var refresh_versions: Button
 var loading_versions := false
-var release_info: Node
+var release_info: ReleaseInfo
 var launcher_status: Label
 var update_locked := false
 
