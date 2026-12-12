@@ -226,6 +226,7 @@ static func replace(c: Dictionary, slot: int, day: int, reason: String = "") -> 
 		s["elo_removed"] = int(s["elo_removed"]) + int(alias["elo"])
 		accounts["npc"].erase(alias_id)
 	var fresh := newcomer(c, slot, day)
+	if bool(p.get("public_return_extra_v1",false)): fresh["public_return_extra_v1"]=true
 	Chronicle.observe(fresh,day,true)
 	players[slot] = fresh
 	s["newcomers"] = int(s["newcomers"]) + 1
@@ -300,6 +301,7 @@ static func _restore_scream_prime(c: Dictionary,day: int,s: Dictionary) -> void:
 	p.erase("retirement_reason")
 	p["day"]=day
 	p["population_slot"]=players.size()
+	p["public_return_extra_v1"]=true
 	var life: Dictionary=p.get("career_life",{}) if p.get("career_life",{}) is Dictionary else {}
 	life["club"]=""
 	life["mix"]=""
@@ -338,6 +340,7 @@ static func restore_public_careers(c: Dictionary,day: int) -> int:
 		p.erase("_npc_account_intents")
 		p["day"]=day
 		p["population_slot"]=players.size()
+		p["public_return_extra_v1"]=true
 		var life: Dictionary=p.get("career_life",{})
 		life["club"]=""
 		life["mix"]=""
