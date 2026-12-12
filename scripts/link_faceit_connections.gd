@@ -522,7 +522,7 @@ static func consider_alt_disclosure(c: Dictionary,p: Dictionary,intent: Dictiona
 	var slot := str(intent.get("account",""))
 	var friend := str(intent.get("friend",""))
 	if friend.is_empty() or friend==id: return
-	if not _trusted_friend(p,friend,day) or _link_restricted(c,id,friend): return
+	if not _trusted_link_peer(c,id,friend,day) or _link_restricted(c,id,friend): return
 	var target := recipient_uid(c,friend)
 	if target.is_empty(): return
 	var raw: Variant=c.get("faceit_accounts",{}).get("npc",{}).get(slot)

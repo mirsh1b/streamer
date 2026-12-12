@@ -786,8 +786,12 @@ static func availability_reason(c: Dictionary, id: String) -> String:
 	var status := presence(c,id)
 	return "" if status in ["ONLINE",SharedQueue.STATUS] else status
 
+static func can_message_in(c: Dictionary,s: Dictionary,id: String) -> bool:
+	return Accounts.signed_in(c) and not bool(Accounts.owner(c,id).get("faceit_no_account",false)) and not contact_profile(c,id).is_empty() and not _blocked(s,id) and Dialogue.can_write(s,id)
+
 static func can_message(c: Dictionary,id: String) -> bool:
-	return Accounts.signed_in(c) and not bool(Accounts.owner(c,id).get("faceit_no_account",false)) and not contact_profile(c,id).is_empty() and not is_blocked(c,id) and Dialogue.can_write(social(c),id)
+	if not Accounts.signed_in(c): return false
+	return can_message_in(c,social(c),id)
 
 static func message_suggestions(c: Dictionary,id: String,language: String,party: Array = []) -> Array:
 	if not can_message(c,id):
@@ -1317,9 +1321,13 @@ static func social(career: Dictionary) -> Dictionary:
 	_review_friendships(career,s,day)
 	return s
 
-static func is_friend(career: Dictionary, id: String) -> bool:
-	var s := social(career)
+# UI reads one normalized state for the whole list instead of running
+# migration/request resolution once per contact.
+static func is_friend_in(career: Dictionary,s: Dictionary,id: String) -> bool:
 	return (id in s["friends"] or _current_team_mate(career,id)) and not _blocked(s,id)
+
+static func is_friend(career: Dictionary, id: String) -> bool:
+	return is_friend_in(career,social(career),id)
 
 static func set_friend(career: Dictionary, id: String, enabled: bool) -> void:
 	if enabled:

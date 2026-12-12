@@ -762,8 +762,9 @@ func _motion_route(page_id: String) -> Array:
 func _show_page(page_id: String) -> void:
 	set_meta("nr_ui_language",ui_language)
 	# Leaving the authentication page abandons the transient profile request.
-	if has_meta("pending_faceit_profile") and (not faceit_workspace or page_id!="FACEIT"):
-		remove_meta("pending_faceit_profile")
+	if not faceit_workspace or page_id!="FACEIT":
+		if has_meta("pending_faceit_profile"): remove_meta("pending_faceit_profile")
+		if has_meta("pending_faceit_social"): remove_meta("pending_faceit_social")
 	if activity_busy and activity_name in ["OFFICIAL","TRIAL"] and page_id!="PRO_LIVE":
 		return
 	if page_id!="PROFILE":
@@ -790,6 +791,8 @@ func _show_page(page_id: String) -> void:
 		faceit_workspace = true
 	# Account chooser is an entry gate, not a way to advance the game clock.
 	if faceit_workspace and (faceit_login_required or not _faceit_can_resume()) and page_id in FACEIT_PAGES:
+		if page_id=="SOCIAL" and social_tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG"]:
+			set_meta("pending_faceit_social",social_tab)
 		faceit_login_required = true
 		page_id = "FACEIT"
 		faceit_tab = "ACCOUNTS"
@@ -3206,7 +3209,7 @@ func _open_link_identity(id: String,expected_uid: String="") -> void:
 	# Preserve the source platform so a LINK identity opened from AIM,
 	# CYBERSHOKE, FACEIT or a conversation can return to the exact context.
 	# When navigating between LINK profiles, keep the original origin.
-	if not (active_page=="SOCIAL" and social_tab=="LINK_PROFILE"):
+	if not (active_page=="SOCIAL" and social_tab=="LINK_PROFILE" and not faceit_workspace):
 		set_meta("link_identity_origin",{
 			"id":id,"page":active_page,"faceit_workspace":faceit_workspace,
 			"faceit_login_required":faceit_login_required,"profile_id":profile_id,
@@ -3214,6 +3217,10 @@ func _open_link_identity(id: String,expected_uid: String="") -> void:
 			"contact":social_contact_id,
 			"scroll":page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0
 		})
+	elif has_meta("link_identity_origin"):
+		var origin: Dictionary=get_meta("link_identity_origin",{}).duplicate()
+		origin["id"]=id
+		set_meta("link_identity_origin",origin)
 	if from_alias:
 		_remember_character_platform("LINK",source_slot)
 		var back: Dictionary=get_meta("character_platform_return_LINK",{})
@@ -5490,7 +5497,7 @@ func _flush_live_page_refresh() -> bool:
 				site.call("refresh_from_clock")
 				handled=true
 		"SOCIAL":
-			if social_tab in ["FRIENDS","MESSAGES"] and FaceitAccounts.signed_in(career): handled=FaceitUI.refresh_contacts(self)
+			if faceit_workspace and social_tab in ["FRIENDS","MESSAGES"] and FaceitAccounts.signed_in(career): handled=FaceitUI.refresh_contacts(self)
 	if not handled:
 		live_page_refreshing=true
 		_show_page(active_page)
@@ -6587,7 +6594,8 @@ func _faceit_set_avatar(choice: int) -> void:
 
 func _reset_faceit_account_view(logged_out: bool = false) -> void:
 	faceit_session_confirmed = not logged_out and FaceitAccounts.signed_in(career)
-	faceit_login_required = not faceit_session_confirmed
+	faceit_login_required = faceit_workspace and not faceit_session_confirmed
+	if is_instance_valid(browser_shell): browser_shell.reset_faceit_routes()
 	SharedQueue.release_human(career)
 	clock_running = false
 	clock_accumulator = 0.0
@@ -6597,7 +6605,9 @@ func _reset_faceit_account_view(logged_out: bool = false) -> void:
 	room_result = {}
 	room_open = false
 	social_contact_id = ""
-	social_tab = "FRIENDS"
+	# LINK routes/drafts belong to the person; account reset only clears FACEIT.
+	if faceit_workspace or not social_tab in ["LINK_DM","LINK_PROFILE","GROUPS","COMMUNITY","LINK_GUIDE","LINK_HQ"]:
+		social_tab = "FRIENDS"
 	social_drafts.clear()
 	social_filter = ""
 	social_status_filter = 0
@@ -6623,13 +6633,18 @@ func _reset_faceit_account_view(logged_out: bool = false) -> void:
 
 func _faceit_account_changed(notice: String, logged_out: bool = false) -> void:
 	var destination: Dictionary=get_meta("pending_faceit_profile",{})
+	var social_destination := str(get_meta("pending_faceit_social",""))
 	if has_meta("pending_faceit_profile"): remove_meta("pending_faceit_profile")
+	if has_meta("pending_faceit_social"): remove_meta("pending_faceit_social")
 	_reset_faceit_account_view(logged_out)
 	social_notice = notice
 	if not logged_out and _faceit_can_resume() and not destination.is_empty() and not FaceitWorld.profile(career,str(destination.get("id",""))).is_empty():
 		var origin: Dictionary=destination.get("origin",{})
 		if not origin.is_empty(): set_meta("faceit_profile_origin",origin)
 		_open_profile(str(destination["id"]),str(destination.get("tab","")))
+		return
+	if not logged_out and _faceit_can_resume() and social_destination in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG"]:
+		_open_faceit_social(social_destination)
 		return
 	_show_page("FACEIT")
 
@@ -6677,8 +6692,12 @@ func _submit_faceit_report(id: String, reason: String) -> void:
 
 
 func _open_social_contact(id: String) -> void:
+	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
 	if not _faceit_can_resume() or not FaceitRules.can_message(career,id):
 		return
+	if not faceit_workspace:
+		clock_running=false
+		clock_accumulator=0.0
 	faceit_workspace=true
 	faceit_login_required=false
 	social_tab = "FRIENDS" if FaceitRules.is_friend(career,id) else "MESSAGES"
@@ -6695,9 +6714,18 @@ func _open_social_contact(id: String) -> void:
 func _open_faceit_social(tab: String) -> void:
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
 	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG"]: return
+	if not faceit_workspace:
+		clock_running=false
+		clock_accumulator=0.0
 	faceit_workspace=true
 	faceit_login_required=not _faceit_can_resume()
 	social_tab=tab
+	if faceit_login_required:
+		if has_meta("pending_faceit_profile"): remove_meta("pending_faceit_profile")
+		set_meta("pending_faceit_social",tab)
+		faceit_tab="ACCOUNTS"
+		_show_page("FACEIT")
+		return
 	_show_page("SOCIAL")
 	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",0)
 
@@ -6711,6 +6739,8 @@ func _set_social_tab(tab: String) -> void:
 	faceit_workspace=false
 	faceit_login_required=false
 	if has_meta("character_platform_return_LINK"): remove_meta("character_platform_return_LINK")
+	if has_meta("link_identity_origin"): remove_meta("link_identity_origin")
+	if has_meta("pending_faceit_social"): remove_meta("pending_faceit_social")
 	if tab=="LINK_PROFILE" and has_meta("link_public_identity"): remove_meta("link_public_identity")
 	social_tab = tab
 	_show_page("SOCIAL")

@@ -447,6 +447,13 @@ func _default(site: String) -> Dictionary:
 	var page := str(SITES[site][0])
 	return {"page":page,"workspace":site=="faceit","fields":{"social_tab":"LINK_PROFILE","link_public_identity":"you"} if site=="messages" else {}}
 
+# A different FACEIT account must not reopen the previous account's
+# conversation, search filter, or hidden profile through browser history.
+# All other sites (in particular LINK) retain their own history.
+func reset_faceit_routes() -> void:
+	if not state.get("tabs",{}).has("faceit"): return
+	state["tabs"]["faceit"]={"history":[_default("faceit")],"index":0}
+
 func _ensure(site: String) -> void:
 	if not state["tabs"].has(site):
 		state["tabs"][site] = {"history":[_default(site)],"index":0}
@@ -712,10 +719,17 @@ func observe() -> void:
 	# Only route changes belong in history; filter updates and clock redraws do not.
 	var same_profile := true
 	if route["page"]=="PROFILE": same_profile=current["fields"].get("profile_id","you")==route["fields"].get("profile_id","you")
-	elif route["page"]=="SOCIAL" and (current["fields"].get("social_tab","")=="LINK_DM" or route["fields"].get("social_tab","")=="LINK_DM"):
-		same_profile=current["fields"].get("social_tab","")==route["fields"].get("social_tab","") and current["fields"].get("link_dm_peer","")==route["fields"].get("link_dm_peer","")
 	elif route["page"]=="SOCIAL":
-		same_profile=current["fields"].get("social_tab","")!="LINK_PROFILE" and route["fields"].get("social_tab","")!="LINK_PROFILE" or (current["fields"].get("social_tab","")==route["fields"].get("social_tab","") and current["fields"].get("link_public_identity","you")==route["fields"].get("link_public_identity","you"))
+		var old_tab := str(current["fields"].get("social_tab",""))
+		var new_tab := str(route["fields"].get("social_tab",""))
+		same_profile=old_tab==new_tab
+		if same_profile:
+			if new_tab=="LINK_DM":
+				same_profile=current["fields"].get("link_dm_peer","")==route["fields"].get("link_dm_peer","")
+			elif new_tab=="LINK_PROFILE":
+				same_profile=current["fields"].get("link_public_identity","you")==route["fields"].get("link_public_identity","you")
+			elif bool(route["workspace"]) and new_tab in ["FRIENDS","MESSAGES"]:
+				same_profile=current["fields"].get("social_contact_id","")==route["fields"].get("social_contact_id","")
 	elif route["page"]=="AIM": same_profile=current["fields"].get("aim_tab","")!="PROFILES" and route["fields"].get("aim_tab","")!="PROFILES" or (current["fields"].get("aim_tab","")==route["fields"].get("aim_tab","") and current["fields"].get("aim_platform_profile","you")==route["fields"].get("aim_platform_profile","you"))
 	elif route["page"]=="CYBERSHOKE": same_profile=current["fields"].get("dm_tab","")!="PROFILES" and route["fields"].get("dm_tab","")!="PROFILES" or (current["fields"].get("dm_tab","")==route["fields"].get("dm_tab","") and current["fields"].get("dm_platform_profile","you")==route["fields"].get("dm_platform_profile","you"))
 	if current["page"]==route["page"] and current["workspace"]==route["workspace"] and same_profile:
@@ -822,6 +836,12 @@ func _restore() -> void:
 	game.call("_show_page",str(route["page"]))
 	_restoring = false
 	var restored := _snapshot()
+	# The chooser is a transient gate. Do not overwrite the intended social
+	# history entry with the account screen while authentication is pending.
+	if bool(route["workspace"]) and route["page"]=="SOCIAL" and bool(game.get("faceit_login_required")):
+		_hint_error=false
+		_update()
+		return
 	if restored["workspace"]==route["workspace"] and restored["page"]==route["page"] and (not bool(restored["workspace"]) or not bool(game.get("faceit_login_required"))):
 		var scroll := game.get("page_scroll") as ScrollContainer
 		var offset := maxi(0,int(route.get("scroll_y",0)))

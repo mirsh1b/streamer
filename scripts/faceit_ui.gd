@@ -779,8 +779,12 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 	if ui.social_tab=="MESSAGES":
 		if not ui.social_contact_id.is_empty() and not ui.social_contact_id in ids:
 			ids.append(ui.social_contact_id)
-		var thread_ids: Array = s.get("dm_threads",{}).keys()
-		thread_ids.sort_custom(func(a,b): return int(s["dm_threads"][a][0].get("serial",0))>int(s["dm_threads"][b][0].get("serial",0)))
+		var threads: Dictionary=s.get("dm_threads",{})
+		var thread_ids: Array=threads.keys().filter(func(id): return threads[id] is Array and not threads[id].is_empty() and threads[id][0] is Dictionary)
+		thread_ids.sort_custom(func(a,b):
+			var first := int(threads[a][0].get("serial",0))
+			var second := int(threads[b][0].get("serial",0))
+			return first>second if first!=second else str(a)<str(b))
 		for target in thread_ids.slice(0,80):
 			if not target in ids:
 				ids.append(target)
@@ -792,7 +796,7 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 				ids.append(target)
 	for raw in ids:
 		var id := str(raw)
-		if not Rules.is_friend(ui.career,id) and (ui.social_tab!="MESSAGES" or not Rules.can_message(ui.career,id)):
+		if not Rules.is_friend_in(ui.career,s,id) and (ui.social_tab!="MESSAGES" or not Rules.can_message_in(ui.career,s,id)):
 			continue
 		var p := World.profile(ui.career, id)
 		if p.is_empty():
