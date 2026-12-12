@@ -46,15 +46,39 @@ def verified(directory, cpu, *, cuda=False):
 
 def find_nvcc():
     name = "nvcc.exe" if os.name == "nt" else "nvcc"
-    found = shutil.which(name)
-    if found:
-        return Path(found).resolve()
+    # CMake's explicit compiler selection is authoritative. In particular,
+    # hosted runners may already have a different CUDA Toolkit on PATH.
+    explicit = os.environ.get("CUDACXX", "").strip()
+    if explicit:
+        candidate = Path(explicit.strip('"'))
+        if candidate.is_file():
+            return candidate.resolve()
+        found = shutil.which(str(candidate))
+        if found:
+            return Path(found).resolve()
+        raise ValueError(f"Configured CUDACXX does not exist: {explicit}")
     for key in ("CUDA_PATH", "CUDA_HOME"):
         if os.environ.get(key):
             candidate = Path(os.environ[key]) / "bin" / name
             if candidate.is_file():
                 return candidate.resolve()
-    return None
+    found = shutil.which(name)
+    return Path(found).resolve() if found else None
+
+def compiler_path(nvcc, existing):
+    # Preserve search order but remove repeated entries before invoking nvcc
+    # and MSVC's batch helpers. Windows path comparisons are case-insensitive.
+    entries = [str(nvcc.parent), *existing.split(os.pathsep)]
+    result = []
+    seen = set()
+    for entry in entries:
+        if not entry:
+            continue
+        key = os.path.normcase(os.path.normpath(entry.strip('"')))
+        if key not in seen:
+            seen.add(key)
+            result.append(entry)
+    return os.pathsep.join(result)
 
 def atomic_write(path, data):
     temporary = path.with_name(path.name + ".stage")
@@ -87,14 +111,19 @@ def main():
     chosen = source
     chosen_manifest = cpu
     reason = "CPU-only requested" if args.cpu_only else "CUDA Toolkit or CMake missing"
-    nvcc = None if args.cpu_only else find_nvcc()
+    nvcc = None
+    if not args.cpu_only:
+        try:
+            nvcc = find_nvcc()
+        except (OSError, ValueError) as exc:
+            reason = str(exc)
     # Do not require hardware on the builder, only an installed compiler.
     # Cache source identity, actual toolchain version, CPU binaries and ABI.
     if nvcc and shutil.which("cmake"):
         try:
             env = dict(os.environ)
             env["CUDACXX"] = str(nvcc)
-            env["PATH"] = str(nvcc.parent) + os.pathsep + env.get("PATH", "")
+            env["PATH"] = compiler_path(nvcc, env.get("PATH", ""))
             compiler = subprocess.check_output([str(nvcc), "--version"], text=True, timeout=30, env=env)
             cmake_version = subprocess.check_output(["cmake", "--version"], text=True, timeout=30, env=env)
             fingerprint = sha(json.dumps({
