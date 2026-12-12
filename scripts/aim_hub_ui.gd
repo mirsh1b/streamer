@@ -522,25 +522,35 @@ static func build(ui) -> void:
 	var outer := root.get_parent() as Control
 	outer.custom_minimum_size.y = 0.0
 	outer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var hero := panel(root,"",Color("#4a3c39"),Color("#181e2a"),8)
+	var compact_cups: bool=ui.aim_tab=="CUPS"
+	var hero := panel(root,"",Color("#4a3c39"),Color("#181e2a"),5 if compact_cups else 8)
 	hero.name = "AimHero"
 	var banner := HeroPattern.new()
 	var hero_frame := hero.get_parent() as PanelContainer
 	hero_frame.add_child(banner)
 	hero_frame.move_child(banner,0)
 	var browser := row(hero,12)
-	if ui.get_viewport_rect().size.x>=1050.0: WorkspaceArt.place(browser,"AIM",Vector2(80,54))
-	else: mark(browser,Vector2(58,58))
+	if ui.get_viewport_rect().size.x>=1050.0: WorkspaceArt.place(browser,"AIM",Vector2(64,40) if compact_cups else Vector2(80,54))
+	else: mark(browser,Vector2(40,40) if compact_cups else Vector2(58,58))
 	var identity := column(browser,2)
-	var brand := strong_label("AIM HUB",34,WHITE)
-	identity.add_child(brand)
-	identity.add_child(label("СОРЕВНОВАТЕЛЬНАЯ АРЕНА  /  ОТДЕЛЬНЫЙ AIM ELO",12,ORANGE,true))
-	var profile_frame := panel(browser,"",Color("#45445a"),Color("#202330"),8)
+	var brand := strong_label("AIM HUB",30 if compact_cups else 34,WHITE)
+	if compact_cups and ui.get_viewport_rect().size.x>=1250.0:
+		var title_line := row(identity,12)
+		brand.custom_minimum_size.x=125
+		title_line.add_child(brand)
+		var tagline := label("СОРЕВНОВАТЕЛЬНАЯ АРЕНА  /  ОТДЕЛЬНЫЙ AIM ELO",12,ORANGE)
+		tagline.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tagline.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		title_line.add_child(tagline)
+	else:
+		identity.add_child(brand)
+		identity.add_child(label("СОРЕВНОВАТЕЛЬНАЯ АРЕНА  /  ОТДЕЛЬНЫЙ AIM ELO",12,ORANGE,true))
+	var profile_frame := panel(browser,"",Color("#45445a"),Color("#202330"),4 if compact_cups else 8)
 	var profile := row(profile_frame,8)
 	profile_frame.get_parent().size_flags_horizontal = Control.SIZE_SHRINK_END
 	profile_frame.custom_minimum_size.x = 230
-	avatar(profile,ui,"you",44)
-	var player := column(profile,2)
+	avatar(profile,ui,"you",34 if compact_cups else 44)
+	var player := column(profile,0 if compact_cups else 2)
 	player.custom_minimum_size.x = 140
 	profile_link(ui,player,"you",str(ui.career.get("player_name","PLAYER")),17,WHITE)
 	var elo_label := strong_label("AIM Elo  %d"%int(s["elo"]),17,ORANGE)
@@ -556,14 +566,14 @@ static func build(ui) -> void:
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	close.custom_minimum_size.x = 116
 	close.disabled = busy
-	var page := column(root,8)
+	var page := column(root,5 if compact_cups else 8)
 	var tabs := HFlowContainer.new()
 	tabs.add_theme_constant_override("h_separation",7)
 	tabs.add_theme_constant_override("v_separation",5)
 	page.add_child(tabs)
 	var tab_codes := {"DUELS":"01","CUPS":"02","HISTORY":"03","LADDER":"04","MONTHLY":"05","PROFILES":"06"}
 	for tab in TABS:
-		var b := action(tabs, "%s  /  %s"%[tab_codes[tab],_tab_name(ui,tab)], Callable(ui,"_aim_switch_tab").bind(tab),false,ui.aim_tab==tab,42)
+		var b := action(tabs, "%s  /  %s"%[tab_codes[tab],_tab_name(ui,tab)], Callable(ui,"_aim_switch_tab").bind(tab),false,ui.aim_tab==tab,34 if compact_cups else 42)
 		b.name = "AimTab"+tab
 		# FlowContainer wraps at smaller resolutions; do not rely on clipped text
 		# or icon-only minimum sizes to lay out the six real tab captions.
@@ -574,7 +584,7 @@ static func build(ui) -> void:
 		b.add_theme_color_override("icon_hover_color",ORANGE)
 		b.add_theme_color_override("icon_pressed_color",ORANGE)
 		b.disabled = busy
-	var development := action(tabs,"07  /  Тренировки и навыки",Callable(ui,"_open_career_page").bind("TRAINING"),false,false,42)
+	var development := action(tabs,"07  /  Тренировки и навыки",Callable(ui,"_open_career_page").bind("TRAINING"),false,false,34 if compact_cups else 42)
 	development.name="AimDevelopment"
 	development.disabled=busy
 	development.custom_minimum_size.x=210
@@ -1446,6 +1456,12 @@ static func _cup_countdown(ui,reg: Dictionary,now: int) -> String:
 	var left := maxi(0,at-now)
 	return "До регистрации %02d:%02d"%[left/60,left%60] if status=="PENDING" else "До старта %02d:%02d"%[left/60,left%60]
 
+# Entire compact event tile is one real button. Decorative children never
+# steal clicks; the existing selection callback and busy lock are unchanged.
+static func _cup_tile_passive(node: Node) -> void:
+	if node is Control: node.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children(): _cup_tile_passive(child)
+
 static func _cup_card(ui,parent:Control,event:Dictionary,selected:bool,now:int) -> void:
 	var id := str(event["id"])
 	var fund := Aim.prize_pool(event)
@@ -1454,56 +1470,64 @@ static func _cup_card(ui,parent:Control,event:Dictionary,selected:bool,now:int) 
 	var status := str(event["status"])
 	var cap := int(event["capacity"])
 	var enrolled: Array=event["roster"]
+	var fee := Aim.entry_fee(event)
 	var frame := PanelContainer.new()
 	frame.name="AimCupCard_"+id
-	frame.custom_minimum_size.x=212
+	frame.custom_minimum_size.x=290
 	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var skin := surface(Color("#181d29").lerp(ink,0.10 if selected else 0.035),ink if selected else ink.darkened(0.70),6)
-	skin.border_width_top=3
-	skin.shadow_color=Color(ink,0.12 if selected else 0.025)
-	skin.shadow_size=4
-	frame.add_theme_stylebox_override("panel",skin)
+	frame.add_theme_stylebox_override("panel",surface(Color.TRANSPARENT,Color.TRANSPARENT,0))
 	parent.add_child(frame)
-	var card := column(frame,3)
-	var top := row(card,6)
-	_cup_chip(top,_cup_status(ui,status),_cup_status_color(status))
-	var spacer := Control.new()
-	spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	top.add_child(spacer)
-	top.add_child(fixed_label(Calendar.clock_text(int(event["close"])%1440),16,WHITE))
-	var hero := row(card,6)
-	var copy := column(hero,2)
-	copy.add_child(strong_label(_cup_title(ui,class_fund),12,ink,true))
-	copy.add_child(strong_label("$%d"%fund,27,WHITE))
-	if Aim.pooled_prizes(event):
-		copy.add_child(label("Собранный фонд",10,MUTED))
-	var art := CupEmblem.new()
+	var pick := Button.new()
+	pick.name="AimCupSelect_"+id
+	pick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	pick.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	pick.disabled=ui.match_busy or ui.activity_busy
+	pick.pressed.connect(Callable(ui,"_aim_pick_cup").bind(id))
+	pick.tooltip_text=_cup_title(ui,class_fund)+" · BO1 → BO3\n"+("Собранный фонд" if Aim.pooled_prizes(event) else "Призовой фонд")+" $%d\n"%fund+("Взнос $%d"%fee if fee>0 else "Бесплатно")
+	for mode in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+		var active:=mode in ["hover","pressed","hover_pressed","focus"]
+		var skin:=surface(Color("#25202d").lerp(ink,0.07 if selected else 0.015),ink if selected or active else LINE,0)
+		skin.set_border_width_all(2 if selected else 1)
+		skin.set_corner_radius_all(8)
+		if mode=="focus": skin.draw_center=false
+		pick.add_theme_stylebox_override(mode,skin)
+	frame.add_child(pick)
+	var margin:=MarginContainer.new()
+	pick.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,10)
+	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,7)
+	var card:=column(margin,5)
+	var main:=row(card,9)
+	var art:=CupEmblem.new()
 	art.ink=ink
 	art.tier=2 if class_fund>=200 else (1 if class_fund>=50 else 0)
-	art.custom_minimum_size=Vector2(48,48)
+	art.custom_minimum_size=Vector2(44,44)
 	art.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	hero.add_child(art)
-	var details := row(card,4)
-	details.add_child(fixed_label(str(event["mode"]),12,ink))
-	var fee := Aim.entry_fee(event)
-	var format_label := label("BO1 → BO3  ·  "+("ВЗНОС $%d"%fee if fee>0 else "БЕСПЛАТНО"),11,ink if fee>0 else MUTED)
-	format_label.tooltip_text="Вступительный взнос: "+("$%d"%fee if fee>0 else "Бесплатно")
-	format_label.mouse_filter=Control.MOUSE_FILTER_STOP
-	format_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	format_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	details.add_child(format_label)
-	line(card,"Записано","%d / %d"%[enrolled.size(),cap],WHITE)
-	var bar := meter(card,float(enrolled.size()),float(cap),6)
-	bar.add_theme_stylebox_override("fill",surface(ink,ink,0))
-	var countdown := label(_cup_countdown(ui,event,now),12,MUTED,true)
+	main.add_child(art)
+	var copy:=column(main,3)
+	var top:=row(copy,7)
+	var title:=strong_label(_cup_title(ui,class_fund),13,ink)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	_cup_chip(top,_cup_status(ui,status),_cup_status_color(status))
+	top.add_child(fixed_label(Calendar.clock_text(int(event["close"])%1440),14,WHITE))
+	var details:=row(copy,6)
+	var description:=label("%s  |  $%d  |  %d / %d  |  %s"%[str(event["mode"]),fund,enrolled.size(),cap,"ВЗНОС $%d"%fee if fee>0 else "БЕСПЛАТНО"],12,WHITE)
+	description.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	details.add_child(description)
+	var countdown:=label(_cup_countdown(ui,event,now) if status in ["OPEN","PENDING"] else "",12,MUTED)
 	countdown.name="AimCupCountdown"
-	card.add_child(countdown)
-	var pick := action(card,"ВЫБРАННЫЙ КУБОК" if selected else "ОТКРЫТЬ КУБОК  ›",Callable(ui,"_aim_pick_cup").bind(id),false,selected,30)
-	pick.name="AimCupSelect_"+id
-	pick.disabled=ui.match_busy or ui.activity_busy
-	if selected:
-		pick.add_theme_stylebox_override("normal",surface(ink.darkened(0.78),ink,5))
-		pick.add_theme_color_override("font_color",ink)
+	countdown.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	countdown.custom_minimum_size.x=116 if status in ["OPEN","PENDING"] else 0
+	countdown.visible=status in ["OPEN","PENDING"]
+	details.add_child(countdown)
+	var bar:=meter(card,float(enrolled.size()),float(cap),6)
+	bar.add_theme_stylebox_override("fill",surface(ink,ink,0))
+	_cup_tile_passive(margin)
+	pick.custom_minimum_size.y=maxf(76.0,margin.get_combined_minimum_size().y)
+	# Tooltip remains available for narrow/truncated captions.
+	pick.tooltip_text+="\n"+description.text+"\n"+_cup_countdown(ui,event,now)
 
 static func cup_pairs(cup: Dictionary) -> Array:
 	var stages: Array = []
@@ -1539,10 +1563,10 @@ static func cup_pairs(cup: Dictionary) -> Array:
 # and connectors; varying font metrics cannot displace the winner paths.
 class CupTreeCanvas extends Control:
 	const CARD_W := 250.0
-	const CARD_H := 116.0
-	const PITCH := 138.0
-	const GAP := 36.0
-	const HEAD := 46.0
+	const CARD_H := 110.0
+	const PITCH := 120.0
+	const GAP := 44.0
+	const HEAD := 34.0
 	var stages: Array=[]
 	var ink := Color("#ff922f")
 	func _ready() -> void:
@@ -1567,7 +1591,7 @@ class CupTreeCanvas extends Control:
 				var match_row: Dictionary=stages[stage][i]
 				var winner := str(match_row.get("winner",""))
 				var bye := bool(match_row.get("bye",false))
-				var tint := Color("#3d495b") if winner.is_empty() else (Color("#ffad60") if winner=="you" else (Color("#7f9e97") if bye else Color("#67c79d")))
+				var tint := Color("#3d495b") if winner.is_empty() else (Color("#ffad60") if winner=="you" else (Color("#7f9e97") if bye else ink))
 				# Stop at each next-round input separately, rather than drawing
 				# the two paths over one shared vertical segment.
 				dst.y+=-12.0 if i%2==0 else 12.0
@@ -1696,7 +1720,8 @@ static func _pair_signature(pair: Dictionary,cup: Dictionary) -> Array:
 	return [pair.get("a",""),pair.get("b",""),pair.get("winner",""),pair.get("score",""),bool(pair.get("bye",false)),bool(pair.get("forfeit",false)),int(pair.get("best_of",1)),scores,pair.get("a","") in projected,pair.get("b","") in projected,int(pair.get("stage",-1))==int(cup.get("stage",-2)) and cup.get("status","")=="ACTIVE",bool(cup.get("display_live",false)) and int(pair.get("stage",-1))==int(cup.get("stage",-2)) and (pair.get("a","")=="you" or pair.get("b","")=="you")]
 
 static func _bracket(ui,parent:Control,cup:Dictionary) -> void:
-	var bracket := panel(parent,"СЕТКА ТУРНИРА",ORANGE)
+	var bracket := panel(parent,"",LINE,BG,6)
+	bracket.add_theme_constant_override("separation",4)
 	bracket.name="AimCupBracket"
 	var stages := cup_pairs(cup)
 	if stages.is_empty(): return
@@ -1705,11 +1730,12 @@ static func _bracket(ui,parent:Control,cup:Dictionary) -> void:
 	ribbon.name="AimBracketRibbon"
 	ribbon.add_theme_constant_override("h_separation",5)
 	ribbon.add_theme_constant_override("v_separation",4)
-	bracket.add_child(ribbon)
-	var toolbar := row(bracket,8)
+	var toolbar := row(bracket,6)
 	var picker := OptionButton.new()
 	picker.name="AimBracketRound"
 	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	picker.custom_minimum_size.x=130
+	picker.fit_to_longest_item=false
 	picker.add_item("Вся сетка")
 	for caption in captions: picker.add_item(str(caption))
 	picker.add_item("Мой путь")
@@ -1743,18 +1769,35 @@ static func _bracket(ui,parent:Control,cup:Dictionary) -> void:
 		var scroll := bracket.find_child("AimBracketScroll",true,false) as ScrollContainer
 		if is_instance_valid(scroll): scroll.set_deferred("scroll_vertical",0),false,false,34)
 	jump.custom_minimum_size.x=94
+	jump.size_flags_horizontal=Control.SIZE_SHRINK_END
+	var mini_toggle := action(toolbar,"Мини-карта",Callable(),false,false,34)
+	mini_toggle.name="AimBracketMiniToggle"
+	mini_toggle.size_flags_horizontal=Control.SIZE_SHRINK_END
+	mini_toggle.custom_minimum_size.x=100
+	mini_toggle.toggle_mode=true
+	mini_toggle.set_pressed_no_signal(bool(ui.get_meta("AimBracketMiniExpanded",false)))
+	mini_toggle.toggled.connect(func(open: bool):
+		ui.set_meta("AimBracketMiniExpanded",open)
+		var map := bracket.find_child("AimBracketMiniMap",true,false) as Control
+		if is_instance_valid(map): map.visible=open)
 	var overview := HFlowContainer.new()
 	overview.name="AimBracketTotals"
 	overview.add_theme_constant_override("h_separation",6)
-	bracket.add_child(overview)
+	var status_band := HFlowContainer.new()
+	status_band.add_theme_constant_override("h_separation",10)
+	status_band.add_theme_constant_override("v_separation",3)
+	bracket.add_child(status_band)
+	status_band.add_child(ribbon)
+	status_band.add_child(overview)
 	var legend := HFlowContainer.new()
-	bracket.add_child(legend)
+	legend.add_theme_constant_override("h_separation",3)
+	status_band.add_child(legend)
 	_cup_chip(legend,"ТВОЙ МАТЧ",ORANGE)
 	_cup_chip(legend,"ПОБЕДИТЕЛЬ",GREEN)
 	_cup_chip(legend,"BYE · без матча",MUTED)
 	var live := label("",12,GREEN,true)
 	live.name="AimBracketLiveStatus"
-	bracket.add_child(live)
+	status_band.add_child(live)
 	var inspector := column(bracket,4)
 	inspector.name="AimMatchInspector"
 	inspector.hide()
@@ -1831,6 +1874,8 @@ static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selecti
 	var ended: bool=str(cup.get("status","")) in ["FINISHED","CHAMPION","ELIMINATED","EXPIRED","CANCELLED"]
 	status.text="АРХИВ · итоговые результаты" if ended else "● LIVE · обновляется по игровому времени"
 	status.add_theme_color_override("font_color",MUTED if ended else GREEN)
+	var mini_toggle := bracket.find_child("AimBracketMiniToggle",true,false) as Button
+	if is_instance_valid(mini_toggle): mini_toggle.disabled=selection!=0
 	var items := _bracket_items(cup,stages,selection)
 	var keys: Array=[]
 	for pair in items: keys.append(_match_key(pair))
@@ -1848,7 +1893,7 @@ static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selecti
 		scroll=ScrollContainer.new()
 		scroll.name="AimBracketScroll"
 		scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		scroll.custom_minimum_size.y=clampf(ui.get_viewport_rect().size.y*0.49,310.0,590.0)
+		scroll.custom_minimum_size.y=clampf(ui.get_viewport_rect().size.y*0.52,260.0,680.0)
 		target.add_child(scroll)
 		if selection==0:
 			var canvas := CupTreeCanvas.new()
@@ -1861,7 +1906,8 @@ static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selecti
 			overview_map.name="AimBracketMiniMap"
 			overview_map.canvas=canvas
 			overview_map.viewport_scroll=scroll
-			overview_map.custom_minimum_size.y=88
+			overview_map.custom_minimum_size.y=72
+			overview_map.visible=bool(ui.get_meta("AimBracketMiniExpanded",false))
 			overview_map.tooltip_text="Нажми или перетащи, чтобы перемещаться по всей сетке"
 			target.add_child(overview_map)
 			target.move_child(overview_map,0)
@@ -1958,7 +2004,7 @@ static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary,brack
 	var current: bool = int(pair.get("stage",-1))==int(cup.get("stage",-2)) and str(cup.get("status",""))=="ACTIVE"
 	var playing: bool=current and mine and bool(cup.get("display_live",false)) and not finished
 	var edge := ORANGE if mine else (Color("#3b6652") if finished and not bye else LINE)
-	var c := panel(parent,"",edge,Color("#302319") if mine else Color("#171d29"),4)
+	var c := panel(parent,"",edge,Color("#302319") if mine else Color("#221e2a"),3)
 	var frame := c.get_parent() as Control
 	frame.custom_minimum_size=Vector2(218,CupTreeCanvas.CARD_H)
 	frame.tooltip_text="%s · M%02d · BO%d"%[_round_captions(ui,int(cup.get("capacity",8)))[int(pair.get("stage",0))],int(pair.get("match_index",0))+1,best_of]
@@ -1989,7 +2035,7 @@ static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary,brack
 		var won: bool = not id.is_empty() and id==str(pair.get("winner",""))
 		var projected: bool=id in cup.get("projected",[])
 		var plate := PanelContainer.new()
-		plate.add_theme_stylebox_override("panel",surface(Color("#22382e") if won and not bye else (Color("#33271f") if id=="you" else Color("#111722")),Color("#375b49") if won and not bye else Color("#283244"),2))
+		plate.add_theme_stylebox_override("panel",surface(Color("#382b20") if won and not bye else (Color("#33271f") if id=="you" else Color("#1a1721")),ORANGE if won and not bye else LINE,1))
 		c.add_child(plate)
 		var r := row(plate,4)
 		if not id.is_empty():
@@ -1999,11 +2045,11 @@ static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary,brack
 			empty.custom_minimum_size=Vector2(20,20)
 			r.add_child(empty)
 		_cup_faceit_badge(ui,r,id)
-		var tint := ORANGE if id=="you" else (GREEN if won else (MUTED if projected or id.is_empty() or finished else WHITE))
+		var tint := ORANGE if id=="you" else (GOLD if won else (MUTED if projected or id.is_empty() or finished else WHITE))
 		var caption := ("BYE" if bye else "—") if id.is_empty() else name_for(ui,id)
 		var n := profile_link(ui,r,id,caption+(" *" if projected else ""),12,tint)
 		if projected: n.tooltip_text+=" · "+"Ожидаемый участник, не зарегистрирован"
-		var score_label := fixed_label(scores[i] if scores.size()==2 else "—",16,GREEN if won and not bye else tint,26)
+		var score_label := fixed_label(scores[i] if scores.size()==2 else "—",16,GOLD if won and not bye else tint,26)
 		r.add_child(score_label)
 	var map_scores: Array[String]=[]
 	if best_of==3:
@@ -2208,7 +2254,7 @@ static func _cup_view_revision(data: Dictionary) -> Array:
 	return revision
 
 static func _cups(ui,page:Control,_s:Dictionary) -> void:
-	var host := column(page,8)
+	var host := column(page,5)
 	host.name="AimCupLiveHost"
 	_refresh_cup_host(ui,host)
 
@@ -2277,12 +2323,11 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 	var active: bool=data["active"]
 	var roster: Array=reg["roster"]
 	var capacity := int(reg.get("capacity",8))
-	heading(page,"Вечерняя серия кубков","Три турнира каждый день · реальные соперники · на выбывание","CUP")
-	var listing := panel(page,"",LINE,PANEL,4)
+	var listing := panel(page,"",LINE,BG,3)
 	var cards := HFlowContainer.new()
 	cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	cards.add_theme_constant_override("h_separation",10)
-	cards.add_theme_constant_override("v_separation",10)
+	cards.add_theme_constant_override("h_separation",7)
+	cards.add_theme_constant_override("v_separation",5)
 	listing.add_child(cards)
 	var now := (int(ui.career.get("day",1))-1)*1440+int(Calendar.state(ui.career)["minute"])
 	for event in events:
@@ -2433,19 +2478,21 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 		else:
 			_bracket(ui,bracket_view,bracket)
 	if not preview and bracket.has("champion"):
-		var champion := panel(bracket_view,"ЧЕМПИОН",GOLD,Color("#29251c"),8)
+		var champion := panel(bracket_view,"",GOLD,Color("#29251c"),5)
 		var champion_row := row(champion,10)
+		champion_row.add_child(fixed_label("ЧЕМПИОН",15,WHITE))
+		champion_row.add_child(VSeparator.new())
 		var champion_id := str(bracket["champion"])
 		var emblem := CupEmblem.new()
 		emblem.tier=2
 		emblem.ink=GOLD
-		emblem.custom_minimum_size=Vector2(58,58)
+		emblem.custom_minimum_size=Vector2(36,36)
 		champion_row.add_child(emblem)
-		avatar(champion_row,ui,champion_id,44)
-		var winner_copy := column(champion_row,3)
-		profile_link(ui,winner_copy,champion_id,name_for(ui,champion_id),18,GOLD)
+		avatar(champion_row,ui,champion_id,36)
+		var winner_copy := column(champion_row,1)
+		profile_link(ui,winner_copy,champion_id,name_for(ui,champion_id),16,GOLD)
 		winner_copy.add_child(label("Приз чемпиона",12,MUTED))
-		champion_row.add_child(fixed_label("$%d"%Aim.prize_for(bracket,true),26,GOLD))
+		champion_row.add_child(fixed_label("$%d"%Aim.prize_for(bracket,true),23,GOLD))
 		bracket_view.move_child(champion.get_parent(),0)
 	var entrants := panel(roster_view,"ЗАПИСАВШИЕСЯ ИГРОКИ",LINE,PANEL,6)
 	entrants.name = "AimCupEntrants"
