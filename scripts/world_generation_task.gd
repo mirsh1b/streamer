@@ -40,7 +40,6 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	if bool(fresh.get("_world_generation_active",false)) or int(fresh.get("day",1))!=1 or not fresh.get("faceit_players",[]).is_empty() or not fresh.get("world_prehistory",{}).is_empty(): return {}
 	var clock: Script=load("res://scripts/career_calendar.gd")
 	var live_script: Script=load("res://scripts/live_faceit.gd")
-	var dm: Script=load("res://scripts/cybershoke.gd")
 	var accounts: Script=load("res://scripts/faceit_accounts.gd")
 	if clock==null or live_script==null or dm==null or accounts==null or not clock.can_instantiate() or not live_script.can_instantiate() or not dm.can_instantiate() or not accounts.can_instantiate(): return {}
 	var started:=Time.get_ticks_msec()
@@ -62,9 +61,12 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	var before_matches:=int(fresh.get("matches",0))
 	var before_elo:=int(fresh.get("elo",650))
 	var start_minute:=int(calendar["minute"])
+	# The calendar owns DM and supplies its occupied NPCs to this callback.
+	var profile: Dictionary={"dm_us":0,"live_us":0,"midnight_us":0}
 	var segment:=func(start: int, minutes: int, excluded: Array):
-		var dm_busy: Array=dm.advance(fresh,start,minutes,excluded)
-		live.advance(fresh,start,minutes,excluded+dm_busy)
+		var live_started := Time.get_ticks_usec()
+		live.advance(fresh,start,minutes,excluded)
+		profile["live_us"]=int(profile["live_us"])+Time.get_ticks_usec()-live_started
 	# Report only settled calendar segments, including the midnight systems.
 	# Observing the private worker state does not split a step, consume RNG,
 	# or change the simulated timeline. Keep day-end reports for callers.
@@ -79,11 +81,18 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 			report.call("live_minutes",elapsed,total_minutes,completed)
 	for i in range(days):
 		if stop_requested.is_valid() and bool(stop_requested.call()): return {}
-		clock.advance(fresh,1440,true,["you"],null,segment,{},settled,stop_requested)
+		var day_started := Time.get_ticks_usec()
+		profile["dm_us"]=0
+		profile["live_us"]=0
+		profile["midnight_us"]=0
+		clock.advance(fresh,1440,true,["you"],null,segment,profile,settled,stop_requested)
 		if stop_requested.is_valid() and bool(stop_requested.call()): return {}
 		if int(fresh["day"])!=i+2 or int(calendar["minute"])!=start_minute: return {}
 		var daily: Dictionary=live.state(fresh)
 		print("WORLD HISTORY DAY ",i+1,"/",days," maps=",daily["completed_maps"]," rounds=",daily["completed_rounds"]," ms=",Time.get_ticks_msec()-started)
+		var day_us := Time.get_ticks_usec()-day_started
+		var other_us := maxi(0,day_us-int(profile["dm_us"])-int(profile["live_us"])-int(profile["midnight_us"]))
+		print("WORLD PERF DAY ",i+1," total_ms=",roundi(day_us/1000.0)," dm_ms=",roundi(int(profile["dm_us"])/1000.0)," live_ms=",roundi(int(profile["live_us"])/1000.0)," midnight_ms=",roundi(int(profile["midnight_us"])/1000.0)," other_ms=",roundi(other_us/1000.0))
 		if report.is_valid(): report.call("live_history",i+1,days,int(daily["completed_rounds"]))
 	var state: Dictionary=live.state(fresh)
 	var storage: Dictionary=fresh.get("profile_match_archive",{})
@@ -118,7 +127,7 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	return fresh
 
 func _generate(world: Script, fresh: Dictionary, days: int) -> Dictionary:
-	Scheduler.register_coordinator()
+	Scheduler.register_coordinator(true)
 	Activity.begin_generation_memo()
 	var generated:=generate_new(world,fresh,Callable(self,"_report"),days,true,Callable(self,"cancelled"))
 	Activity.end_generation_memo()
@@ -133,6 +142,10 @@ func start(world: Script, fresh: Dictionary, days: int=DAYS) -> Error:
 	_cancel_requested = false
 	_mutex.unlock()
 	return _thread.start(Callable(self, "_generate").bind(world, fresh, days))
+
+# Read-only diagnostics; never read mutable career from the UI.
+static func compute_metrics() -> Dictionary:
+	return Scheduler.generation_metrics()
 
 func running() -> bool:
 	return _thread.is_alive()

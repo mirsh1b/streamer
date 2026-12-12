@@ -5,6 +5,7 @@ extends RefCounted
 const PLAYER := 0
 const WORLD := 1
 const BACKGROUND := 2
+const GENERATION := 3
 
 static var _mutex := Mutex.new()
 static var _pending: Array[Dictionary] = []
@@ -12,6 +13,7 @@ static var _running: Array[Dictionary] = []
 static var _coordinators: Dictionary = {}
 static var _peak_workers := 0
 static var _completed := 0
+static var _generation_peak := 0
 
 # Retain the established CPU reserve and diagnostic worker_limit semantics.
 static func worker_budget(logical_cpus: int,jobs: int,pool_limit: int=-1,requested_limit: int=0) -> int:
@@ -28,9 +30,10 @@ static func capacity() -> int:
 
 # Only a dedicated private-world coordinator may join a pool from another
 # thread. Arbitrary pool workers must execute nested work inline.
-static func register_coordinator() -> void:
+static func register_coordinator(generation: bool=false) -> void:
 	_mutex.lock()
-	_coordinators[OS.get_thread_caller_id()]=true
+	if generation and not _coordinators.values().has(GENERATION): _generation_peak=0
+	_coordinators[OS.get_thread_caller_id()]=GENERATION if generation else BACKGROUND
 	_mutex.unlock()
 
 static func unregister_coordinator() -> void:
@@ -47,7 +50,15 @@ static func can_dispatch() -> bool:
 	return allowed
 
 static func world_priority() -> int:
-	return WORLD if OS.get_thread_caller_id()==OS.get_main_thread_id() else BACKGROUND
+	var id := OS.get_thread_caller_id()
+	if id==OS.get_main_thread_id(): return WORLD
+	_mutex.lock()
+	var priority := int(_coordinators.get(id,BACKGROUND))
+	_mutex.unlock()
+	return priority
+
+static func generation_coordinator() -> bool:
+	return world_priority()==GENERATION
 
 # All ticket fields and queue mutations are under the same mutex. A job never
 # needs this mutex to finish. Reap only completed pool IDs, once, before
@@ -80,7 +91,9 @@ static func _pump_locked() -> void:
 		var ticket: Dictionary = _pending[best]
 		# Reserve one additional dispatch slot for player work if possible.
 		# Small hosts retain their full budget; running jobs are never preempted.
-		var ceiling := limit if int(ticket["priority"])==PLAYER or limit<=2 else limit-1
+		# Private generation has no human action waiting for an extra slot.
+		var priority := int(ticket["priority"])
+		var ceiling := limit if priority in [PLAYER,GENERATION] or limit<=2 else limit-1
 		var available := mini(ceiling-used,limit-used)
 		if available<=0: break
 		var offset := int(ticket["next"])
@@ -89,7 +102,8 @@ static func _pump_locked() -> void:
 		# Small groups stay single-dispatch. Background waves are shorter
 		# so they relinquish capacity sooner; world/player waves amortize
 		# pool setup across a second set of independent jobs.
-		var wave_count := mini(remaining,workers*(1 if int(ticket["priority"])==BACKGROUND else 2))
+		var wave_factor := 3 if priority==GENERATION else (1 if priority==BACKGROUND else 2)
+		var wave_count := mini(remaining,workers*wave_factor)
 		var work: Callable=ticket["work"]
 		var execute := func(index: int): work.call(offset+index)
 		var task := WorkerThreadPool.add_group_task(execute,wave_count,workers,true,str(ticket["label"]))
@@ -106,6 +120,7 @@ static func _pump_locked() -> void:
 		_running.append(ticket)
 		used+=workers
 		_peak_workers=maxi(_peak_workers,used)
+		if priority==GENERATION: _generation_peak=maxi(_generation_peak,workers)
 
 static func _submit(work: Callable,count: int,requested: int,priority: int,label: String) -> Dictionary:
 	var ticket := {"work":work,"count":count,"next":0,"wave_count":0,"requested":clampi(requested,1,count),"priority":priority,"label":label,"task":-1,"workers":0,"done":false,"failed":false}
@@ -136,7 +151,7 @@ static func run_sync(work: Callable,count: int,requested: int,priority: int=WORL
 		for i in range(count): work.call(i)
 		return
 	var ticket := _submit(work,count,requested,priority,label)
-	while not _done(ticket): OS.delay_usec(500)
+	while not _done(ticket): OS.delay_usec(200 if priority==GENERATION else 500)
 	for i in range(_fallback_start(ticket),count): work.call(i)
 
 # The GUI caller yields while queued/running. Only the scheduler joins a
@@ -154,6 +169,16 @@ static func run_cooperative(work: Callable,count: int,requested: int,tree: Scene
 	for i in range(_fallback_start(ticket),count):
 		work.call(i)
 		await tree.process_frame
+
+# Sampling does not pump tasks from the render thread.
+static func generation_metrics() -> Dictionary:
+	_mutex.lock()
+	var assigned := 0
+	for ticket in _running:
+		if int(ticket["priority"])==GENERATION: assigned+=int(ticket["workers"])
+	var result := {"capacity":capacity(),"assigned":assigned,"peak":_generation_peak}
+	_mutex.unlock()
+	return result
 
 static func metrics() -> Dictionary:
 	_mutex.lock()
