@@ -9,6 +9,7 @@
 #include <mutex>
 #include <memory>
 #include <atomic>
+#include <cstring>
 #include "cuda_core.h"
 
 namespace {
@@ -82,6 +83,12 @@ __global__ void dm_kernel(const double* inputs,const uint64_t* states,int jobs,d
     int n=int(p[0]);lengths[i]=n*nr_dm::OUT+(p[3]?n*n:0);
     next[i]=rng.state;
 }
+// Each index is unique within one packet. Apply only changed scalars to the
+// existing device input. The original FP64 bit pattern is transferred intact.
+__global__ void apply_input_delta(double* input,const uint32_t* indices,const double* values,int count){
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i<count)input[indices[i]]=values[i];
+}
 // One low-priority stream and persistent device storage per combat family.
 // All host callers are serialized. GPU work never touches live Godot state.
 template<class T> struct DeviceBuffer {
@@ -108,6 +115,14 @@ struct Workspace {
     DeviceBuffer<double> di,dout;
     DeviceBuffer<uint64_t> ds,dnext;
     DeviceBuffer<int> dl;
+    DeviceBuffer<uint32_t> delta_indices;
+    DeviceBuffer<double> delta_values;
+    // Exact CPU mirror of initialized device input cells, not a game-state
+    // cache. Slot order may change freely: every changed cell is detected.
+    std::vector<double> input_mirror;
+    std::vector<int> valid_lengths;
+    std::vector<uint32_t> changed_indices;
+    std::vector<double> changed_values;
     std::vector<double> staged;
     std::vector<int> sizes;
     std::vector<uint64_t> states;
@@ -129,14 +144,55 @@ struct Workspace {
         if(device!=current)return false;
         size_t target=std::max(size_t(1),slots);
         while(target<jobs)target*=2;
+        // Growing device input storage loses previous contents. Invalidate
+        // before reserve, including a partial allocation failure.
+        if(target*in_stride>di.capacity)std::fill(valid_lengths.begin(),valid_lengths.end(),0);
         if(!di.reserve(target*in_stride)||!dout.reserve(target*out_stride)||
            !ds.reserve(target)||!dnext.reserve(target)||!dl.reserve(target))return false;
         slots=target;
+        input_mirror.resize(target*in_stride);
+        valid_lengths.resize(target,0);
         staged.resize(jobs*out_stride);
         sizes.resize(jobs);states.resize(jobs);
         return true;
     }
-    size_t bytes() const {return di.bytes()+dout.bytes()+ds.bytes()+dnext.bytes()+dl.bytes();}
+    size_t bytes() const {return di.bytes()+dout.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes();}
+    bool plan_delta(const double* inputs,const int* lengths,bool face,int jobs,size_t stride,size_t width){
+        changed_indices.clear();changed_values.clear();
+        // Full transfer is cheaper for tiny packets. Avoid extra scanning
+        // until there is an actual initialized device slot and enough bytes.
+        const size_t full=width*size_t(jobs)*sizeof(double);
+        if(full<16384)return false;
+        if(std::none_of(valid_lengths.begin(),valid_lengths.begin()+jobs,[](int n){return n>0;}))return false;
+        // Require at least 40% traffic savings, and at least 8 KiB absolute
+        // savings, to pay for the extra scatter launch and host comparison.
+        const size_t budget=std::min(full*3/5,full-8192);
+        const size_t limit=budget/(sizeof(uint32_t)+sizeof(double));
+        for(int i=0;i<jobs;++i){
+            const int len=face?int(stride):lengths[i];
+            const size_t at=size_t(i)*stride;
+            for(int j=0;j<len;++j){
+                const size_t pos=at+size_t(j);
+                if(j<valid_lengths[i]&&std::memcmp(inputs+pos,input_mirror.data()+pos,sizeof(double))==0)continue;
+                if(changed_indices.size()>=limit)return false;
+                changed_indices.push_back(uint32_t(pos));
+                changed_values.push_back(inputs[pos]);
+            }
+        }
+        // Allocation failure here is an optimization miss, not a lost job.
+        const size_t count=changed_indices.size();
+        if(count==0)return true;
+        size_t target=1;while(target<count)target*=2;
+        return delta_indices.reserve(target)&&delta_values.reserve(target);
+    }
+    void remember_inputs(const double* inputs,const int* lengths,bool face,int jobs,size_t stride){
+        for(int i=0;i<jobs;++i){
+            const int len=face?int(stride):lengths[i];
+            const size_t at=size_t(i)*stride;
+            std::memcpy(input_mirror.data()+at,inputs+at,size_t(len)*sizeof(double));
+            valid_lengths[i]=len;
+        }
+    }
     int fault(int code){
         // A failed async operation may have queued earlier copies. Never reuse
         // their backing host vectors until the stream is drained.
@@ -185,9 +241,22 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
         const size_t ib=in_stride*sizeof(double),ob=out_stride*sizeof(double);
         const size_t sb=size_t(jobs)*sizeof(uint64_t),lb=size_t(jobs)*sizeof(int);
         auto s=w.stream;
-        // Transfer only the largest *used* DM input row, not 64-player padding.
-        if(cudaMemcpy2DAsync(w.di.p,ib,inputs,ib,in_width*sizeof(double),jobs,cudaMemcpyHostToDevice,s)!=cudaSuccess||
-           cudaMemcpyAsync(w.ds.p,states,sb,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
+        size_t input_bytes=in_width*sizeof(double)*jobs;
+        if(w.plan_delta(inputs,input_lengths,face,jobs,in_stride,in_width)){
+            const int count=int(w.changed_indices.size());
+            const size_t index_bytes=size_t(count)*sizeof(uint32_t),value_bytes=size_t(count)*sizeof(double);
+            input_bytes=index_bytes+value_bytes;
+            if(count){
+                if(cudaMemcpyAsync(w.delta_indices.p,w.changed_indices.data(),index_bytes,cudaMemcpyHostToDevice,s)!=cudaSuccess||
+                   cudaMemcpyAsync(w.delta_values.p,w.changed_values.data(),value_bytes,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
+                apply_input_delta<<<(count+255)/256,256,0,s>>>(w.di.p,w.delta_indices.p,w.delta_values.p,count);
+                if(cudaGetLastError()!=cudaSuccess)return w.fault(5);
+            }
+        }else{
+            // Transfer only the largest *used* DM input row, not 64-player padding.
+            if(cudaMemcpy2DAsync(w.di.p,ib,inputs,ib,in_width*sizeof(double),jobs,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
+        }
+        if(cudaMemcpyAsync(w.ds.p,states,sb,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
         const int blocks=(jobs+THREADS-1)/THREADS;
         if(face)face_kernel<<<blocks,THREADS,0,s>>>(w.di.p,w.ds.p,jobs,w.dout.p,w.dl.p,w.dnext.p);
         else dm_kernel<<<blocks,THREADS,0,s>>>(w.di.p,w.ds.p,jobs,w.dout.p,w.dl.p,w.dnext.p);
@@ -214,11 +283,12 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
             // Old padded ABI promised zeros; never expose stale VRAM tail.
             std::fill(p+n,p+out_stride,0.0);
         }
+        w.remember_inputs(inputs,input_lengths,face,jobs,in_stride);
         std::copy(w.staged.begin(),w.staged.end(),outputs);
         std::copy(w.sizes.begin(),w.sizes.end(),lengths);
         std::copy(w.states.begin(),w.states.end(),next);
         ++batches;
-        uploaded+=in_width*sizeof(double)*jobs+sb;
+        uploaded+=input_bytes+sb;
         downloaded+=out_width*sizeof(double)*jobs+lb+sb;
         return 0;
     } catch(const std::bad_alloc&){return 8;}
