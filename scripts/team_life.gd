@@ -164,7 +164,7 @@ static func completed_this_week(c: Dictionary,key: String,day: int,kind: String)
 		if event.get("kind","")==kind: return true
 	return false
 
-static func plan(c: Dictionary,day: int,clocked: bool=false) -> void:
+static func plan(c: Dictionary,day: int,clocked: bool=false,tree: SceneTree=null) -> void:
 	var s:=state(c)
 	if int(s["plan"].get("day",0))==day: return
 	var p: Dictionary={"day":day,"sessions":[],"by_person":{},"reserved":{},"ends":{},"settled":false}
@@ -172,7 +172,8 @@ static func plan(c: Dictionary,day: int,clocked: bool=false) -> void:
 	var activity=load("res://scripts/npc_activity.gd")
 	var weekday: int=activity.weekday(day)
 	if clocked:
-		_plan_pro_day(c,p,day,weekday)
+		if tree!=null: await _plan_pro_day(c,p,day,weekday,tree)
+		else: _plan_pro_day(c,p,day,weekday)
 	if not weekday in [1,2,3,4]: return
 	var kind: String="TRAIN" if weekday<=2 else "SCRIM"
 	var circuit=load("res://scripts/amateur_circuit.gd")
@@ -184,15 +185,23 @@ static func plan(c: Dictionary,day: int,clocked: bool=false) -> void:
 	if deal.is_empty() and not a.is_empty() and not bool(a.get("archived",false)) and circuit.player_reserve(c,day)==0:
 		var e:=entry(c,own_key(c),"AMATEUR",circuit.lineup(c,{"key":"player","roster":["you"]+a["roster"]},day,false),day)
 		if not e.is_empty(): buckets["AMATEUR"].append(e)
+	var plan_budget:=Time.get_ticks_usec()
 	for key in c.get("living_world",{}).get("mixes",{}):
+		if tree!=null and Time.get_ticks_usec()-plan_budget>=4000:
+			await tree.process_frame
+			plan_budget=Time.get_ticks_usec()
 		var mix: Dictionary=c["living_world"]["mixes"][key]
 		var e:=entry(c,str(key),"AMATEUR",circuit.lineup(c,{"key":key,"roster":mix["roster"]},day,false),day)
 		if not e.is_empty(): buckets["AMATEUR"].append(e)
-	for tag in ([] if clocked else market.state(c)["clubs"].keys()):
-		var club: Dictionary=market.club(c,str(tag))
+	var lineup_context: Dictionary=market.lineup_context(c) if not clocked else {}
+	for tag in ([] if clocked else lineup_context["clubs"].keys()):
+		if tree!=null and Time.get_ticks_usec()-plan_budget>=4000:
+			await tree.process_frame
+			plan_budget=Time.get_ticks_usec()
+		var club: Dictionary=lineup_context["clubs"][tag]
 		var tier: String=["T3","T2","T1"][int(club["tier"])]
 		var human:=str(deal.get("tag",""))==str(tag) and int(pro.get("bench_since",0))==0
-		var e:=entry(c,str(tag),tier,market.lineup(c,str(tag),human),day)
+		var e:=entry(c,str(tag),tier,market.lineup(c,str(tag),human,Callable(),lineup_context),day)
 		if not e.is_empty(): buckets[tier].append(e)
 	var used: Dictionary={}
 	for tier in buckets:
@@ -218,18 +227,24 @@ static func plan(c: Dictionary,day: int,clocked: bool=false) -> void:
 
 # Professional calendar: discrete slots, not a weekly hard cap. Each scrim
 # is a real separate map; the later slot is revalidated against overtime.
-static func _plan_pro_day(c: Dictionary,p: Dictionary,day: int,weekday: int) -> void:
+static func _plan_pro_day(c: Dictionary,p: Dictionary,day: int,weekday: int,tree: SceneTree=null) -> void:
 	var activity=load("res://scripts/npc_activity.gd")
 	if activity.LifePhase.offseason(day): return
 	var market=load("res://scripts/club_market.gd")
 	var deal: Dictionary=c.get("pro_career",{}).get("contract",{})
 	var buckets: Dictionary={"T1":[],"T2":[],"T3":[]}
 	var seen: Dictionary={}
-	for tag in market.state(c)["clubs"]:
-		var club: Dictionary=market.club(c,str(tag))
+	# One roster/medical-cover context for the entire stable daily selection pass.
+	var lineup_context: Dictionary=market.lineup_context(c)
+	var plan_budget:=Time.get_ticks_usec()
+	for tag in lineup_context["clubs"]:
+		if tree!=null and Time.get_ticks_usec()-plan_budget>=4000:
+			await tree.process_frame
+			plan_budget=Time.get_ticks_usec()
+		var club: Dictionary=lineup_context["clubs"][tag]
 		var tier: String=["T3","T2","T1"][int(club["tier"])]
 		var human:=str(deal.get("tag",""))==str(tag) and int(c.get("pro_career",{}).get("bench_since",0))==0
-		var e:=entry(c,str(tag),tier,market.lineup(c,str(tag),human),day,720)
+		var e:=entry(c,str(tag),tier,market.lineup(c,str(tag),human,Callable(),lineup_context),day,720)
 		if e.is_empty() or e["ids"].any(func(id):return seen.has(id)): continue
 		for id in e["ids"]: seen[id]=true
 		var proxy: Dictionary={"career_life":{"club":str(tag)}}

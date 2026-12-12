@@ -456,6 +456,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			else:
 				Cups.advance(c, false)
 			AmateurCircuit.advance(c,false)
+			if tree!=null: await tree.process_frame
 			s["minute"] = next_minute - 1440
 			# Midnight resets daily counters, never restores the player without sleep.
 			var previous_age := int(Attributes.ensure(c)["age"])
@@ -472,8 +473,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			forced_until=maxi(forced_until,LifeTime.latest_end(c))
 			Aim.Monthly.sync(c)
 			World.MonthlyLadder.close_before(c,int(c["day"]))
+			if tree!=null: await tree.process_frame
 			if not npc_only: Pro.injury_day(c)
 			Awards.close_before(c, int(c["day"]))
+			if tree!=null: await tree.process_frame
 			if not npc_only:
 				Attributes.sync_age(c, int(c["day"]))
 				AgingRoles.age_roles(c,int(c["day"]))
@@ -494,7 +497,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			# World.advance_world already prepares the current day team plan.
 			# Keep the second call until its post-scheduling dependencies are audited.
 			if tree!=null: await tree.process_frame
-			if not npc_only: TeamLife.plan(c,int(c["day"]),clock_driven)
+			if not npc_only:
+				if tree!=null: await TeamLife.plan(c,int(c["day"]),clock_driven,tree)
+				else: TeamLife.plan(c,int(c["day"]),clock_driven)
+			if tree!=null: await tree.process_frame
 			PersonalNewsData.capture(c)
 			if profile.has("midnight_us"):
 				profile["midnight_us"] = int(profile["midnight_us"])+Time.get_ticks_usec()-midnight_started
