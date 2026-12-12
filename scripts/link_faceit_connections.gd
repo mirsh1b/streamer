@@ -4,6 +4,7 @@ const Identity = preload("res://scripts/identity_link.gd")
 const SocialEvents = preload("res://scripts/identity_social_events.gd")
 const ProDossier = preload("res://scripts/identity_pro_dossier.gd")
 const DISCLOSURE_PENDING := "link_disclosure_pending_v1"
+const FACEIT_REQUEST_EPOCHS := "faceit_link_request_epochs_v1"
 
 # A selective grant can enqueue a notice; the notice is not knowledge.
 # Human recipients retain the explicit profile acknowledgement.
@@ -49,11 +50,47 @@ static func _invalidate_profile_requests(c: Dictionary,subject: String,slot: Str
 			# An empty captured UID fails closed when the delayed read arrives.
 			row["link_request_uid"]=""
 
+# Requests sent before a transfer, promotion or disconnect must not authorize
+# a later connection even if the same account UID comes back. Keep the
+# invalidation ledger separate from account payloads and copy it on write.
+static func _request_epoch(c: Dictionary) -> int:
+	var root: Variant=c.get(FACEIT_REQUEST_EPOCHS,{})
+	return int(root.get("serial",0)) if root is Dictionary else 0
+
+static func _invalidate_faceit_requests(c: Dictionary,subject: String,uid: String) -> void:
+	var raw: Variant=c.get(FACEIT_REQUEST_EPOCHS,{})
+	var root: Dictionary=raw.duplicate() if raw is Dictionary else {}
+	var old: Variant=root.get("keys",{})
+	var keys: Dictionary=old.duplicate() if old is Dictionary else {}
+	var day:=int(c.get("day",1))
+	var serial:=_request_epoch(c)+1
+	# Older invalidations cannot affect an unexpired two-day request.
+	for key in keys.keys():
+		var entry: Variant=keys[key]
+		if not entry is Dictionary or int(entry.get("day",day))<day-3: keys.erase(key)
+	var key: String=("person:"+subject) if uid.is_empty() else ("account:"+uid)
+	keys[key]={"serial":serial,"day":day}
+	root["serial"]=serial
+	root["keys"]=keys
+	c[FACEIT_REQUEST_EPOCHS]=root
+
+static func _request_epoch_valid(c: Dictionary,frozen: Dictionary,marker: Dictionary) -> bool:
+	var stamp: Variant=marker.get("epoch",0)
+	if not (stamp is int or stamp is float) or not is_finite(float(stamp)) or float(stamp)<0 or float(stamp)!=floor(float(stamp)) or float(stamp)>float(_request_epoch(c)): return false
+	var root: Variant=c.get(FACEIT_REQUEST_EPOCHS,{})
+	if not root is Dictionary or not root.get("keys",{}) is Dictionary: return false
+	var keys: Dictionary=root.get("keys",{})
+	for key in ["account:"+str(frozen["human"]),"account:"+str(frozen["contact"]),"person:you","person:"+str(frozen["recipient"])]:
+		var row: Variant=keys.get(key,{})
+		if not row is Dictionary or int(row.get("serial",0))>int(stamp): return false
+	return true
+
 # Copy-on-write: account deletion can operate on a shallow staged career.
 # Do not mutate the live queue before its SaveManager transaction commits.
 # NPC transfer transactions already deep-copy their career.
 static func cancel_pending(c: Dictionary,subject: String,slot: String="",uid: String="") -> void:
 	if c.is_read_only() or Identity.uid_for(subject).is_empty(): return
+	_invalidate_faceit_requests(c,subject,uid)
 	_invalidate_profile_requests(c,subject,slot,uid)
 	var raw: Variant=c.get(DISCLOSURE_PENDING)
 	if not raw is Dictionary: return
@@ -780,19 +817,23 @@ static func faceit_request_info(c: Dictionary,s: Dictionary,id: String,profile: 
 	var local:=_local_faceit_request(s,id,uid,recipient,now)
 	if local.is_empty() or _request_minute(local,now)!=sent:
 		return {"state":"COOLDOWN","remaining":remaining,"other_account":true}
-	# Present the actual request status, not a peek into the NPC's private
-	# attention queue. An unanswered message may genuinely be ignored.
+	# Only the player's delivered messages and receipts inform the interface.
+	# Persist a terminal phase so a busy thread cannot forget a response.
+	var phase:=str(local.get("phase",""))
+	var serial:=int(local.get("serial",-1))
+	var history: Variant=s.get("dm_threads",{}).get(id,[])
+	if phase not in ["WITHDRAWN","ANSWERED"] and history is Array and serial>0:
+		for row in history:
+			if not row is Dictionary or row.get("id")!=id: continue
+			if row.get("source")=="DIRECT" and int(row.get("reply_to_serial",-2))==serial:
+				phase="ANSWERED"
+				break
+			if row.get("source")=="PLAYER" and int(row.get("serial",-2))==serial and row.get("delivery")=="READ": phase="READ"
+	if phase in ["WITHDRAWN","ANSWERED"]:
+		return {"state":"COOLDOWN","remaining":remaining,"phase":phase}
 	if now-sent<FACEIT_REQUEST_LIFETIME:
-		var history: Variant=s.get("dm_threads",{}).get(id,[])
-		var answered:=false
-		var serial:=int(local.get("serial",-1))
-		if history is Array and serial>0:
-			for row in history:
-				if row is Dictionary and row.get("source")=="DIRECT" and int(row.get("reply_to_serial",-2))==serial:
-					answered=true
-					break
-		if not answered: return {"state":"WAIT","remaining":remaining}
-	return {"state":"COOLDOWN","remaining":remaining}
+		return {"state":"WAIT","remaining":remaining,"phase":"READ" if phase=="READ" else "SENT"}
+	return {"state":"COOLDOWN","remaining":remaining,"phase":"EXPIRED"}
 
 static func faceit_request_state(c: Dictionary,s: Dictionary,id: String,profile: Dictionary,now: int) -> String:
 	return str(faceit_request_info(c,s,id,profile,now)["state"])
@@ -817,6 +858,17 @@ static func faceit_request_can_wait(outgoing: Dictionary) -> bool:
 	var marker: Variant=outgoing.get(FACEIT_REQUEST_FIELD)
 	return marker is Dictionary and marker.get("status")=="ASK"
 
+# Called only by the delivery path after the response/withdrawal is recorded.
+# Never infer a terminal state from the NPC's private reply schedule.
+static func finish_faceit_request(s: Dictionary,id: String,serial: int,phase: String,now: int) -> void:
+	if phase not in ["ANSWERED","WITHDRAWN"] or serial<1: return
+	var relation: Variant=s.get("bonds",{}).get(id,{})
+	if not relation is Dictionary: return
+	var last: Variant=relation.get(FACEIT_REQUEST_FIELD,{})
+	if not last is Dictionary or last.is_read_only() or int(last.get("serial",-1))!=serial or _request_minute(last,now)<0: return
+	if last.get("phase") in ["ANSWERED","WITHDRAWN"]: return
+	last["phase"]=phase
+
 # Capture recipient LINK registration and the frozen contact account when
 # sending. A second request cannot replace an outstanding request's consent.
 static func capture_faceit_request(c: Dictionary,s: Dictionary,id: String,outgoing: Dictionary,relation: Dictionary) -> void:
@@ -831,7 +883,7 @@ static func capture_faceit_request(c: Dictionary,s: Dictionary,id: String,outgoi
 		if status=="ASK":
 			relation[FACEIT_REQUEST_FIELD]={"uid":uid,"recipient":recipient,"serial":outgoing["serial"],"minute":now}
 			_record_faceit_request(c,uid,recipient,now)
-	outgoing[FACEIT_REQUEST_FIELD]={"status":status,"recipient":recipient}
+	outgoing[FACEIT_REQUEST_FIELD]={"status":status,"recipient":recipient,"epoch":_request_epoch(c)}
 
 # Only called at a genuine reply boundary (immediate read or delayed read
 # with matching thread/feed). A request never grants trust or creates a friend.
@@ -844,12 +896,14 @@ static func answer_faceit_request(c: Dictionary,s: Dictionary,slot: String,outgo
 	var frozen: Variant=outgoing.get("_identity_comm_pair")
 	if marker.get("status")!="ASK" or not communication.valid_pair(frozen) or frozen!=context.get("_identity_comm_pair") or communication.active_uid(c)!=frozen["human"] or marker.get("recipient")!=recipient_uid(c,"you") or outgoing.get("delivery")!="READ":
 		return {"ru":"Сейчас не могу обменяться контактами."}
+	if not _request_epoch_valid(c,frozen,marker): return {"ru":"Эта просьба уже неактуальна. Если хочешь, обсудим LINK позже."}
 	var id:=str(frozen["recipient"])
 	var uid:=str(frozen["contact"])
 	var alias:=slot.begins_with("npc_alt_")
 	var last: Variant=relation.get(FACEIT_REQUEST_FIELD,{})
 	if not last is Dictionary or last.get("uid")!=uid or last.get("serial")!=outgoing.get("serial") or last.get("recipient")!=marker.get("recipient"):
 		return {"ru":"Давай вернемся к этому позже."}
+	if last.get("phase") in ["ANSWERED","WITHDRAWN"]: return {"ru":"Этот вопрос уже закрыт."}
 	var sent:=int(outgoing.get("minute",-1))
 	if sent<0 or now<sent or now-sent>=FACEIT_REQUEST_LIFETIME: return {"ru":"Эта просьба уже неактуальна. Давай вернемся к ней позже."}
 	var sender_slot:=str(c.get("faceit_accounts",{}).get("active",""))

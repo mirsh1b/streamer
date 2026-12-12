@@ -1228,8 +1228,11 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		var link_requests=load("res://scripts/link_faceit_connections.gd")
 		var request_info: Dictionary=link_requests.faceit_request_info(ui.career,s,id,p,Dialogue.minute(ui.career))
 		var request_state: String=str(request_info["state"])
-		var caption: String={"OPEN":"Профиль LINK","WAIT":"LINK: запрос отправлен","COOLDOWN":"LINK: позже","REGISTER":"Создать LINK","UNAVAILABLE":"LINK недоступен"}.get(request_state,"Запросить LINK")
-		if request_state=="COOLDOWN": caption="LINK: "+link_requests.faceit_request_wait_text(int(request_info["remaining"]))
+		var phase: String=str(request_info.get("phase",""))
+		var caption: String={"OPEN":"Профиль LINK","WAIT":"LINK: отправлено","COOLDOWN":"LINK: позже","REGISTER":"Создать LINK","UNAVAILABLE":"LINK недоступен"}.get(request_state,"Запросить LINK")
+		if request_state=="WAIT" and phase=="READ": caption="LINK: прочитано"
+		if request_state=="COOLDOWN":
+			caption="LINK: отменён" if phase=="WITHDRAWN" else "LINK: "+link_requests.faceit_request_wait_text(int(request_info["remaining"]))
 		var link_action: Button=ui._button(caption,_faceit_link_action.bind(ui,id,link_requests.faceit_profile_uid(p)),false)
 		link_action.name="SocialOpenLinkProfile"
 		SocialDesign.action(link_action,false,"LINK_PROFILE")
@@ -1238,6 +1241,10 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 			link_action.add_theme_color_override("font_color",Color("#d9c7ff"))
 		link_action.disabled=busy or request_state not in ["OPEN","ASK","REGISTER"] or (request_state=="ASK" and not Rules.can_message(ui.career,id))
 		var hint: String={"OPEN":"Открыть доступный профиль LINK.","ASK":"Отправить просьбу поделиться личным LINK. Общение и совместные игры помогают заслужить доверие.","WAIT":"Просьба отправлена. Собеседник может ответить позднее или не ответить.","COOLDOWN":"Повторная просьба пока недоступна.","REGISTER":"Открыть свой LINK и зарегистрироваться. Затем вернись к другу.","UNAVAILABLE":"Нет доступного аккаунта FACEIT."}.get(request_state,"")
+		if phase=="READ": hint="Собеседник прочитал просьбу. Ответа ещё нет."
+		elif phase=="WITHDRAWN": hint="Собеседник прочитал отмену просьбы."
+		elif phase=="ANSWERED": hint="Собеседник ответил. Ответ находится в переписке; профиль пока недоступен."
+		elif phase=="EXPIRED": hint="Срок ожидания истёк. Собеседник не ответил на просьбу вовремя."
 		if bool(request_info.get("other_account",false)): hint+=" Запрос уже был отправлен с другого FACEIT-аккаунта."
 		if int(request_info.get("remaining",0))>0: hint+=" Повторить через: "+link_requests.faceit_request_wait_text(int(request_info["remaining"]))
 		if request_state=="ASK" and not Rules.can_message(ui.career,id): hint="Переписка с этим игроком недоступна."

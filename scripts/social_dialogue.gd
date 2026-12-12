@@ -404,6 +404,8 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		thread.push_front(incoming)
 		feed.push_front(incoming)
 		s["dialogue_serial"] = serial+1
+		if link_request and link_requests.faceit_request_can_wait(outgoing):
+			link_requests.finish_faceit_request(s,id,serial,"ANSWERED",now)
 	threads[id] = thread.slice(0,60)
 	s["dm_threads"] = threads
 	# A busy recipient can defer a conversation without losing earlier questions.
@@ -709,6 +711,8 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 		s["dialogue_feed"].push_front(incoming)
 		s["dialogue_feed"]=s["dialogue_feed"].slice(0,160)
 		s["dialogue_serial"]=serial
+		if link_request and link_requests.faceit_request_can_wait(outgoing):
+			link_requests.finish_faceit_request(s,str(id),int(entry["serial"]),"ANSWERED",now)
 		relation["last_contact"]=now
 		# A previously eligible positive conversation earns the existing daily
 		# friendship credit only after a real reply, never for a silent read.
@@ -973,15 +977,27 @@ static func _cancel_previous_question(s: Dictionary,id: String,serial: int,now: 
 	var items:=_pending_items(pending.get(id,[]))
 	var attention=load("res://scripts/npc_chat_attention.gd")
 	var previous_serial:=-1
+	var link_requests=load("res://scripts/link_faceit_connections.gd")
+	var previous_is_link:=false
+	var history:=thread_messages(s,id)
 	# "Previous question" refers to the actual latest question, even if it
 	# has already been answered. Never fall back to an older pending topic.
-	for row in thread_messages(s,id):
+	for row in history:
 		var candidate:=int(row.get("serial",-1))
 		if candidate<1 or candidate>=serial or row.get("source")!="PLAYER": continue
-		if not _ordinary_message(row) or not attention.asks(str(row.get("text",""))): continue
+		var explicit_link: bool=not s.has("owner_uid") and row.has(link_requests.FACEIT_REQUEST_FIELD) and link_requests.is_faceit_request(str(row.get("text","")))
+		if not _ordinary_message(row) or (not explicit_link and not attention.asks(str(row.get("text","")))): continue
 		previous_serial=candidate
+		previous_is_link=explicit_link and link_requests.faceit_request_can_wait(row)
 		break
 	if previous_serial<1: return
+	if previous_is_link:
+		var answered:=false
+		for row in history:
+			if row.get("source")=="DIRECT" and int(row.get("reply_to_serial",-2))==previous_serial:
+				answered=true
+				break
+		if not answered: link_requests.finish_faceit_request(s,id,previous_serial,"WITHDRAWN",now)
 	var target: Dictionary={}
 	for item in items:
 		if not item is Dictionary or now>=int(item.get("expires",0)): continue
