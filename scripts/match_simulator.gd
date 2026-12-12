@@ -897,6 +897,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 	var board: Array = result["scoreboard"]
 	# Both native and fallback paths have produced the same ordered ledger here.
 	var rating_contributions:=RatingV2.round_contributions(events,buys,winner) if rating_model_version==RatingV2.CURRENT else []
+	var batch_rating:=rating_model_version==RatingV2.CURRENT and OS.get_environment("NR_ENABLE_NATIVE_BATCH_RATING")=="1"
 	for side in range(2):
 		if side == winner:
 			loss_streak[side] = maxi(0, loss_streak[side] - 1)
@@ -917,7 +918,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			board[i]["rounds"] = index + 1
 			if rating_model_version==RatingV2.CURRENT:
 				for field in RatingV2.FIELDS: board[i][field]+=rating_contributions[i][field]
-			board[i]["rating"] = _rating(board[i], index + 1)
+			if not batch_rating: board[i]["rating"] = _rating(board[i], index + 1)
 			var p: Dictionary = players[i]
 			p["saved"] = alive[side].has(i)
 			var payout: int = 0 if side == t_team and side != winner and reason == "TIME EXPIRED" and bool(p["saved"]) else reward
@@ -929,6 +930,9 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			buys[i]["reward"] = payout
 			buys[i]["saved"] = p["saved"]
 			buys[i]["cash_end"] = p["money"]
+	if batch_rating:
+		var ratings:=RatingV2.calculate_board(board,index+1)
+		for i in range(board.size()): board[i]["rating"]=ratings[i]
 	score[winner] += 1
 	var note := reason
 	if not pistol and team_rifles[winner] <= 1 and team_rifles[1 - winner] >= 3:

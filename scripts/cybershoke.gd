@@ -1445,8 +1445,9 @@ static func _reset_sample(p: Dictionary) -> void:
 # Private generation only. Every server must fit one original slice, and
 # no physical person can be shared. Legacy, human, partial and experimental
 # native paths retain their existing sequential execution.
-static func _generation_dm_wave(c: Dictionary,s: Dictionary,stop: int) -> bool:
-	if not bool(c.get("_world_generation_active",false)) or not Scheduler.generation_coordinator() or Scheduler.capacity(true)<2 or not s["session"].is_empty() or (CombatKernel.native_dm_enabled and not CombatKernel.cuda_wave_enabled()): return false
+# Freeze only independent full original slices. No connected human,
+# aliases, overlapping physical owners or partial sample boundaries.
+static func _prepare_independent_dm_wave(c: Dictionary,s: Dictionary,stop: int) -> Dictionary:
 	var seen: Dictionary={}
 	var durations: Array[int]=[]
 	var players: Array=c.get("faceit_players",[])
@@ -1454,13 +1455,13 @@ static func _generation_dm_wave(c: Dictionary,s: Dictionary,stop: int) -> bool:
 		var server: Dictionary=s["servers"][index]
 		var duration := clampi(stop-int(server["last"]),0,WINDOW)
 		var rows: Array=server["rows"]
-		if duration<=0 or rows.size()<6: return false
+		if duration<=0 or rows.size()<6: return {}
 		for row in rows:
-			if not row is Dictionary: return false
+			if not row is Dictionary: return {}
 			var id:=str(row.get("id",""))
 			var slot:=int(row.get("slot",-1))
-			if not id.begins_with("npc_") or id.begins_with("npc_alt_") or seen.has(id) or slot<0 or slot>=players.size() or str(players[slot].get("id",""))!=id: return false
-			if WINDOW-clampi(int(row.get("sample_minutes",0)),0,WINDOW-1)<duration: return false
+			if not id.begins_with("npc_") or id.begins_with("npc_alt_") or seen.has(id) or slot<0 or slot>=players.size() or str(players[slot].get("id",""))!=id: return {}
+			if WINDOW-clampi(int(row.get("sample_minutes",0)),0,WINDOW-1)<duration: return {}
 			seen[id]=true
 		durations.append(duration)
 	var prepared: Array[Dictionary]=[]
@@ -1469,14 +1470,26 @@ static func _generation_dm_wave(c: Dictionary,s: Dictionary,stop: int) -> bool:
 		var job := _prepare_slice_combat(c,index,durations[index],stop,s,true)
 		prepared.append(job)
 		packets.append(job["packet"])
+	return {"durations":durations,"prepared":prepared,"packets":packets}
+
+static func _publish_independent_dm_wave(c: Dictionary,s: Dictionary,stop: int,wave: Dictionary) -> void:
+	var durations: Array=wave["durations"]
+	var prepared: Array=wave["prepared"]
+	for index in range(MAPS.size()):
+		_commit_slice_combat(c,index,durations[index],stop,s,prepared[index],true)
+		s["servers"][index]["last"]=stop
+
+static func _generation_dm_wave(c: Dictionary,s: Dictionary,stop: int) -> bool:
+	if not bool(c.get("_world_generation_active",false)) or not Scheduler.generation_coordinator() or Scheduler.capacity(true)<2 or not s["session"].is_empty() or (CombatKernel.native_dm_enabled and not CombatKernel.cuda_wave_enabled()): return false
+	var wave:=_prepare_independent_dm_wave(c,s,stop)
+	if wave.is_empty(): return false
+	var packets: Array=wave["packets"]
 	var contexts: Array=[]
 	if CombatKernel.cuda_wave_enabled(): contexts=CombatKernel.prepare_cuda_wave(packets)
 	var execute := func(i: int): _roll_slice_packet(packets[i],contexts[i] if contexts.size()==packets.size() else {})
 	Scheduler.run_sync(execute,packets.size(),Scheduler.capacity(true),Scheduler.GENERATION,"Independent NPC DM combat")
 	if not contexts.is_empty(): CombatKernel.observe_cuda_wave(contexts)
-	for index in range(MAPS.size()):
-		_commit_slice_combat(c,index,durations[index],stop,s,prepared[index],true)
-		s["servers"][index]["last"]=stop
+	_publish_independent_dm_wave(c,s,stop,wave)
 	return true
 
 static func advance(c: Dictionary,start: int,minutes: int,excluded: Array = []) -> Array:
@@ -1492,6 +1505,53 @@ static func advance(c: Dictionary,start: int,minutes: int,excluded: Array = []) 
 		if stop==boundary and _generation_dm_wave(c,s,stop):
 			cursor=stop
 			continue
+		for index in range(MAPS.size()):
+			var server: Dictionary = s["servers"][index]
+			var playing: bool = not s["session"].is_empty() and int(s["session"]["server"])==index
+			if stop==boundary or playing:
+				_simulate(c,index,clampi(stop-int(server["last"]),0,WINDOW),stop,s)
+				server["last"] = stop
+		cursor = stop
+	if end%WINDOW==0:
+		sync(c,end,excluded)
+	occupied.merge(s["ids"])
+	return occupied.keys()
+
+
+# Experimental gameplay route. Keep the synchronous API unchanged for
+# generation, existing tools and callers without an owned calendar boundary.
+static func _cooperative_dm_wave(c: Dictionary,s: Dictionary,stop: int,tree: SceneTree) -> bool:
+	if Scheduler.capacity()<2 or not s["session"].is_empty() or (CombatKernel.native_dm_enabled and not CombatKernel.cuda_wave_enabled()): return false
+	var wave:=_prepare_independent_dm_wave(c,s,stop)
+	if wave.is_empty(): return false
+	var packets: Array=wave["packets"]
+	var contexts: Array=[]
+	if CombatKernel.cuda_wave_enabled():
+		var prepare:=func(_i: int): contexts.append_array(CombatKernel.prepare_cuda_wave(packets))
+		await Scheduler.run_cooperative(prepare,1,1,tree,Scheduler.WORLD,"DM CUDA packet preparation")
+	var execute:=func(i: int): _roll_slice_packet(packets[i],contexts[i] if contexts.size()==packets.size() else {})
+	await Scheduler.run_cooperative(execute,packets.size(),Scheduler.capacity(),tree,Scheduler.WORLD,"Independent NPC DM combat")
+	if not contexts.is_empty():
+		await Scheduler.run_cooperative(func(_i: int): CombatKernel.observe_cuda_wave(contexts),1,1,tree,Scheduler.BACKGROUND,"DM reference wave")
+	_publish_independent_dm_wave(c,s,stop,wave)
+	return true
+
+static func advance_cooperative(c: Dictionary,start: int,minutes: int,excluded: Array,tree: SceneTree) -> Array:
+	if tree==null or OS.get_thread_caller_id()!=OS.get_main_thread_id() or OS.get_environment("NR_ENABLE_PARALLEL_DM")!="1" or not c.has("_calendar_checkpoint_inflight"):
+		return advance(c,start,minutes,excluded)
+	var s := state(c)
+	var occupied := {}
+	var cursor := start
+	var end := start+maxi(0,minutes)
+	while cursor<end:
+		sync(c,cursor,excluded)
+		occupied.merge(s["ids"])
+		var boundary := (floori(float(cursor)/WINDOW)+1)*WINDOW
+		var stop := mini(end,boundary)
+		if stop==boundary:
+			if await _cooperative_dm_wave(c,s,stop,tree):
+				cursor=stop
+				continue
 		for index in range(MAPS.size()):
 			var server: Dictionary = s["servers"][index]
 			var playing: bool = not s["session"].is_empty() and int(s["session"]["server"])==index

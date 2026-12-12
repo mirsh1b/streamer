@@ -555,7 +555,7 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 
 const AdaptiveTraining = preload("res://scripts/npc_training_plan.gd")
 
-static func _train_person_private(p: Dictionary,day: int,rng: RandomNumberGenerator) -> void:
+static func _prepare_person_training(p: Dictionary,day: int,rng: RandomNumberGenerator) -> Dictionary:
 	var life: Dictionary=p["career_life"]
 	life["training"]=int(life["training"])+1
 	var main:=str(p["preferred_role"])
@@ -572,11 +572,39 @@ static func _train_person_private(p: Dictionary,day: int,rng: RandomNumberGenera
 			var secondary:=str(aptitude.get("secondary",""))
 			if secondary in Roles.ROLES: role=secondary
 	var intensity:=ControllerRules.training_factor(p)
-	var credit:=Attributes.train_npc(p,role,intensity,day)
+	return {"role":role,"intensity":intensity,"academy":not course.is_empty()}
+
+static func _finish_person_training(p: Dictionary,role: String,intensity: float,day: int,credit: float,academy: bool) -> void:
 	if credit>0.0: Roles.train(p,role,0.9*Attributes.practice_quality(p)*intensity*credit/float(Attributes.SOURCE_UNITS["ROLE"]))
 	Form.npc_training_load(p,day)
 	AdaptiveTraining.practice(p,day,30)
-	if not course.is_empty(): Academy.record_session(p,day,role,Activity.LifeTime.TRAIN_MINUTES)
+	if academy: Academy.record_session(p,day,role,Activity.LifeTime.TRAIN_MINUTES)
+
+static func _train_person_private(p: Dictionary,day: int,rng: RandomNumberGenerator) -> void:
+	var plan:=_prepare_person_training(p,day,rng)
+	var role:=str(plan["role"])
+	var intensity:=float(plan["intensity"])
+	_finish_person_training(p,role,intensity,day,Attributes.train_npc(p,role,intensity,day),bool(plan["academy"]))
+
+# A single packed native call for several independent owned profiles.
+# Original per-NPC seed, role selection and post-growth effects are retained.
+static func _native_training_batch(jobs: Array,day: int,results: Array) -> void:
+	var profiles: Array=[]
+	var roles: Array=[]
+	var intensities: Array=[]
+	var academy_flags: Array[bool]=[]
+	for item in jobs:
+		var owned: Dictionary=item["before"].duplicate(true)
+		var plan:=_prepare_person_training(owned,day,_rng("individual-practice/%d/%s"%[day,item["id"]]))
+		profiles.append(owned)
+		roles.append(plan["role"])
+		intensities.append(plan["intensity"])
+		academy_flags.append(bool(plan["academy"]))
+	var credits:=Attributes.train_npc_batch(profiles,roles,intensities,day)
+	if credits.size()!=jobs.size(): return
+	for i in range(jobs.size()):
+		_finish_person_training(profiles[i],str(roles[i]),float(intensities[i]),day,credits[i],academy_flags[i])
+		results[i]=_build_training_delta(jobs[i]["before"],profiles[i])
 
 static func _record_person_training(p: Dictionary,day: int) -> void:
 	if Activity.category(p) in Activity.PRO_KINDS:
@@ -638,11 +666,12 @@ static func _complete_person_training(c: Dictionary,finished: Array,day: int,min
 	# Native growth retains its direct fast path; snapshots stay bounded.
 	var batch_size := maxi(8,budget*2) if generation else maxi(8,budget)
 	var minimum := 2 if generation or tree!=null else 4
+	var native_batch:=Attributes.native_growth_enabled and OS.get_environment("NR_ENABLE_NATIVE_BATCH_TRAINING")=="1"
 	while not finished.is_empty():
 		var count:=mini(batch_size,finished.size())
 		var jobs: Array=[]
 		var job_by_id: Dictionary={}
-		if (tree!=null or generation) and count>=minimum and budget>=2 and not Attributes.native_growth_enabled:
+		if (tree!=null or generation) and count>=minimum and budget>=2 and (not Attributes.native_growth_enabled or native_batch):
 			for i in range(count):
 				var id:=str(finished[finished.size()-1-i])
 				var person: Dictionary=by_id.get(id,{})
@@ -668,7 +697,22 @@ static func _complete_person_training(c: Dictionary,finished: Array,day: int,min
 				lock.lock()
 				results[i]=delta
 				lock.unlock()
-			if generation:
+			if native_batch:
+				# Four independent profiles per packed call; separate chunks
+				# can use multiple CPU slots without sharing profile data.
+				var chunks:=ceili(float(jobs.size())/4.0)
+				var batch:=func(chunk: int):
+					var offset:=chunk*4
+					var group:=jobs.slice(offset,mini(jobs.size(),offset+4))
+					var local_results: Array=[]
+					local_results.resize(group.size())
+					_native_training_batch(group,day,local_results)
+					lock.lock()
+					for k in range(local_results.size()): results[offset+k]=local_results[k]
+					lock.unlock()
+				if generation: Scheduler.run_sync(batch,chunks,budget,Scheduler.GENERATION,"Native NPC training batch")
+				else: await Scheduler.run_cooperative(batch,chunks,budget,tree,Scheduler.WORLD,"Native NPC training batch")
+			elif generation:
 				Scheduler.run_sync(execute,jobs.size(),budget,Scheduler.GENERATION,"Independent NPC training")
 			else:
 				await Scheduler.run_cooperative(execute,jobs.size(),Scheduler.capacity(),tree,Scheduler.WORLD,"Independent NPC training")

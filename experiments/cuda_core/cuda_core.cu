@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <vector>
 #include <algorithm>
+#include <cstdlib>
 #include <new>
 #include <mutex>
 #include <memory>
@@ -94,9 +95,9 @@ __global__ void face_kernel(const double* inputs,const uint64_t* states,int jobs
 // The dense table uses many independent CUDA lanes even when there are
 // only two or three independent DM servers. No RNG calls occur here.
 __global__ void dm_probability_kernel(const double* inputs,int jobs,double* tables,size_t stride,const uint8_t* dirty){
-    const size_t index=size_t(blockIdx.x)*blockDim.x+threadIdx.x;
-    const size_t job=index/stride,pair=index%stride;
-    if(job>=size_t(jobs)||(dirty&&!dirty[job]))return;
+    const size_t job=blockIdx.y,pair=size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(job>=size_t(jobs)||pair>=stride||(dirty&&!dirty[job]))return;
+    const size_t index=job*stride+pair;
     const double*p=inputs+job*DM_IN;
     const int n=int(p[0]);
     if(!dm_dense(n,int(p[1]))||pair>=size_t(n*n))return;
@@ -170,7 +171,8 @@ struct TransferLayout {
 };
 struct Workspace {
     int device=-1, multiprocessors=1;
-    cudaStream_t stream=nullptr;
+    cudaStream_t stream=nullptr,aux_stream=nullptr;
+    cudaEvent_t aux_ready=nullptr;
     bool poisoned=false;
     size_t slots=0;
     DeviceBuffer<double> di,dm_scratch,dm_probabilities;
@@ -198,7 +200,15 @@ struct Workspace {
     Workspace()=default;
     Workspace(const Workspace&)=delete;
     Workspace& operator=(const Workspace&)=delete;
-    ~Workspace(){if(stream){cudaStreamSynchronize(stream);cudaStreamDestroy(stream);}}
+    ~Workspace(){if(aux_stream)cudaStreamSynchronize(aux_stream);if(stream)cudaStreamSynchronize(stream);if(aux_ready)cudaEventDestroy(aux_ready);if(aux_stream)cudaStreamDestroy(aux_stream);if(stream)cudaStreamDestroy(stream);}
+    bool auxiliary_stream(){
+        if(aux_stream&&aux_ready)return true;
+        const char* enabled=std::getenv("NR_CUDA_OVERLAP_AUX");
+        if(!enabled||enabled[0]!='1'||enabled[1]!='\0')return false;
+        if(cudaStreamCreateWithFlags(&aux_stream,cudaStreamNonBlocking)!=cudaSuccess){aux_stream=nullptr;return false;}
+        if(cudaEventCreateWithFlags(&aux_ready,cudaEventDisableTiming)!=cudaSuccess){cudaStreamDestroy(aux_stream);aux_stream=nullptr;aux_ready=nullptr;return false;}
+        return true;
+    }
     bool reserve(size_t jobs,size_t in_stride,size_t out_stride,size_t scratch_stride,bool face){
         int current=-1;
         if(poisoned||cudaGetDevice(&current)!=cudaSuccess)return false;
@@ -321,6 +331,7 @@ struct Workspace {
     int fault(int code){
         // A failed async operation may have queued earlier copies. Never reuse
         // their backing host vectors until the stream is drained.
+        if(aux_stream)cudaStreamSynchronize(aux_stream);
         if(stream)cudaStreamSynchronize(stream);
         poisoned=true;
         return code;
@@ -413,6 +424,8 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
             std::memcpy(host+rng_at,states,sb);
             if(table_mask)std::memcpy(host+mask_at,w.table_dirty.data(),size_t(jobs));
         }
+        const bool overlap=pinned&&w.auxiliary_stream();
+        if(overlap&&(cudaMemcpyAsync(w.ds.p,host+rng_at,sb,cudaMemcpyHostToDevice,w.aux_stream)!=cudaSuccess||cudaEventRecord(w.aux_ready,w.aux_stream)!=cudaSuccess))return w.fault(4);
         size_t input_bytes=ip*jobs;
         if(delta){
             const int count=int(w.changed_indices.size());
@@ -428,18 +441,18 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
             // Transfer only the largest *used* DM input row, not 64-player padding.
             if(cudaMemcpy2DAsync(w.di.p,ib,pinned?static_cast<const void*>(host+in_at):inputs,pinned?ip:ib,ip,jobs,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
         }
-        if(cudaMemcpyAsync(w.ds.p,pinned?static_cast<const void*>(host+rng_at):states,sb,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
+        if(!overlap&&cudaMemcpyAsync(w.ds.p,pinned?static_cast<const void*>(host+rng_at):states,sb,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
         if(table_work){
-            const size_t table_cells=size_t(jobs)*scratch_stride;
             if(table_mask){
                 if(cudaMemcpyAsync(w.table_dirty_device.p,pinned?static_cast<const void*>(host+mask_at):w.table_dirty.data(),size_t(jobs),cudaMemcpyHostToDevice,s)!=cudaSuccess)
                     return w.fault(4);
                 input_bytes+=size_t(jobs);
             }
-            dm_probability_kernel<<<int((table_cells+127)/128),128,0,s>>>(w.di.p,jobs,w.dm_probabilities.p,scratch_stride,
+            dm_probability_kernel<<<dim3(unsigned((scratch_stride+127)/128),unsigned(jobs)),128,0,s>>>(w.di.p,jobs,w.dm_probabilities.p,scratch_stride,
                 table_mask?w.table_dirty_device.p:nullptr);
             if(cudaGetLastError()!=cudaSuccess)return w.fault(5);
         }
+        if(overlap&&cudaStreamWaitEvent(s,w.aux_ready,0)!=cudaSuccess)return w.fault(5);
         const int threads=w.launch_threads(jobs), blocks=(jobs+threads-1)/threads;
         if(face)face_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.face_bytes.p,w.dl.p,w.dnext.p);
         else dm_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.dm_counts.p,w.dl.p,w.dnext.p,w.dm_scratch.p,scratch_stride,w.dm_visited.p,(scratch_stride+63)/64,precompute?w.dm_probabilities.p:nullptr);

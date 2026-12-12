@@ -98,6 +98,23 @@ static func calculate(row: Dictionary, rounds: int) -> float:
 	total+=0.20*objective/(objective+0.12)
 	return snappedf(maxf(0.0,total),0.01)
 
+# Optional packed C++ arithmetic; old binaries and unsupported inputs use
+# the identical established rating function for every participant.
+static func calculate_board(board: Array,rounds: int) -> PackedFloat64Array:
+	var out:=PackedFloat64Array()
+	if rounds>0 and OS.get_environment("NR_ENABLE_NATIVE_BATCH_RATING")=="1" and ClassDB.class_exists(&"NRNativeCoreV1") and ClassDB.class_has_method(&"NRNativeCoreV1",&"compute"):
+		var packet:=PackedFloat64Array([rounds])
+		for key in ["kills","deaths","damage","kas","impact_points","team_points","objective_points"]:
+			for row in board: packet.append(float(row.get(key,0.0)))
+		var values: Variant=ClassDB.class_call_static(&"NRNativeCoreV1",&"compute",6,packet)
+		if values is PackedFloat64Array and values.size()==board.size():
+			var valid:=true
+			for value in values:
+				if not valid_number(value): valid=false
+			if valid: return values
+	for row in board: out.append(calculate(row,rounds))
+	return out
+
 # Invalid or future metadata is not evidence that a map used either formula.
 static func valid_number(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0

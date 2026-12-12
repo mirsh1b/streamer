@@ -744,7 +744,7 @@ static func _native_growth_values(data: Dictionary, keys: Array, broad: float, c
 	if not values is PackedFloat64Array or values.size()!=20: return PackedFloat64Array()
 	return values
 
-static func _player_growth(profile: Dictionary, data: Dictionary, source: String, keys: Array, broad: float, intensity: float = 1.0, activity_day: int = -2147483648, unit_scale: float = 1.0) -> float:
+static func _begin_growth(profile: Dictionary, data: Dictionary, source: String, keys: Array, broad: float, intensity: float = 1.0, activity_day: int = -2147483648, unit_scale: float = 1.0) -> Dictionary:
 	var ledger := progress_state(data,activity_day)
 	var used := float(ledger["used"])
 	var raw := float(SOURCE_UNITS.get(source, 0.0))*maxf(0.0,unit_scale)
@@ -767,7 +767,7 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 		ledger["counts"][source] = int(ledger["counts"].get(source, 0)) + 1
 	if credit <= 0.00001:
 		ledger["last"] = {"source":source,"units":0.0,"gain":0.0,"quality":0.0,"attributes":{}}
-		return 0.0
+		return {}
 	ledger["sources"][source] = float(ledger["sources"].get(source, 0.0)) + credit
 	if source not in MATCH_SOURCES:
 		ledger["counts"][source] = int(ledger["counts"].get(source, 0)) + 1
@@ -777,11 +777,24 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 	var quality := practice_quality(profile) * clampf(intensity, 0.65, 1.15)
 	var cap := age_ceiling(data)
 	var age_budget := AgeModel.growth_budget(data,MECHANICS+MENTAL)
-	var attrs: Dictionary = data["attributes"]
-	var gains := {}
-	var total := 0.0
 	var learning := prospect_growth(profile,int(ledger["day"]))
-	var native := _native_growth_values(data,keys,broad,cap,learning,credit,quality)
+	return {"data":data,"source":source,"keys":keys,"broad":broad,"cap":cap,"learning":learning,"credit":credit,"quality":quality,"ledger":ledger,"age_budget":age_budget}
+
+static func _finish_growth(profile: Dictionary,job: Dictionary,native: PackedFloat64Array) -> float:
+	if job.is_empty(): return 0.0
+	var data: Dictionary=job["data"]
+	var ledger: Dictionary=job["ledger"]
+	var source: String=job["source"]
+	var keys: Array=job["keys"]
+	var broad:=float(job["broad"])
+	var cap:=float(job["cap"])
+	var learning:=float(job["learning"])
+	var credit:=float(job["credit"])
+	var quality:=float(job["quality"])
+	var age_budget:=float(job["age_budget"])
+	var attrs: Dictionary=data["attributes"]
+	var gains: Dictionary={}
+	var total:=0.0
 	if not native.is_empty():
 		var ordered := MECHANICS + MENTAL
 		for i in range(ordered.size()):
@@ -825,6 +838,74 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 	profile["skill"] = overall(data)
 	record_history(profile)
 	return credit
+
+static func _player_growth(profile: Dictionary, data: Dictionary, source: String, keys: Array, broad: float, intensity: float = 1.0, activity_day: int = -2147483648, unit_scale: float = 1.0) -> float:
+	var job:=_begin_growth(profile,data,source,keys,broad,intensity,activity_day,unit_scale)
+	if job.is_empty(): return 0.0
+	return _finish_growth(profile,job,_native_growth_values(data,keys,broad,float(job["cap"]),float(job["learning"]),float(job["credit"]),float(job["quality"])))
+
+# Only detached, mutually independent NPC profiles may enter this routine.
+# Preparation and publication still use the original ledger/age cap methods.
+static func train_npc_batch(profiles: Array,roles: Array,intensities: Array,day: int) -> PackedFloat64Array:
+	var credits:=PackedFloat64Array()
+	credits.resize(profiles.size())
+	if profiles.size()!=roles.size() or profiles.size()!=intensities.size(): return PackedFloat64Array()
+	var jobs: Array=[]
+	var datas: Array=[]
+	var slots: Array[int]=[]
+	for i in range(profiles.size()):
+		var data:=ensure(profiles[i])
+		datas.append(data)
+		var job:=_begin_growth(profiles[i],data,"ROLE",ROLE_KEYS.get(roles[i],MENTAL),0.0,float(intensities[i]),day,30.0/90.0)
+		if not job.is_empty():
+			jobs.append(job)
+			slots.append(i)
+	var values:=PackedFloat64Array()
+	var n:=jobs.size()
+	if n>0 and native_growth_enabled and OS.get_environment("NR_ENABLE_NATIVE_BATCH_TRAINING")=="1":
+		var ordered:=MECHANICS+MENTAL
+		var packet:=PackedFloat64Array()
+		packet.resize(n*28)
+		for i in range(n):
+			var job: Dictionary=jobs[i]
+			var data: Dictionary=job["data"]
+			var mask:=0
+			for key in job["keys"]:
+				var index:=ordered.find(key)
+				if index>=0: mask|=1<<index
+			var params: Array=[MAX_OVR,job["learning"],job["credit"],job["quality"],PLAYER_GROWTH_MULTIPLIER,job["cap"],job["broad"],mask]
+			for k in range(8): packet[k*n+i]=float(params[k])
+			for k in range(10):
+				packet[(8+k)*n+i]=float(data["attributes"][ordered[k]])
+				packet[(18+k)*n+i]=attribute_limit(data,ordered[k])
+		var raw: Variant=ClassDB.class_call_static(&"NRNativeCoreV1",&"compute",7,packet)
+		if raw is PackedFloat64Array and raw.size()==n*20:
+			var valid:=true
+			for i in range(n):
+				var mask:=int(packet[7*n+i])
+				for k in range(10):
+					var old:=float(packet[(8+k)*n+i])
+					var ceiling:=minf(float(packet[(18+k)*n+i]),float(packet[5*n+i]))
+					var weight:=1.0 if (mask&(1<<k))!=0 else float(packet[6*n+i])
+					var from_value: float=raw[i*20+k*2]
+					var to_value: float=raw[i*20+k*2+1]
+					if not is_finite(from_value) or not is_finite(to_value):
+						valid=false
+					elif weight<=0.0:
+						if from_value!=-1.0 or to_value!=0.0: valid=false
+					elif from_value!=old or to_value<old or to_value>maxf(old,ceiling):
+						valid=false
+			if valid: values=raw
+	for i in range(n):
+		var slot:=slots[i]
+		var profile: Dictionary=profiles[slot]
+		var job: Dictionary=jobs[i]
+		var data: Dictionary=job["data"]
+		var native:=values.slice(i*20,i*20+20) if not values.is_empty() else _native_growth_values(data,job["keys"],float(job["broad"]),float(job["cap"]),float(job["learning"]),float(job["credit"]),float(job["quality"]))
+		credits[slot]=_finish_growth(profile,job,native)
+		if credits[slot]>0.0 and data.has("prospect_rust"): _recover_prospect_rust(profile,data,practice_quality(profile))
+	for i in range(profiles.size()): profiles[i]["skill"]=overall(datas[i])
+	return credits
 
 static func train(profile: Dictionary, focus: String, intensity: float = 1.0) -> bool:
 	if not FOCUS.has(focus):

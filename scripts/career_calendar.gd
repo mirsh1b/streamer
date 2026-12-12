@@ -348,7 +348,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		# callback. Advance its NPC population for every calendar caller,
 		# whether or not a human has an active session or the UI is on CYBERSHOKE.
 		var dm_started:=Time.get_ticks_usec()
-		var dm_occupied:=DM.advance(c,at,step,excluded)
+		var dm_occupied: Array=[]
+		if tree!=null: dm_occupied=await DM.advance_cooperative(c,at,step,excluded,tree)
+		else: dm_occupied=DM.advance(c,at,step,excluded)
 		if profile.has("dm_us"):
 			profile["dm_us"]=int(profile.get("dm_us",0))+Time.get_ticks_usec()-dm_started
 		var segment_excluded:=excluded.duplicate()

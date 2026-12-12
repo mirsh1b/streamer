@@ -312,12 +312,51 @@ bool growth(const double*p,int64_t n,PackedOutput&out){
         out.push_back(std::floor(value/0.001+0.5)*0.001);
     }return true;
 }
+// 6: Rating V2 in field-major FP64 layout. No RNG or mutable engine state.
+bool rating_batch(const double*p,int64_t n,PackedOutput&out){
+    if(n<8||(n-1)%7||!integer(p[0],1,1000000))return false;
+    const int64_t rows=(n-1)/7;const double r=p[0];const double* a=p+1;
+    if(!nr_cpu::bounded(a,static_cast<size_t>(n-1),1e9))return false;
+    for(int64_t i=0;i<rows;++i){
+        for(int k=0;k<7;++k)if(a[k*rows+i]<0)return false;
+        const double kpr=a[i]/r,dpr=a[rows+i]/r,adr=a[2*rows+i]/r;
+        const double kast=std::clamp(a[3*rows+i]/r,0.0,1.0),impact=a[4*rows+i]/r,team=a[5*rows+i]/r,objective=a[6*rows+i]/r;
+        double total=0.0;
+        total+=0.25*kpr/0.68;total+=0.20*adr/68.0;
+        total+=0.15*std::clamp(1.0-dpr,0.0,1.0)/0.32;
+        total+=0.10*kast/0.63;total+=0.15*impact/0.71;
+        total+=0.10*team/0.23;total+=0.20*objective/(objective+0.12);
+        out.push_back(std::floor(std::max(0.0,total)/0.01+0.5)*0.01);
+    }
+    return true;
+}
+// 7: Independent prepared attribute growth, field-major across profiles.
+// 8 parameter fields, 10 old-value fields, 10 ceiling fields. Return
+// the existing grow_attributes ABI per profile (old/new pairs).
+bool growth_batch(const double*p,int64_t n,PackedOutput&out){
+    if(n<28||n%28||!nr_cpu::bounded(p,static_cast<size_t>(n),1e9))return false;
+    const int64_t rows=n/28;
+    for(int64_t i=0;i<rows;++i){
+        auto v=[&](int k){return p[k*rows+i];};
+        if(v(0)<=0||v(1)<0||v(2)<0||v(3)<0||v(4)<0||!integer(v(7),0,1023))return false;
+        const int mask=int(v(7));
+        for(int k=0;k<10;++k){
+            const double old=v(8+k),ceiling=std::min(v(18+k),v(5)),weight=(mask&(1<<k))?1.0:v(6);
+            if(old<0||old>100||v(18+k)<1||v(18+k)>100)return false;
+            if(weight<=0){out.append({-1.0,0.0});continue;}
+            double speed=0.27*std::pow(std::clamp((v(0)-old)/65.0,0.0,1.0),0.75)+0.015;speed*=v(1);
+            const double proposed=old+speed*v(2)*weight*v(3)*v(4);
+            out.append({old,std::clamp(std::floor(proposed/0.001+0.5)*0.001,old,std::max(old,ceiling))});
+        }
+    }
+    return true;
+}
 void call_compute(void*,GDExtensionClassInstancePtr,const GDExtensionConstVariantPtr*args,GDExtensionInt argc,GDExtensionVariantPtr ret,GDExtensionCallError*error){
     error->error=GDEXTENSION_CALL_OK;Value result(F64);
     auto finish=[&](){destroy(ret);from_type(F64)(ret,result.ptr());};
     if(argc!=2||type(args[0])!=INT||type(args[1])!=F64){finish();return;}
     int64_t op=0;to_type(INT)(&op,const_cast<void*>(args[0]));Value data(F64,args[1]);auto n=size(data.ptr());
-    if(n<=0||n>1000000||op<0||op>5){finish();return;}
+    if(n<=0||n>1000000||op<0||op>7){finish();return;}
     // Validate shape before allocating. Every valid operation has an exact
     // result length; allocate once and write the final packed array in place.
     int64_t capacity=0;
@@ -328,6 +367,8 @@ void call_compute(void*,GDExtensionClassInstancePtr,const GDExtensionConstVarian
         case 3: if(n>=29&&n%29==0)capacity=n/29;break;
         case 4: if(n>=6&&n%6==0)capacity=(n/6)*10;break;
         case 5: if(n>=8&&(n-5)%3==0)capacity=(n-5)/3;break;
+        case 6: if(n>=8&&(n-1)%7==0)capacity=(n-1)/7;break;
+        case 7: if(n>=28&&n%28==0)capacity=(n/28)*20;break;
         default: break;
     }
     if(capacity<=0){finish();return;}
@@ -337,7 +378,7 @@ void call_compute(void*,GDExtensionClassInstancePtr,const GDExtensionConstVarian
     double* dest=f_write(result.ptr(),0);
     if(!p||!dest){reject();return;}
     PackedOutput out{dest,static_cast<size_t>(capacity)};
-    bool ok=op==0?balance(p,n,out):op==1?ranked(p,n,out):op==2?motivation(p,n,out):op==3?powers(p,n,out):op==4?daily_profile(p,n,out):growth(p,n,out);
+    bool ok=op==0?balance(p,n,out):op==1?ranked(p,n,out):op==2?motivation(p,n,out):op==3?powers(p,n,out):op==4?daily_profile(p,n,out):op==5?growth(p,n,out):op==6?rating_batch(p,n,out):growth_batch(p,n,out);
     if(!ok||!out.complete()){reject();return;}
     finish();
 }
