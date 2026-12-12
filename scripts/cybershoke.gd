@@ -1449,26 +1449,37 @@ static func _reset_sample(p: Dictionary) -> void:
 # native paths retain their existing sequential execution.
 # Freeze only independent full original slices. No connected human,
 # aliases, overlapping physical owners or partial sample boundaries.
-static func _prepare_independent_dm_wave(c: Dictionary,s: Dictionary,stop: int) -> Dictionary:
+static func _prepare_independent_dm_wave(c: Dictionary,s: Dictionary,stop: int,flexible: bool=false) -> Dictionary:
 	var seen: Dictionary={}
 	var durations: Array[int]=[]
+	var eligible: Array[bool]=[]
 	var players: Array=c.get("faceit_players",[])
 	for index in range(MAPS.size()):
 		var server: Dictionary=s["servers"][index]
 		var duration := clampi(stop-int(server["last"]),0,WINDOW)
 		var rows: Array=server["rows"]
-		if duration<=0 or rows.size()<6: return {}
+		if not flexible and (duration<=0 or rows.size()<6): return {}
+		var single_slice:=duration>0 and rows.size()>=2
 		for row in rows:
 			if not row is Dictionary: return {}
 			var id:=str(row.get("id",""))
 			var slot:=int(row.get("slot",-1))
 			if not id.begins_with("npc_") or id.begins_with("npc_alt_") or seen.has(id) or slot<0 or slot>=players.size() or str(players[slot].get("id",""))!=id: return {}
-			if WINDOW-clampi(int(row.get("sample_minutes",0)),0,WINDOW-1)<duration: return {}
+			if rows.size()>=6 and WINDOW-clampi(int(row.get("sample_minutes",0)),0,WINDOW-1)<duration:
+				if not flexible: return {}
+				single_slice=false
 			seen[id]=true
 		durations.append(duration)
+		eligible.append(single_slice)
+	# Validate every participant before preparing any mutable profile input.
+	# A split/empty server cannot disqualify an unrelated populated server.
+	if not eligible.has(true): return {}
 	var prepared: Array[Dictionary]=[]
 	var packets: Array[Dictionary]=[]
 	for index in range(MAPS.size()):
+		if not eligible[index]:
+			prepared.append({})
+			continue
 		var job := _prepare_slice_combat(c,index,durations[index],stop,s,true)
 		prepared.append(job)
 		packets.append(job["packet"])
@@ -1478,8 +1489,13 @@ static func _publish_independent_dm_wave(c: Dictionary,s: Dictionary,stop: int,w
 	var durations: Array=wave["durations"]
 	var prepared: Array=wave["prepared"]
 	for index in range(MAPS.size()):
-		_commit_slice_combat(c,index,durations[index],stop,s,prepared[index],true)
+		if prepared[index].is_empty():
+			# Preserve the original split logic for ineligible server windows.
+			_simulate(c,index,durations[index],stop,s)
+		else:
+			_commit_slice_combat(c,index,durations[index],stop,s,prepared[index],true)
 		s["servers"][index]["last"]=stop
+
 
 static func _generation_dm_wave(c: Dictionary,s: Dictionary,stop: int) -> bool:
 	if not bool(c.get("_world_generation_active",false)) or not Scheduler.generation_coordinator() or Scheduler.capacity(true)<2 or not s["session"].is_empty() or (CombatKernel.native_dm_enabled and not CombatKernel.cuda_wave_enabled()): return false
@@ -1524,7 +1540,7 @@ static func advance(c: Dictionary,start: int,minutes: int,excluded: Array = []) 
 # Native/CUDA remains opt-in; callers without a calendar boundary stay synchronous.
 static func _cooperative_dm_wave(c: Dictionary,s: Dictionary,stop: int,tree: SceneTree) -> bool:
 	if Scheduler.capacity()<2 or not s["session"].is_empty() or (CombatKernel.native_dm_enabled and not CombatKernel.cuda_wave_enabled()): return false
-	var wave:=_prepare_independent_dm_wave(c,s,stop)
+	var wave:=_prepare_independent_dm_wave(c,s,stop,not CombatKernel.native_dm_enabled)
 	if wave.is_empty(): return false
 	var packets: Array=wave["packets"]
 	var contexts: Array=[]

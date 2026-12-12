@@ -180,6 +180,7 @@ func begin_segment_round(career: Dictionary,start: int,minutes: int) -> void:
 		seen[id]=true
 	var selected: Dictionary={}
 	var engines: Array=[]
+	var capture_started:=Time.get_ticks_usec()
 	for room in rooms:
 		var id:=str(room["id"])
 		if not simulators.has(id): continue
@@ -189,6 +190,9 @@ func begin_segment_round(career: Dictionary,start: int,minutes: int) -> void:
 		_round_views[id]={"result":_snapshot_result(id,sim.result),"starts_ct":sim.starts_ct}
 		selected[id]={"room":room,"engine":sim,"rounds":before}
 		engines.append(sim)
+		# Do not move an unbounded UI snapshot allocation to the beginning
+		# of the frame. Remaining rooms follow ordinary cooperative dispatch.
+		if Time.get_ticks_usec()-capture_started>=4000: break
 	if engines.is_empty(): return
 	var workers:=Scheduler.worker_budget(OS.get_processor_count(),engines.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),round_worker_limit)
 	var play:=func(index: int):
@@ -201,7 +205,7 @@ func begin_segment_round(career: Dictionary,start: int,minutes: int) -> void:
 
 # The cache is disposable; a rejected early result is replayed from the
 # unchanged persisted round count, never applied twice.
-func _validate_early_round(early: Dictionary,s: Dictionary,start: int,minutes: int) -> Dictionary:
+func _validate_early_round(early: Dictionary,s: Dictionary,start: int,minutes: int,reuse: bool) -> Dictionary:
 	if early.is_empty(): return {}
 	var selected: Dictionary=early["rooms"]
 	var valid: Dictionary={}
@@ -211,7 +215,7 @@ func _validate_early_round(early: Dictionary,s: Dictionary,start: int,minutes: i
 		var id:=str(room["id"])
 		if active_by_id.has(id): duplicate=true
 		active_by_id[id]=room
-	var boundary_ok:=not duplicate and int(early["start"])==start and int(early["carry"])==int(s["carry"]) and int(s["carry"])+minutes>=ROUND_MINUTES
+	var boundary_ok:=reuse and not duplicate and int(early["start"])==start and int(early["carry"])==int(s["carry"]) and int(s["carry"])+minutes>=ROUND_MINUTES
 	for id in selected:
 		var row: Dictionary=selected[id]
 		var room: Dictionary=active_by_id.get(id,{})
@@ -769,7 +773,7 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 		await ensure(career, floori(float(start) / 1440.0) + 1, floori(float(start % 1440) / 60.0), excluded,start%1440,tree)
 	else:
 		ensure(career, floori(float(start) / 1440.0) + 1, floori(float(start % 1440) / 60.0), excluded,start%1440)
-	var already_played:=_validate_early_round(early,s,start,minutes)
+	var already_played:=_validate_early_round(early,s,start,minutes,tree!=null and parallel_rounds)
 	var slice_started := Time.get_ticks_usec()
 	while elapsed < maxi(0, minutes):
 		var step := mini(minutes - elapsed, ROUND_MINUTES - int(s["carry"]))

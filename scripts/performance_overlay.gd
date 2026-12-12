@@ -109,6 +109,7 @@ func _build() -> void:
 	_add_metric(body, "ПИК КАДРА", "2 сек.", AMBER, false)
 	_add_metric(body, "ПОТОКИ", "пул", CYAN, false)
 	_add_metric(body, "ОЧЕРЕДЬ", "задачи", CYAN, false)
+	_add_metric(body, "СИСТЕМЫ", "в работе", CYAN, false)
 	_add_metric(body, "УЗЛЫ", "сцена", CYAN, false)
 	_add_metric(body, "РЕСУРСЫ", "", CYAN, false)
 	_add_metric(body, "СИРОТЫ", "вне дерева", AMBER, false)
@@ -174,8 +175,11 @@ func _process(delta: float) -> void:
 		# counter above remains the authority for actual system load.
 		var details: PackedStringArray=[]
 		var assigned: Dictionary=compute.get("workers_by_job",{})
-		for job in assigned: details.append("%s: %d"%[str(job),int(assigned[job])])
-		values["ПОТОКИ"].tooltip_text="\n".join(details)
+		for job in assigned:
+			var name:=str(job)
+			var short_name:="LIVE" if name.contains("LIVE") else "DM" if name.contains("DM ") else "AIM" if name.contains("AIM") else "ЭКО" if name.contains("economy") else "ТРЕН" if name.contains("training") else "МАТЧИ"
+			if not short_name in details: details.append(short_name)
+		values["СИСТЕМЫ"].text=" · ".join(details) if not details.is_empty() else "—"
 	if not probe.is_empty():
 		probe_age += delta
 		_poll_probe()

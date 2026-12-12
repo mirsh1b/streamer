@@ -205,13 +205,18 @@ static func generation_metrics() -> Dictionary:
 static func metrics() -> Dictionary:
 	_mutex.lock()
 	var used := 0
-	for ticket in _running: used+=int(ticket["workers"])
+	var assigned := 0
 	var queued_jobs := 0
+	var active_groups := 0
 	var by_system: Dictionary={}
 	for flight in _running:
+		assigned+=int(flight["workers"])
+		if WorkerThreadPool.is_group_task_completed(int(flight["task"])): continue
+		used+=int(flight["workers"])
+		active_groups+=1
 		var name:=str(flight["ticket"]["label"])
 		by_system[name]=int(by_system.get(name,0))+int(flight["workers"])
 	for ticket in _pending: queued_jobs+=int(ticket["count"])-int(ticket["next"])
-	var result := {"capacity":capacity(),"active_workers":used,"queued_groups":_pending.size(),"running_groups":_running.size(),"queued_jobs":queued_jobs,"peak_workers":_peak_workers,"completed_jobs":_completed,"workers_by_job":by_system}
+	var result := {"capacity":capacity(),"active_workers":used,"assigned_workers":assigned,"queued_groups":_pending.size(),"running_groups":_running.size(),"active_groups":active_groups,"queued_jobs":queued_jobs,"peak_workers":_peak_workers,"completed_jobs":_completed,"workers_by_job":by_system}
 	_mutex.unlock()
 	return result
