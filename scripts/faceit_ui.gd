@@ -25,7 +25,6 @@ const AwardsUI = preload("res://scripts/awards_ui.gd")
 const FaceitSeasonUI = preload("res://scripts/faceit_season_ui.gd")
 
 const ProfileLayout = preload("res://scripts/profile_layout.gd")
-const OccupationActivity = preload("res://scripts/npc_activity.gd")
 const ModeStatsUI = preload("res://scripts/profile_mode_stats_ui.gd")
 const ChronicleUI = preload("res://scripts/npc_career_history_ui.gd")
 const Portal = preload("res://scripts/faceit_portal.gd")
@@ -718,10 +717,6 @@ static func presence_color(status: String) -> Color:
 
 static func presence_text(ui, id: String, status: String) -> String:
 	var shown := Rules.public_presence(ui.career,id,status)
-	if shown=="AT WORK" and not id.begins_with("npc_alt_"):
-		var occupation:=OccupationActivity.dota_occupation(Rules.contact_profile(ui.career,id))
-		if occupation=="DOTA_PRO": return "Занят Dota 2" if ui.ui_language=="ru" else "Busy with Dota 2"
-		if occupation=="DOTA_STREAMER": return "Работа над Dota 2 контентом" if ui.ui_language=="ru" else "Working on Dota 2 content"
 	var detail := Rules.public_presence_detail(ui.career,id,shown)
 	return ui._t(shown)+(" · "+detail if not detail.is_empty() else "")
 
@@ -1091,14 +1086,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	identity.add_child(nick)
 	var show_person: bool=load("res://scripts/link_faceit_connections.gd").person_fields_visible(ui.career,p)
-	if show_person:
-		AgeUI.chip(identity,p,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"))
-		var occupation:=OccupationActivity.dota_occupation_label(p,ui.ui_language=="ru")
-		if not occupation.is_empty():
-			var job:=_link_label(occupation,13,Color("#d0a2ff"))
-			job.name="ContactDotaOccupation"
-			job.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-			identity.add_child(job)
+	if show_person: AgeUI.chip(identity,p,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"))
 	var status := str(contact["status"])
 	var current_teammate := World.current_team_friend_ids(ui.career,"you").has(id)
 	var social_state: Dictionary = Rules.social(ui.career)

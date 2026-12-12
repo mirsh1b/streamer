@@ -1,7 +1,6 @@
 extends RefCounted
 
 const ProfileFinish = preload("res://scripts/faceit_profile_finish.gd")
-const OccupationActivity = preload("res://scripts/npc_activity.gd")
 const ProfileHUD = preload("res://scripts/faceit_profile_hud.gd")
 const MatchmakingDesign = preload("res://scripts/faceit_matchmaking_design.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
@@ -599,13 +598,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	var rank_line := line(ui,identity_meta,"LVL %d · EU %s" % [LevelBadge.level(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],14,ORANGE,true)
 	rank_line.autowrap_mode=TextServer.AUTOWRAP_OFF
 	rank_line.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
-	if person_visible:
-		AgeUI.chip(identity_meta,profile,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"),13)
-		var occupation:=OccupationActivity.dota_occupation_label(profile,ui.ui_language=="ru")
-		if not occupation.is_empty():
-			var job:=line(ui,identity_meta,occupation,13,Color("#db91ff"),true)
-			job.name="FaceitDotaOccupation"
-			job.tooltip_text="Профессия персонажа вне CS2; не даёт бонусов в матче." if ui.ui_language=="ru" else "Career outside CS2; no match advantage."
+	if person_visible: AgeUI.chip(identity_meta,profile,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"),13)
 	if person_visible and Special.is_identity(str(profile["id"])):
 		var signature := line(ui,identity_meta,"♛ "+Special.profile_status(profile,int(ui.career.get("day",1)),ui.ui_language),12,Color("#e6bc7c"),true)
 		signature.name="EvilArthasStatus"

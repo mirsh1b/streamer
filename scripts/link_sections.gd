@@ -2,7 +2,7 @@ extends RefCounted
 const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const DisclosureMemory = preload("res://scripts/identity_disclosure_memory.gd")
 const LinkIdentity = preload("res://scripts/identity_link.gd")
-const OccupationActivity = preload("res://scripts/npc_activity.gd")
+const Occupations = preload("res://scripts/link_occupations.gd")
 
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -600,6 +600,39 @@ static func _identity_card(parent: Control,accent: Color,ratio: float=1.0) -> VB
 	frame.add_theme_stylebox_override("panel",skin)
 	return body
 
+# Profession is attached to the public LINK person, never a FACEIT account.
+static func _occupation_card(ui,parent: Control,person: Dictionary,club: String) -> void:
+	var ru: bool=ui.ui_language=="ru"
+	var occupation:=Occupations.describe(person,ru,club)
+	if occupation.is_empty(): return
+	var accent: Color=occupation["accent"]
+	var card:=_identity_card(parent,accent)
+	var frame:=card.get_parent() as PanelContainer
+	frame.name="LinkOccupationCard"
+	var skin:=style(Color("#141d31").lerp(accent,0.055),accent.darkened(0.48))
+	skin.border_width_top=2
+	skin.content_margin_left=10
+	skin.content_margin_right=10
+	skin.content_margin_top=10
+	skin.content_margin_bottom=10
+	frame.add_theme_stylebox_override("panel",skin)
+	var row:=_responsive_columns(ui,card,850.0,12)
+	var image:=Art.view(Occupations.artwork(str(occupation["kind"]),int(occupation["variant"])),Vector2(208,117))
+	image.name="LinkOccupationArtwork"
+	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	row.add_child(image)
+	var copy:=VBoxContainer.new()
+	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	copy.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	copy.add_theme_constant_override("separation",5)
+	row.add_child(copy)
+	label(copy,"LINK  /  ПРОФЕССИЯ И ЗАНЯТОСТЬ" if ru else "LINK  /  OCCUPATION & DAILY LIFE",11,accent,true)
+	var job:=label(copy,str(occupation["title"]),20,INK,true)
+	job.name="LinkPublicOccupation"
+	job.tooltip_text="Отдельно от игровой роли и рейтинга CS2." if ru else "Separate from CS2 role and rating."
+	label(copy,str(occupation["description"]),13,MUTED)
+
 # Platform cards have their own surface, masthead and action treatment.
 static func _platform_card(parent: Control,site: String,title: String,subtitle: String,accent: Color,bg: Color) -> VBoxContainer:
 	var body := panel(parent,bg)
@@ -1027,17 +1060,9 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	age_value.mouse_filter=Control.MOUSE_FILTER_PASS
 	var role:=str(person.get("role",""))
 	if not role in RoleUI.ROLES: role=str(person.get("preferred_role",""))
-	var occupation:=OccupationActivity.dota_occupation_label(person,language=="ru")
-	var role_value:=_identity_metric(facts,("РОЛЬ CS2" if language=="ru" else "CS2 ROLE") if not occupation.is_empty() else "РОЛЬ",RoleUI.title(role,language=="ru") if role in RoleUI.ROLES else "—",RoleUI.ink(role))
+	var role_value:=_identity_metric(facts,"РОЛЬ CS2" if language=="ru" else "CS2 ROLE",RoleUI.title(role,language=="ru") if role in RoleUI.ROLES else "—",RoleUI.ink(role))
 	role_value.name="LinkPublicRole"
-	if not occupation.is_empty():
-		var job_card:=_identity_card(hero,Color("#bc91f5"))
-		var career_caption:="ПРОФЕССИЯ" if club.is_empty() else "КАРЬЕРА ВНЕ CS2"
-		if language!="ru": career_caption="OCCUPATION" if club.is_empty() else "CAREER OUTSIDE CS2"
-		label(job_card,career_caption,11,MUTED)
-		var job:=label(job_card,occupation,18,Color("#d0a2ff"),true)
-		job.name="LinkPublicOccupation"
-		job.tooltip_text="Отдельно от игровой роли и рейтинга CS2." if language=="ru" else "Separate from CS2 role and rating."
+	_occupation_card(ui,hero,person,club)
 	_identity_highlights(ui,hero,id)
 	_disclosure_card(ui,parent,id,nickname)
 	var remembered_disclosures := DisclosureMemory.history(ui.career,"you",id)
