@@ -9,6 +9,14 @@ const FEEDBACK := &"_nr_motion_feedback"
 static func enabled(root: Node) -> bool:
 	return is_instance_valid(root) and root.get("animate_pages")==true
 
+# Locally rebuilt widgets can inherit the root's animation preference without
+# holding a reference to the game controller.
+static func enabled_in_tree(node: Node) -> bool:
+	while is_instance_valid(node):
+		if enabled(node): return true
+		node=node.get_parent()
+	return false
+
 static func reset(control: Control) -> void:
 	if not is_instance_valid(control) or not control.has_meta(REVEAL): return
 	var old: Tween = control.get_meta(REVEAL)
@@ -51,7 +59,11 @@ static func watch_window(window: Window, root: Node) -> void:
 	if window.has_meta(&"_nr_motion_window"): return
 	window.set_meta(&"_nr_motion_window",true)
 	window.visibility_changed.connect(func():
-		if window.visible: _reveal_window(window,root))
+		if window.visible:
+			_reveal_window(window,root)
+		else:
+			for child in window.get_children():
+				if child is Control: reset(child))
 	if window.visible: _reveal_window(window,root)
 
 static func _reveal_window(window: Window, root: Node) -> void:
@@ -64,6 +76,9 @@ static func _reveal_window(window: Window, root: Node) -> void:
 # layout scaling and no mutation of theme resources or click handling.
 static func feedback(button: Button, target: Color, duration: float = 0.075) -> void:
 	if not is_instance_valid(button) or not button.is_inside_tree(): return
+	if not button.is_visible_in_tree():
+		clear_feedback(button)
+		return
 	if button.has_meta(FEEDBACK):
 		var old: Tween = button.get_meta(FEEDBACK)
 		if old!=null and old.is_valid(): old.kill()
@@ -72,7 +87,7 @@ static func feedback(button: Button, target: Color, duration: float = 0.075) -> 
 	if button.self_modulate==target:
 		if target==Color.WHITE and button.has_meta(FEEDBACK): button.remove_meta(FEEDBACK)
 		return
-	var tween := button.create_tween().set_ignore_time_scale(true)
+	var tween := button.create_tween().set_ignore_time_scale(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	button.set_meta(FEEDBACK,tween)
 	tween.tween_property(button,"self_modulate",target,duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if target==Color.WHITE:

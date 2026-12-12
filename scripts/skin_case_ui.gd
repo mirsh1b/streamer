@@ -6,6 +6,7 @@ const Catalog = preload("res://scripts/skin_catalog.gd")
 const CATALOG_PAGE_SIZE := 24
 const CATALOG_MIN_WIDTH := 132
 const SharedUI = preload("res://scripts/interface_ui.gd")
+const Motion = preload("res://scripts/ui_motion.gd")
 const ACCENT := Color("#b9f447")
 var host
 var page_ui
@@ -252,12 +253,14 @@ func _target() -> float:
 
 func _select(index: int) -> void:
 	if busy: return
+	var changed := choice!=index
 	choice=index
 	picker.select(index)
 	_update()
 	if last.is_empty(): _idle_reel()
 	catalog_page=0
 	_refresh_catalog()
+	if changed and Motion.enabled(host): Motion.reveal(catalog_grid,0.12,0.86)
 
 func _update() -> void:
 	var s: Dictionary=host.career.get("skin_market",{})
@@ -491,15 +494,9 @@ func _build_catalog() -> void:
 	catalog_top_next=Button.new()
 	catalog_top_next.text="Далее ›"
 	top_nav.add_child(catalog_top_next)
-	catalog_top_previous.pressed.connect(func():
-		catalog_page-=1
-		_render_catalog())
-	catalog_top_next.pressed.connect(func():
-		catalog_page+=1
-		_render_catalog())
-	catalog_page_jump.item_selected.connect(func(index: int):
-		catalog_page=index
-		_render_catalog())
+	catalog_top_previous.pressed.connect(func(): _select_catalog_page(catalog_page-1))
+	catalog_top_next.pressed.connect(func(): _select_catalog_page(catalog_page+1))
+	catalog_page_jump.item_selected.connect(_select_catalog_page)
 	catalog_grid=GridContainer.new()
 	catalog_grid.name="SkinCaseCatalogGrid"
 	catalog_grid.columns=3
@@ -524,18 +521,21 @@ func _build_catalog() -> void:
 	catalog_next.text="›"
 	catalog_next.custom_minimum_size=Vector2(48,34)
 	nav.add_child(catalog_next)
-	catalog_previous.pressed.connect(func():
-		catalog_page-=1
-		_render_catalog())
-	catalog_next.pressed.connect(func():
-		catalog_page+=1
-		_render_catalog())
+	catalog_previous.pressed.connect(func(): _select_catalog_page(catalog_page-1))
+	catalog_next.pressed.connect(func(): _select_catalog_page(catalog_page+1))
 	catalog_search.text_changed.connect(func(_value: String): _catalog_filter_changed())
 	for option in [catalog_scope,catalog_rarity,catalog_weapon,catalog_sort]:
 		option.item_selected.connect(func(_index: int): _catalog_filter_changed())
 	resized.connect(_fit_catalog,CONNECT_DEFERRED)
 	if is_instance_valid(page_ui.catalogue_scroll):
 		page_ui.catalogue_scroll.resized.connect(_fit_catalog,CONNECT_DEFERRED)
+
+func _select_catalog_page(index: int) -> void:
+	var target := clampi(index,0,maxi(0,ceili(float(catalog_ids.size())/CATALOG_PAGE_SIZE)-1))
+	if target==catalog_page: return
+	catalog_page=target
+	_render_catalog()
+	if Motion.enabled(host): Motion.reveal(catalog_grid,0.11,0.88)
 
 func _catalog_filter_changed() -> void:
 	catalog_page=0
@@ -558,8 +558,9 @@ func _refresh_catalog() -> void:
 		if not needle.is_empty() and not search.contains(needle): continue
 		catalog_ids.append(id)
 	var quotes: Dictionary={}
-	for id in catalog_ids: quotes[id]=Market.price(host.career,id)
 	var mode := catalog_sort.selected
+	if mode!=2:
+		for id in catalog_ids: quotes[id]=Market.price(host.career,id)
 	catalog_ids.sort_custom(func(a: String,b: String):
 		if mode==2:
 			var first := str(Market.item(a).get("name",""))
@@ -598,9 +599,10 @@ func _render_catalog() -> void:
 	catalog_next.disabled=catalog_page>=pages-1
 	catalog_top_previous.disabled=catalog_previous.disabled
 	catalog_top_next.disabled=catalog_next.disabled
-	catalog_page_jump.clear()
-	for i in range(pages):
-		catalog_page_jump.add_item("Страница %d из %d"%[i+1,pages])
+	if catalog_page_jump.item_count!=pages:
+		catalog_page_jump.clear()
+		for i in range(pages):
+			catalog_page_jump.add_item("Страница %d из %d"%[i+1,pages])
 	catalog_page_jump.select(catalog_page)
 	catalog_page_jump.disabled=pages<=1
 	page_ui.set_meta("skin_case_catalog_state",{"choice":choice,"page":catalog_page,"query":catalog_search.text,"scope":catalog_scope.selected,"rarity":catalog_rarity.selected,"sort":catalog_sort.selected,"weapon":catalog_weapon.selected})

@@ -1104,7 +1104,11 @@ func _update(force: bool = false) -> void:
 		for id in visible_order:
 			if existing.has(id):
 				var retained: HBoxContainer=existing[id]
-				tabs.move_child(retained,visible_order.find(id))
+				var order_index := visible_order.find(id)
+				if retained.get_index()!=order_index: tabs.move_child(retained,order_index)
+				var paint_key := [site==id,state["pinned"].has(id),tab_width(str(id))]
+				if not force and retained.get_meta("browser_paint_key",[])==paint_key: continue
+				retained.set_meta("browser_paint_key",paint_key)
 				var retained_button := retained.get_node_or_null("BrowserTab_"+str(id)) as Button
 				var retained_close := retained.get_node_or_null("BrowserClose_"+str(id)) as Button
 				var retained_accent := SiteArt.accent(str(id))
@@ -1124,6 +1128,7 @@ func _update(force: bool = false) -> void:
 			var tab_row := HBoxContainer.new()
 			tab_row.name = "BrowserTabRow_"+str(id)
 			tab_row.set_meta("browser_site",str(id))
+			tab_row.set_meta("browser_paint_key",[site==id,state["pinned"].has(id),tab_width(str(id))])
 			tab_row.add_theme_constant_override("separation",0)
 			tabs.add_child(tab_row)
 			tabs.move_child(tab_row,visible_order.find(id))

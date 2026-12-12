@@ -1,4 +1,5 @@
 extends Control
+const Motion = preload("res://scripts/ui_motion.gd")
 
 # A bounded-width table with repeated identity columns on every page.
 # Retain the original controls and signals; only their visibility changes.
@@ -89,26 +90,45 @@ func _select(index: int) -> void:
 	# Hidden controls may change without emitting minimum_size_changed.
 	# Recompute the table before showing a different group of columns.
 	# Apply the requested page as part of the reflow, not the old page first.
-	if _rebuild(maxi(0,index)): return
-	# Preserve programmatic navigation while hidden or outside the scene tree.
-	_busy = true
-	_apply(clampi(index,0,pages.size()-1))
-	_busy = false
+	var previous := page
+	if not _rebuild(maxi(0,index)):
+		# Preserve programmatic navigation while hidden or outside the scene tree.
+		_busy = true
+		_apply(clampi(index,0,pages.size()-1))
+		_busy = false
+	if page!=previous and Motion.enabled_in_tree(self): Motion.reveal(grid,0.11,0.88)
 
 func _apply(index: int) -> void:
 	page = index
 	var shown: Array = pages[page]
-	grid.columns = shown.size()
+	var changed := grid.columns!=shown.size()
+	if changed: grid.columns = shown.size()
 	var cells := grid.get_children()
 	for i in range(cells.size()):
-		if cells[i] is Control: cells[i].visible = i%column_count in shown
-	nav.visible = pages.size()>1
-	counter.text = "%d / %d" % [page+1,pages.size()]
+		if cells[i] is Control:
+			var visible_cell := i%column_count in shown
+			if cells[i].visible!=visible_cell:
+				cells[i].visible=visible_cell
+				changed=true
+	var show_nav := pages.size()>1
+	if nav.visible!=show_nav:
+		nav.visible=show_nav
+		changed=true
+	var caption := "%d / %d" % [page+1,pages.size()]
+	if counter.text!=caption:
+		counter.text=caption
+		changed=true
 	prev.disabled = page==0
 	next.disabled = page==pages.size()-1
-	layout.size.x = size.x
-	layout.size.y = layout.get_combined_minimum_size().y
-	custom_minimum_size.y = layout.get_combined_minimum_size().y
+	var height := layout.get_combined_minimum_size().y
+	if not is_equal_approx(layout.size.x,size.x) or not is_equal_approx(layout.size.y,height):
+		layout.size=Vector2(size.x,height)
+		changed=true
+	if not is_equal_approx(custom_minimum_size.y,height):
+		custom_minimum_size.y=height
+		changed=true
+	# Unchanged deferred reflows must not enqueue another entire scroll layout.
+	if not changed: return
 	layout.queue_sort()
 	var ancestor := get_parent()
 	while ancestor!=null and not ancestor is ScrollContainer:

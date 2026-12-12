@@ -726,10 +726,20 @@ func _motion_route(page_id: String) -> Array:
 	var route: Array = [page_id,faceit_workspace]
 	match page_id:
 		"FACEIT": route.append_array([faceit_tab,room_open,faceit_login_required])
-		"PROFILE": route.append_array([profile_id,profile_tab,get_meta("ProfileFACEITView",0)])
+		"PROFILE":
+			route.append_array([profile_id,profile_tab])
+			if profile_tab=="FACEIT": route.append(get_meta("ProfileFACEITView",0))
+			elif profile_tab=="MODES": route.append(get_meta("ProfileModes",0))
 		"AIM": route.append_array([aim_tab,get_meta("aim_platform_profile","you"),aim_cup_id])
 		"CYBERSHOKE": route.append_array([dm_tab,get_meta("dm_platform_profile","you")])
-		"SOCIAL": route.append_array([social_tab,link_dm_peer,get_meta("link_public_identity","you"),social_contact_id])
+		"SOCIAL":
+			route.append(social_tab)
+			match social_tab:
+				"LINK_DM": route.append(link_dm_peer)
+				"LINK_PROFILE": route.append(get_meta("link_public_identity","you"))
+				"GROUPS": route.append(get_meta("LinkGroupRoom","elo:2000"))
+				_: route.append(social_contact_id)
+		"INBOX": route.append_array([mail_filter,mail_selected,mail_page])
 		"CLUBS": route.append(get_meta("club_focus_tag",""))
 		"CS_UPDATES": route.append_array([cs_update_tab,cs_update_serial])
 		"LIVE": route.append(live_watch)
