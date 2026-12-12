@@ -28,6 +28,11 @@ var count_label: Label
 var hint: Label
 var draft: Label
 var commit: Button
+var variant_row: HBoxContainer
+var variant_count: Label
+var variant_prev: Button
+var variant_next: Button
+var variant_index := 0
 var card_scroll: ScrollContainer
 var _cards: Array[Button] = []
 var _category_buttons: Array[Button] = []
@@ -113,12 +118,12 @@ func _ready() -> void:
 	shell.shadow_offset=Vector2(0,8)
 	shell.border_width_top=3
 	_panel.add_theme_stylebox_override("panel",shell)
-	var root:=_v(_panel,12)
+	var root:=_v(_panel,8)
 	var top:=_h(root,12)
 	var headings:=_v(top,2)
 	headings.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	_label(headings,("LINK" if link_mode else "FACEIT")+"  /  СОЦИАЛЬНЫЕ ДЕЙСТВИЯ",13,_accent(),true)
-	_label(headings,"О чём поговорим?",38,FG,true)
+	_label(headings,"О чём поговорим?",30,FG,true)
 	var close:=Button.new()
 	close.text="×"
 	_style(close)
@@ -152,7 +157,7 @@ func _ready() -> void:
 	var mid:=_h(root,16)
 	mid.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	var side:=_v(mid,5)
-	side.custom_minimum_size.x=300
+	side.custom_minimum_size.x=250
 	_label(side,"КАТЕГОРИИ",14,SUB,true)
 	var side_scroll:=ScrollContainer.new()
 	side_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -175,7 +180,7 @@ func _ready() -> void:
 	hint=_label(right,"",15,SUB)
 	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	search=LineEdit.new()
-	search.placeholder_text="Поиск по всем репликам…"
+	search.placeholder_text="Поиск тем и формулировок…"
 	search.custom_minimum_size.y=38
 	search.add_theme_font_size_override("font_size",16)
 	search.add_theme_stylebox_override("normal",_skin(Color("#141414"),Color("#393939"),10,6))
@@ -183,6 +188,7 @@ func _ready() -> void:
 	right.add_child(search)
 	search.text_changed.connect(func(_value: String):
 		selected={}
+		variant_index=0
 		_rebuild_cards()
 		_refresh_draft())
 	card_scroll=ScrollContainer.new()
@@ -192,7 +198,7 @@ func _ready() -> void:
 	grid=GridContainer.new()
 	grid.columns=2
 	grid.add_theme_constant_override("h_separation",8)
-	grid.add_theme_constant_override("v_separation",8)
+	grid.add_theme_constant_override("v_separation",5)
 	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	card_scroll.add_child(grid)
 	var footer:=PanelContainer.new()
@@ -204,7 +210,24 @@ func _ready() -> void:
 	_label(col,"ЧЕРНОВИК РЕПЛИКИ",13,_accent(),true)
 	draft=_label(col,"Выбери тему общения",19,FG,true)
 	draft.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	var note:=_label(col,"NPC сам решает, когда и как ответить. Выбор темы ничего не гарантирует.",14,SUB)
+	variant_row=_h(col,6)
+	variant_prev=Button.new()
+	variant_prev.text="‹"
+	variant_prev.tooltip_text="Предыдущая формулировка"
+	_style(variant_prev)
+	variant_prev.custom_minimum_size=Vector2(32,28)
+	variant_row.add_child(variant_prev)
+	variant_prev.pressed.connect(_step_variant.bind(-1))
+	variant_count=_label(variant_row,"",13,SUB)
+	variant_next=Button.new()
+	variant_next.text="›"
+	variant_next.tooltip_text="Следующая формулировка"
+	_style(variant_next)
+	variant_next.custom_minimum_size=Vector2(32,28)
+	variant_row.add_child(variant_next)
+	variant_next.pressed.connect(_step_variant.bind(1))
+	variant_row.hide()
+	var note:=_label(col,"NPC сам решает, как ответить. Выбор темы ничего не гарантирует.",13,SUB)
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	commit=Button.new()
 	commit.text="Вставить в чат"
@@ -225,7 +248,7 @@ func _ready() -> void:
 		_style(b,i==category)
 		b.custom_minimum_size.y=46
 		Icons.decorate(b,str(entry["icon"]),_accent(),19)
-		b.tooltip_text="%s · %d реплик"%[entry["title"],entry["rows"].size()]
+		b.tooltip_text="%s · тем: %d"%[entry["title"],entry["rows"].size()]
 		sidebar.add_child(b)
 		_category_buttons.append(b)
 		b.pressed.connect(_choose_category.bind(i))
@@ -250,6 +273,7 @@ func _layout() -> void:
 func _choose_category(index: int) -> void:
 	category=index
 	selected={}
+	variant_index=0
 	search.set_text("")
 	for i in range(_category_buttons.size()):
 		_style(_category_buttons[i],i==index)
@@ -265,15 +289,15 @@ func _rebuild_cards() -> void:
 	var value:=Catalog.normalize(search.text)
 	var rows: Array=groups[category]["rows"] if value.is_empty() else Catalog.search_all(groups,value)
 	title_label.text=str(groups[category]["title"]) if value.is_empty() else "Результаты поиска"
-	hint.text="Выберите реплику, затем проверьте текст перед отправкой."
+	hint.text="Выбери тему. Другие формулировки доступны в черновике."
 	if str(groups[category]["title"])=="LINK и контакты" and value.is_empty(): hint.text="Контакты раскрываются только добровольно. Просьба сама по себе не добавляет доверия."
-	count_label.text="%d реплик"%rows.size()
+	count_label.text="Тем: %d"%rows.size()
 	for entry in rows:
 		var row: Dictionary=entry
 		var b:=Button.new()
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		_style(b,false)
-		b.custom_minimum_size.y=78
+		b.custom_minimum_size.y=60
 		b.tooltip_text=str(row["text"])
 		grid.add_child(b)
 		_cards.append(b)
@@ -294,10 +318,10 @@ func _rebuild_cards() -> void:
 		tx.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		tx.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		tx.alignment=BoxContainer.ALIGNMENT_CENTER
-		var label:=_label(tx,str(row["title"]),20,FG,true)
+		var label:=_label(tx,str(row["title"]),17,FG,true)
 		label.clip_text=true
 		label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		var phrase:=_label(tx,str(row["text"]),17,SUB)
+		var phrase:=_label(tx,str(row["text"]),14,SUB)
 		phrase.clip_text=true
 		phrase.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		var arrow:=_label(line,"›",22,SUB,true)
@@ -308,13 +332,28 @@ func _rebuild_cards() -> void:
 
 func _select(row: Dictionary, button: Button) -> void:
 	selected=row
+	variant_index=0
 	for b in _cards:
 		_style(b,b==button)
-		b.custom_minimum_size.y=78
+		b.custom_minimum_size.y=60
+	_refresh_draft()
+
+func _selected_text() -> String:
+	if selected.is_empty(): return ""
+	var variants: Array=selected.get("variants",[selected.get("text","")])
+	return str(variants[clampi(variant_index,0,variants.size()-1)]) if not variants.is_empty() else str(selected.get("text",""))
+
+func _step_variant(step: int) -> void:
+	var variants: Array=selected.get("variants",[])
+	if variants.size()<2: return
+	variant_index=posmod(variant_index+step,variants.size())
 	_refresh_draft()
 
 func _refresh_draft() -> void:
-	draft.text=str(selected.get("text","Выбери тему общения"))
+	var variants: Array=selected.get("variants",[])
+	variant_row.visible=variants.size()>1
+	variant_count.text="Формулировка %d / %d"%[variant_index+1,variants.size()]
+	draft.text="Выбери тему общения" if selected.is_empty() else _selected_text()
 	commit.disabled=selected.is_empty()
 	commit.text="Заменить черновик" if is_instance_valid(composer) and not composer.text.strip_edges().is_empty() else "Вставить в чат"
 
@@ -326,7 +365,8 @@ func _insert() -> void:
 	if link_mode: valid=valid and not host.faceit_workspace and host.social_tab=="LINK_DM" and host.link_dm_peer==peer_id
 	else: valid=valid and host.faceit_workspace and host.social_tab in ["FRIENDS","MESSAGES"] and host.social_contact_id==peer_id
 	if valid:
-		composer.text=str(selected["text"]).left(composer.max_length)
+		var phrase := _selected_text()
+		composer.text=phrase.left(composer.max_length) if composer.max_length>0 else phrase
 		composer.text_changed.emit(composer.text)
 		composer.caret_column=composer.text.length()
 	_cancel()
