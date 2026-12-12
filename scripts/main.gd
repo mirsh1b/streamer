@@ -1719,7 +1719,8 @@ func _training_clock_revision() -> int:
 	var revision_development := development.duplicate()
 	revision_development.erase("history_v1")
 	revision_development.erase("history_version")
-	return hash([career.get("day"),revision_development,Form.ensure(career),Roles.player_data(career),DynamicCareer.training_factor(career),Calendar.reason(career,"TRAINING"),Calendar.reason(career,"REST")])
+	var cal:=Calendar.state(career)
+	return hash([career.get("day"),revision_development,Form.ensure(career),Roles.player_data(career),DynamicCareer.training_factor(career),Calendar.reason(career,"TRAINING"),Calendar.reason(career,"REST"),cal["energy"],cal["history"],activity_busy,match_busy,planner_running])
 
 func _training_board_navigate(target: String) -> void:
 	match target:
@@ -1728,6 +1729,40 @@ func _training_board_navigate(target: String) -> void:
 
 func _training_board_selected(kind: String) -> void:
 	set_meta("training_selected_kind",kind)
+
+# Read the existing bounded journal once. Earlier days can be incomplete in
+# legacy saves or when the 100-entry retention limit has been reached.
+func _training_week_snapshot(cal: Dictionary,day: int,titles: Dictionary) -> Dictionary:
+	var history: Array=cal.get("history",[])
+	var counts: Dictionary={}
+	var oldest:=day
+	var last_session: String="Нет записей о тренировках"
+	var found_last:=false
+	for entry in history:
+		if not entry is Dictionary: continue
+		var d:=int(entry.get("day",0))
+		if d<1 or d>day: continue
+		oldest=mini(oldest,d)
+		if entry.get("activity","")!="TRAINING": continue
+		if not found_last:
+			var kind:=str(entry.get("detail",""))
+			last_session="Последняя: %s · %s"%[str(titles.get(kind,_t(kind))),Calendar.date_text(d)]
+			found_last=true
+		if d>=day-6: counts[d]=int(counts.get(d,0))+1
+	var week: Array=[]
+	var total:=0
+	var peak:=1
+	var partial:=false
+	for d in range(day-6,day+1):
+		var count:=int(counts.get(d,0))
+		# A full buffer may have dropped the beginning of its oldest day.
+		var known:=d>=1 and (history.size()<100 or d>oldest)
+		if d==day and history.size()>=100 and oldest==day: known=false
+		partial=partial or (d>=1 and not known)
+		total+=count
+		peak=maxi(peak,count)
+		week.append({"date":Calendar.date_text(d).left(5) if d>=1 else "—","count":count,"today":d==day,"known":known})
+	return {"week":week,"week_total":total,"week_max":peak,"week_partial":partial,"last_session":last_session}
 
 func _build_training() -> void:
 	section_key="TRAINING"
@@ -1812,20 +1847,27 @@ func _build_training() -> void:
 		["Разбор демо","GAME SENSE","Решения, перемещения, размены и игра в клатче."],
 		["Тренировка клатчей","CLUTCH","Ретейки, дуэли и решения в концовке раунда."],
 		["Командная тренировка","TEAM PLAY","Размены, коммуникация, дистанция и совместная раскидка."]]
+	var cal:=Calendar.state(career)
 	var rows: Array=[]
+	var titles: Dictionary={}
 	for drill in drills:
 		var category:=str(drill[1])
+		titles[category]=drill[0]
 		var estimate: Dictionary=Attributes.preview_training(career,category,training_factor) if ready else {"gain":0.0,"units":0.0}
 		var available:=ready and float(estimate.get("units",0.0))>0.00001
-		var targets:=PackedStringArray()
-		for key in Attributes.FOCUS[category]: targets.append(_t(str(Attributes.LABELS[key])))
-		rows.append({"kind":category,"title":drill[0],"description":drill[2],"skills":targets,"ovr":"+%.3f"%float(estimate.get("gain",0.0)) if available else "—","xp":"%.2f"%float(estimate.get("units",0.0)) if available else "—","available":available,"reason":status_text if not ready else _t("Daily learning budget exhausted.") if not available else ""})
+		var targets: Array=[]
+		for key in Attributes.FOCUS[category]:
+			targets.append({"name":_t(str(Attributes.LABELS[key])),"current":float(development["attributes"].get(key,0.0)),"delta":float(estimate.get("attributes",{}).get(key,0.0)) if available else null})
+		rows.append({"kind":category,"title":drill[0],"description":drill[2],"skill_rows":targets,"ovr":"+%.3f"%float(estimate.get("gain",0.0)) if available else "—","xp":"%.2f"%float(estimate.get("units",0.0)) if available else "—","after_energy":"%d / 100"%maxi(0,int(cal["energy"])-Calendar.TRAIN_ENERGY) if available else "—","after_budget":"%.2f"%maxf(0.0,Attributes.DAILY_PRACTICE_LIMIT-float(ledger["used"])-float(estimate.get("units",0.0))) if available else "—","available":available,"reason":status_text if not ready else _t("Daily learning budget exhausted.") if not available else ""})
+	var history_snapshot:=_training_week_snapshot(cal,int(career.get("day",1)),titles)
 	var board:=AimTrainingBoard.new()
 	board.name="AimTrainingBoard"
 	board.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	sessions.add_child(board)
 	board.drill_selected.connect(_training_board_selected)
-	board.configure({"embedded":true,"selected_kind":str(get_meta("training_selected_kind","AIM")),"ready":ready,"reason":status_text,"load":"%.2f / %.1f"%[float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],"load_ratio":clampf(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT,0.0,1.0),"efficiency":"%.0f%%"%(Attributes.practice_quality(career)*100.0),"duration":"%d мин"%Calendar.TRAIN_MINUTES,"energy_cost":"−%d"%Calendar.TRAIN_ENERGY,"drills":rows},Callable(self,"_train"),Callable(self,"_training_board_navigate"))
+	var board_data: Dictionary={"embedded":true,"selected_kind":str(get_meta("training_selected_kind","AIM")),"ready":ready,"reason":status_text,"load":"%.2f / %.1f"%[float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],"load_ratio":clampf(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT,0.0,1.0),"efficiency":"%.0f%%"%(Attributes.practice_quality(career)*100.0),"duration":"%d мин"%Calendar.TRAIN_MINUTES,"energy_cost":"−%d"%Calendar.TRAIN_ENERGY,"drills":rows}
+	board_data.merge(history_snapshot,true)
+	board.configure(board_data,Callable(self,"_train"),Callable(self,"_training_board_navigate"))
 	FaceitUI.condition_card(self,condition_row,career,true)
 	FaceitUI.attribute_panel(self,skills,Attributes.ensure(career))
 	FaceitUI.role_card(self,roles,Roles.player_data(career),true,true)

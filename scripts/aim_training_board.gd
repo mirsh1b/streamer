@@ -190,38 +190,110 @@ func _render_choice() -> void:
 		forecast.custom_minimum_size.x=65
 		forecast.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		forecast.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	_rule(list)
+	_history_panel()
 	var active: Dictionary=drills[chosen]
 	var kind:=str(active["kind"])
 	var head:=Hub.row(detail,10)
 	_text(head,"ТРЕНИРОВОЧНЫЙ МОДУЛЬ  /  %02d"%(chosen+1),12,HOT,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	_text(head,"90 МИН" if not snapshot.has("duration") else str(snapshot["duration"]).to_upper(),12,DIM,true)
-	var art:=Art.banner(detail,kind,122)
+	var art:=Art.banner(detail,kind,74)
 	var pixels:=Image.new()
 	if pixels.load_svg_from_string(Editorial.svg(kind,Art.tint(kind).to_html(false)),3.0)==OK:
 		art.texture=ImageTexture.create_from_image(pixels)
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_text(detail,str(active["title"]),29,INK,true,true)
 	_text(detail,str(active["description"]),14,DIM,false,true)
-	_text(detail,"ЦЕЛЕВЫЕ НАВЫКИ",11,VIOLET,true)
-	var skills:=HFlowContainer.new()
-	skills.add_theme_constant_override("h_separation",6)
-	detail.add_child(skills)
-	for skill in active.get("skills",[]):
-		var chip:=PanelContainer.new()
-		chip.add_theme_stylebox_override("panel",Hub.surface(Color("#352a36"),Hub.LINE,5))
-		skills.add_child(chip)
-		_text(chip,str(skill),12,INK,true)
+	_skill_forecast(active)
 	_rule(detail)
-	var values:=Hub.row(detail,20)
+	var values:=HFlowContainer.new()
+	values.add_theme_constant_override("h_separation",20)
+	values.add_theme_constant_override("v_separation",6)
+	detail.add_child(values)
 	var ovr:=Hub.column(values,2)
+	ovr.custom_minimum_size.x=96
 	_text(ovr,"ПРОГНОЗ OVR",11,DIM,true)
 	_text(ovr,str(active.get("ovr","—")),27,HOT,true)
 	var xp:=Hub.column(values,2)
+	xp.custom_minimum_size.x=80
 	_text(xp,"ОПЫТ / XP",11,DIM,true)
 	_text(xp,str(active.get("xp","—")),27,INK,true)
+	var energy:=Hub.column(values,2)
+	energy.custom_minimum_size.x=115
+	_text(energy,"ЭНЕРГИЯ ПОСЛЕ",11,DIM,true)
+	_text(energy,str(active.get("after_energy","—")),24,Hub.GOLD,true)
+	var budget:=Hub.column(values,2)
+	budget.custom_minimum_size.x=118
+	_text(budget,"ОСТАТОК ЛИМИТА",11,DIM,true)
+	_text(budget,str(active.get("after_budget","—")),24,VIOLET,true)
 	var button:=Hub.action(detail,"НАЧАТЬ ТРЕНИРОВКУ   →",start_action.bind(kind),true,false,48)
 	button.name="TrainingStart_"+kind.replace(" ","_")
 	button.disabled=not bool(snapshot.get("ready",false)) or not bool(active.get("available",true))
 	button.tooltip_text=str(active.get("reason",snapshot.get("reason",""))) if button.disabled else "Начать выбранное упражнение"
 	if button.disabled:
 		_text(detail,button.tooltip_text,12,Hub.RED,false,true)
+
+# Seven-day counts are recorded sessions, not all XP-producing activities.
+func _history_panel() -> void:
+	var hist_head:=Hub.row(list,8)
+	_text(hist_head,"ПРАКТИКА · ПОСЛЕДНИЕ 7 ДНЕЙ",11,VIOLET,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var week: Array=snapshot.get("week",[])
+	var total: String=str(snapshot.get("week_total",0))
+	if bool(snapshot.get("week_partial",false)): total="≥ "+total
+	_text(hist_head,total+" занятий" if not week.is_empty() else "—",13,INK,true)
+	var days:=Hub.row(list,6)
+	for item in week:
+		var col:=Hub.column(days,3)
+		var count:=int(item.get("count",0))
+		var known:=bool(item.get("known",true))
+		var n:=_text(col,str(count) if known else ("≥%d"%count if count>0 else "—"),14,INK if known else DIM,true)
+		n.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var graph:=ProgressBar.new()
+		graph.max_value=maxf(1.0,float(snapshot.get("week_max",1)))
+		graph.value=count
+		graph.fill_mode=ProgressBar.FILL_BOTTOM_TO_TOP
+		graph.show_percentage=false
+		graph.custom_minimum_size.y=34
+		graph.add_theme_stylebox_override("background",Hub.surface(Color("#18151e"),Color("#18151e"),0))
+		var tint:=HOT if bool(item.get("today",false)) else VIOLET
+		graph.add_theme_stylebox_override("fill",Hub.surface(tint,tint,0))
+		graph.tooltip_text=str(item.get("date",""))+" · "+("Полная запись" if known else "История неполная")
+		col.add_child(graph)
+		var date:=_text(col,str(item.get("date","—")),11,DIM)
+		date.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var last:=_text(list,str(snapshot.get("last_session","Нет записей о тренировках")),12,DIM,false,true)
+	last.tooltip_text=last.text
+	if bool(snapshot.get("week_partial",false)):
+		_text(list,"Часть журнала недоступна: показаны сохранённые занятия.",11,DIM,false,true)
+
+func _skill_forecast(active: Dictionary) -> void:
+	var forecast_head:=Hub.row(detail,6)
+	_text(forecast_head,"ПРОГНОЗ ПО НАВЫКАМ",11,VIOLET,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_text(forecast_head,"СЕЙЧАС  /  ПРИРОСТ",11,DIM,true)
+	var skill_grid:=HFlowContainer.new()
+	skill_grid.add_theme_constant_override("h_separation",10)
+	skill_grid.add_theme_constant_override("v_separation",5)
+	detail.add_child(skill_grid)
+	var skill_rows: Array=active.get("skill_rows",[])
+	for skill in skill_rows:
+		var tile:=Hub.panel(skill_grid,"",Hub.LINE,Color("#292330"),7)
+		var frame:=tile.get_parent() as PanelContainer
+		frame.custom_minimum_size.x=205
+		var h:=Hub.row(tile,6)
+		var name_label:=_text(h,str(skill["name"]),12,INK,true,true)
+		name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		_text(h,"%.1f"%float(skill["current"]),13,DIM,true)
+		var delta: Variant=skill.get("delta")
+		var gain_text: String="—" if delta==null else "%+.3f"%float(delta)
+		_text(h,gain_text,14,DIM if delta==null else (Hub.GREEN if float(delta)>0.0 else INK),true)
+		var meter:=ProgressBar.new()
+		meter.max_value=99
+		meter.value=float(skill["current"])
+		meter.show_percentage=false
+		meter.custom_minimum_size.y=4
+		meter.add_theme_stylebox_override("fill",Hub.surface(VIOLET,VIOLET,0))
+		tile.add_child(meter)
+	# Legacy review snapshots lack numeric forecasts: never fabricate them.
+	if skill_rows.is_empty():
+		for skill in active.get("skills",[]):
+			_text(detail,str(skill),12,DIM,false,true)
