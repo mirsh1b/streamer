@@ -1,5 +1,6 @@
 extends RefCounted
 const Scheduler = preload("res://scripts/compute_scheduler.gd")
+const CudaWaves = preload("res://scripts/cuda_match_wave.gd")
 const CombatInputSnapshot = preload("res://scripts/match_input_snapshot.gd")
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 
@@ -21,6 +22,7 @@ var _worker_count := 0
 var _engine: Script
 var _detailed := false
 var _cuda_cooperative := false
+var _wave_results: Array=[]
 var _lock := Mutex.new()
 
 # Only copy combat inputs. The persistent career, history, social graph and
@@ -67,11 +69,14 @@ func _execute(index: int) -> void:
 	# job() already freezes combat inputs. start_match() takes the one owned
 	# deep lobby snapshot before any mutation; do not copy it a second time.
 	var item: Dictionary = _jobs[index]
-	var sim = _engine.new()
-	# The complete engine still owns each match and plays dependent rounds in
-	# order. Only independent engines may offer their ready combat inputs.
-	sim.cuda_batch_scope=2 if _cuda_cooperative else 1
-	var result: Dictionary = sim.simulate_match({}, str(item["map"]), int(item["seed"]), item["lobby"])
+	var result: Dictionary
+	if _wave_results.size()==_job_count and _wave_results[index] is Dictionary and _valid_result(_wave_results[index]):
+		result=_wave_results[index]
+	else:
+		var sim = _engine.new()
+		# Independent engines own each match; no shared career mutation.
+		sim.cuda_batch_scope=2 if _cuda_cooperative else 1
+		result=sim.simulate_match({},str(item["map"]),int(item["seed"]),item["lobby"])
 	if not _valid_result(result):
 		if collect_worker_metrics:
 			_lock.lock()
@@ -107,6 +112,7 @@ func _prepare(jobs: Array, detailed: bool) -> bool:
 	_retry_indices = []
 	_detailed = detailed
 	_cuda_cooperative = false
+	_wave_results=[]
 	_results = []
 	_results.resize(jobs.size())
 	_active_workers = 0
@@ -137,6 +143,7 @@ func _release_batch() -> void:
 	_results = []
 	_retry_indices = []
 	_cuda_cooperative=false
+	_wave_results=[]
 
 func _collect(retry: bool = true) -> Array:
 	# Same full engine and seed for a missing worker result.
@@ -168,6 +175,8 @@ func run_cooperative(jobs: Array, tree: SceneTree, detailed: bool = false) -> Ar
 	if jobs.is_empty() or not _prepare(jobs,detailed):
 		return []
 	_cuda_cooperative=tree!=null and OS.get_thread_caller_id()==OS.get_main_thread_id()
+	if _cuda_cooperative and not collect_worker_metrics and _job_count>=8:
+		_wave_results=await CudaWaves.run(_jobs,_workers(),tree)
 	# Even one worker is useful: a low-core CPU must not run a full
 	# simulated match on the UI thread between two rendered frames.
 	await Scheduler.run_cooperative(Callable(self,"_execute"),_job_count,_workers(),tree,Scheduler.WORLD,"Full NPC match simulation")
