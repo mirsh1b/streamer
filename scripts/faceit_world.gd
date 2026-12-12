@@ -1342,6 +1342,13 @@ static func dispatched_player_lobby(career: Dictionary, assembled: Dictionary, d
 		var swap := ours
 		ours=theirs
 		theirs=swap
+	# All interactive result consumers use scoreboard[0] for the human.
+	# Preserve the chosen teams/party groups; only normalize presentation order.
+	ours=ours.duplicate()
+	var human_index := ours.find_custom(func(person): return str(person["id"])=="you")
+	if human_index<0: return {}
+	if human_index>0:
+		ours.push_front(ours.pop_at(human_index))
 	var human: Dictionary=Queue.state(career)["human"]
 	var party: Array=human.get("party",[])
 	var ranks := {}

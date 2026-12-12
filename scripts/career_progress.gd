@@ -50,7 +50,7 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 			record["_settlement_day"] = int(career.get("day",1))
 			record["_settlement_minute"] = int(career.get("calendar",{}).get("minute",0))
 			recovery.append(record)
-			career["recovery_faceit_results"]=recovery.slice(maxi(0,recovery.size()-20))
+			career["recovery_faceit_results"]=recovery
 		return false
 	var board: Array = result["scoreboard"]
 	# A completed match spends the one-shot warm-up; simulation previews do not.

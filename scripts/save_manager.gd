@@ -212,10 +212,10 @@ func load_career() -> Dictionary:
 		services.retire_removed_services(restored,int(restored.get("day",1)))
 	_prepare_prehistory(restored)
 	var recovery := _dependency("res://scripts/faceit_result_recovery.gd")
-	if recovery != null and recovery.has_candidates(restored):
+	if recovery != null and bool(recovery.call("has_candidates",restored)):
 		if not _backup_before_migration(save_path,".pre_faceit_result_recovery_v1.bak",backup_source,source_digest):
 			push_warning("FACEIT result recovery skipped: original save could not be protected.")
-		elif int(recovery.apply(restored)) > 0:
+		elif int(recovery.call("apply",restored)) > 0:
 			if not save_career(restored):
 				push_error("FACEIT result recovery could not be committed; original save retained.")
 				return {}

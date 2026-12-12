@@ -3725,7 +3725,7 @@ func _finish_match(result: Dictionary) -> void:
 		room_result["_settlement_error"] = rejection if not rejection.is_empty() else "UNKNOWN"
 		room_round = room_result.get("rounds",[]).size() if room_result.get("rounds",[]) is Array else 0
 		room_open = true
-		var recovery_saved: bool = SaveManager.stage_career(career)
+		var recovery_saved: bool = SaveManager.queue_autosave(career)
 		match_status = "Матч завершён, но результат не засчитан."
 		if not recovery_saved: match_status += " Не удалось сохранить диагностику."
 		_show_page("FACEIT")

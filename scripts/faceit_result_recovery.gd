@@ -28,8 +28,8 @@ static func _candidate(c: Dictionary, raw: Variant) -> Dictionary:
 	var current_stamp := (current_day-1)*1440+int(c.get("calendar",{}).get("minute",0))
 	if int(stamp)>current_stamp: return {}
 	var board: Array = r["scoreboard"]
-	if board.size()!=10 or board[0].get("id")!="you" or int(board[0]["team"])!=0: return {}
-	if Snapshot.match_card(r).is_empty(): return {}
+	if board.size()!=10 or Snapshot.match_card(r).is_empty(): return {}
+	var human_index := -1
 	var seen := {}
 	for side in range(2):
 		var team: Array = lobby["ours" if side==0 else "theirs"]
@@ -38,7 +38,11 @@ static func _candidate(c: Dictionary, raw: Variant) -> Dictionary:
 			var id := str(person["id"])
 			if id.is_empty() or seen.has(id) or board[side*5+i].get("id")!=id or int(board[side*5+i]["team"])!=side: return {}
 			seen[id]=true
+			if id=="you":
+				if side!=0: return {}
+				human_index=i
 			if not Dates.valid_stamp(person.get("elo")) or int(person["elo"])<400: return {}
+	if human_index<0: return {}
 	var a := int(r["our_score"])
 	var b := int(r["enemy_score"])
 	if a<0 or b<0 or not Score.finished(a,b,Score.version_of(r)) or bool(r["won"])!=(a>b): return {}
@@ -62,7 +66,7 @@ static func _candidate(c: Dictionary, raw: Variant) -> Dictionary:
 	var human: Dictionary = identity["you"]
 	var slot := str(human.get("slot",""))
 	var uid := str(human.get("account_uid",""))
-	if slot.is_empty() or uid.is_empty() or human.get("operator_id")!="you" or lobby["ours"][0].get("account_id")!=slot: return {}
+	if slot.is_empty() or uid.is_empty() or human.get("operator_id")!="you" or lobby["ours"][human_index].get("account_id")!=slot: return {}
 	var accounts: Dictionary = c.get("faceit_accounts",{})
 	var owned: Dictionary = accounts.get("own",{})
 	var account: Variant = owned.get(slot)
@@ -71,7 +75,7 @@ static func _candidate(c: Dictionary, raw: Variant) -> Dictionary:
 	if human.get("owner_id")!="you" or bool(account.get("locked",false)) or bool(account.get("darknet_contract",false)): return {}
 	var target: Dictionary = c if slot==accounts.get("active") else account.get("data",{})
 	if target.is_empty() or not target.has_all(["elo","matches","wins","losses"]): return {}
-	return {"slot":slot,"uid":uid,"stamp":int(stamp),"key":uid+"|"+str(int(stamp)),"result":r,"target":target}
+	return {"slot":slot,"uid":uid,"stamp":int(stamp),"key":uid+"|"+str(int(stamp)),"result":r,"target":target,"human_index":human_index}
 
 static func _already_present(c: Dictionary, target: Dictionary, item: Dictionary) -> bool:
 	var stamp: int = item["stamp"]
@@ -82,7 +86,7 @@ static func _already_present(c: Dictionary, target: Dictionary, item: Dictionary
 			var start: Variant = row.get("started_at",row.get("news_match",{}).get("started_at",-1) if row.get("news_match",{}) is Dictionary else -1)
 			if Dates.valid_stamp(start) and int(start)==stamp: return true
 	var last: Variant = target.get("last_match",{})
-	if last is Dictionary and last.get("lobby",{}) is Dictionary and last["lobby"].get("match_start",-1)==stamp: return true
+	if last is Dictionary and last.get("lobby",{}) is Dictionary and last.get("lobby",{}).get("match_start",-1)==stamp: return true
 	var state: Dictionary = c.get("profile_match_archive",{})
 	var evidence: Dictionary = state.get("identity_by_match",{})
 	for id in evidence:
@@ -96,8 +100,10 @@ static func _entry_order(a: Dictionary,b: Dictionary) -> bool:
 	var day_a := int(a.get("day",0))
 	var day_b := int(b.get("day",0))
 	if day_a!=day_b: return day_a<day_b
-	var time_a := int(a.get("started_at",a.get("news_match",{}).get("started_at",-1)))
-	var time_b := int(b.get("started_at",b.get("news_match",{}).get("started_at",-1)))
+	var a_card: Variant = a.get("news_match",{})
+	var b_card: Variant = b.get("news_match",{})
+	var time_a := int(a.get("started_at",a_card.get("started_at",-1) if a_card is Dictionary else -1))
+	var time_b := int(b.get("started_at",b_card.get("started_at",-1) if b_card is Dictionary else -1))
 	if time_a==time_b: return int(a.get("number",0))<int(b.get("number",0))
 	return time_a<time_b
 
@@ -139,9 +145,12 @@ static func _credit(c: Dictionary,item: Dictionary) -> bool:
 	target[counter]=int(target[counter])+1
 	# Historical restoration must not rewrite a later streak or last match.
 	var last: Dictionary = target.get("last_match",{})
-	var newest := last.is_empty() or (last.get("lobby",{}) is Dictionary and Dates.valid_stamp(last["lobby"].get("match_start")) and int(last["lobby"]["match_start"])<stamp)
+	var last_lobby: Variant = last.get("lobby",{})
+	var newest := last.is_empty() or (last_lobby is Dictionary and Dates.valid_stamp(last_lobby.get("match_start")) and int(last_lobby["match_start"])<stamp)
 	if newest:
-		target["last_match"]=r
+		# The original replay keeps index-based round data intact. Legacy
+		# matches with the human in another slot remain available in history.
+		if int(item["human_index"])==0: target["last_match"]=r
 		target["streak"] = maxi(0,int(target.get("streak",0)))+1 if r["won"] else mini(0,int(target.get("streak",0)))-1
 	var history: Array = target.get("history",[])
 	history.append({"won":r["won"],"score":own["score"].replace(":","-"),"opponent":r["opponent"],"elo_delta":r["elo_delta"],"day":day,"started_at":stamp,"recovery_key":item["key"]})
@@ -152,12 +161,15 @@ static func _credit(c: Dictionary,item: Dictionary) -> bool:
 	target["faceit_history"]=recent.slice(maxi(0,recent.size()-20))
 	# Keep map and lifetime totals and the real scoreboard, but do not replay
 	# past NPC life, contracts, qualifications or calendar rewards.
-	Stats.record(target,r,day)
-	var rows: Array=target.get("match_archive",[])
-	if not rows.is_empty():
-		rows[-1]["started_at"]=stamp
-		rows[-1]["recovery_key"]=item["key"]
-		rows.sort_custom(_entry_order)
+	var stats_result := r.duplicate(false)
+	var human_index: int = item["human_index"]
+	if human_index!=0:
+		var stats_board: Array = r["scoreboard"].duplicate()
+		stats_board.push_front(stats_board.pop_at(human_index))
+		stats_result["scoreboard"]=stats_board
+		stats_result["mvp_index"]=0 if int(r.get("mvp_index",-1))==human_index else -1
+	stats_result["_recovery_key"]=item["key"]
+	Stats.record(target,stats_result,day,stamp)
 	return true
 
 static func apply(c: Dictionary) -> int:
@@ -172,8 +184,19 @@ static func apply(c: Dictionary) -> int:
 		else: items.append(item)
 	items.sort_custom(func(a,b): return int(a["stamp"])<int(b["stamp"]))
 	var restored := 0
+	var seen_results := {}
+	var conflicts := {}
+	for item in items:
+		var key: String = item["key"]
+		var result: Dictionary = item["result"]
+		var signature := JSON.stringify([result["map"],result["our_score"],result["enemy_score"],result["scoreboard"],Snapshot.round_order(result),result["elo_delta"]]).sha256_text()
+		if seen_results.has(key) and seen_results[key]!=signature: conflicts[key]=true
+		seen_results[key]=signature
 	for item in items:
 		if receipts.has(item["key"]): continue
+		if conflicts.has(item["key"]):
+			unresolved.append(item["result"])
+			continue
 		if _already_present(c,item["target"],item):
 			unresolved.append(item["result"])
 			continue

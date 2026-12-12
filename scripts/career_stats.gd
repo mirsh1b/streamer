@@ -224,7 +224,7 @@ static func build_scoreboard(career: Dictionary, result: Dictionary, rng: Random
 		player["rating"] = RatingModel.calculate(float(player["kills"]),float(player["deaths"]),float(player["assists"]),float(player["kas"])/count,count)
 	return players
 
-static func record(career: Dictionary, result: Dictionary, recorded_day: int = -1) -> void:
+static func record(career: Dictionary, result: Dictionary, recorded_day: int = -1, recorded_start: int = -1) -> void:
 	var personal: Dictionary = result["scoreboard"][0]
 	var totals: Dictionary = career.get("stats_totals", {}) if career.get("stats_totals", {}) is Dictionary else {}
 	Schema.fill(totals,empty_stats())
@@ -273,7 +273,21 @@ static func record(career: Dictionary, result: Dictionary, recorded_day: int = -
 	# Rebuild the rolling role ledger before trimming the bounded archive.
 	# This preserves the oldest still-retained row on the first upgraded match.
 	career["match_archive"] = archive
+	if recorded_start>=0:
+		archive[-1]["started_at"]=recorded_start
+		archive[-1]["recovery_key"]=str(result.get("_recovery_key",""))
 	_record_role_kd_daily(career,archive[-1])
+	if recorded_start>=0:
+		archive.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+			var a_day := int(a.get("day",0))
+			var b_day := int(b.get("day",0))
+			if a_day!=b_day: return a_day<b_day
+			var a_card: Variant = a.get("news_match",{})
+			var b_card: Variant = b.get("news_match",{})
+			var a_time := int(a.get("started_at",a_card.get("started_at",-1) if a_card is Dictionary else -1))
+			var b_time := int(b.get("started_at",b_card.get("started_at",-1) if b_card is Dictionary else -1))
+			if a_time!=b_time: return a_time<b_time
+			return int(a.get("number",0))<int(b.get("number",0)))
 	while archive.size() > 200:
 		archive.pop_front()
 	career["match_archive"] = archive
