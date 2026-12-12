@@ -211,7 +211,9 @@ func _rebuild(page: int, animate: bool) -> void:
 	_host.set_meta("calendar_history_page",pager.page)
 	pager.previous.pressed.connect(func(): _host.set_meta("calendar_history_page",pager.page))
 	pager.next.pressed.connect(func(): _host.set_meta("calendar_history_page",pager.page))
-	if animate and Motion.enabled(_host): Motion.reveal(_results,0# Day groups use a wrapping card strip. A single activity remains readable
+	if animate and Motion.enabled(_host): Motion.reveal(_results,0.12,0.9)
+
+# Day groups use a wrapping card strip. A single activity remains readable
 # on narrow windows; busy dates can use several columns on a wide monitor.
 func _render(rows: VBoxContainer, first: int,last: int, selected: Array[Dictionary]) -> void:
 	var current := ""
