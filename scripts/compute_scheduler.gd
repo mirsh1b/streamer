@@ -62,71 +62,74 @@ static func world_priority() -> int:
 static func generation_coordinator() -> bool:
 	return world_priority()==GENERATION
 
-# All ticket fields and queue mutations are under the same mutex. A job never
-# needs this mutex to finish. Reap only completed pool IDs, once, before
-# admitting more work. A large ticket is sliced into bounded waves and
-# requeued after each completed wave: new player requests and short world
-# jobs can use the freed budget rather than wait behind an entire batch.
+# One ticket owns a contiguous submitted prefix and may have multiple
+# independent tasks in flight. All mutations are under the coordinator mutex.
+# A gameplay worker frees its own slot as soon as its job finishes, rather
+# than holding the entire wave hostage to its slowest match. Generation
+# retains grouped dispatch to amortize pool overhead.
 static func _pump_locked() -> void:
 	var used := 0
 	for i in range(_running.size()-1,-1,-1):
-		var ticket: Dictionary = _running[i]
-		var task := int(ticket["task"])
+		var flight: Dictionary=_running[i]
+		var ticket: Dictionary=flight["ticket"]
+		var task:=int(flight["task"])
 		if WorkerThreadPool.is_group_task_completed(task):
 			WorkerThreadPool.wait_for_group_task_completion(task)
-			_completed+=int(ticket["wave_count"])
+			_completed+=int(flight["wave_count"])
+			ticket["inflight"]=int(ticket["inflight"])-int(flight["workers"])
 			_running.remove_at(i)
-			if int(ticket["next"])>=int(ticket["count"]):
+			if int(ticket["inflight"])==0 and (bool(ticket["failed"]) or int(ticket["next"])>=int(ticket["count"])):
 				ticket["done"]=true
 				ticket.erase("work")
-			else:
-				# No other wave of this ticket runs at the same time. Its
-				# original job indices remain stable, including fallback.
-				_pending.append(ticket)
 		else:
-			used+=int(ticket["workers"])
-	var gameplay_limit := capacity()
-	var generation_limit := capacity(true)
+			used+=int(flight["workers"])
+	var gameplay_limit:=capacity()
+	var generation_limit:=capacity(true)
 	while not _pending.is_empty():
-		var best := 0
-		for i in range(1,_pending.size()):
-			if int(_pending[i]["priority"])<int(_pending[best]["priority"]): best=i
-		var ticket: Dictionary = _pending[best]
-		# Do not reserve a second slot inside the gameplay budget. The main
-		# thread keeps its own CPU allowance; queued PLAYER work wins the next
-		# available wave. Running work is never interrupted or duplicated.
-		var priority := int(ticket["priority"])
-		var limit := generation_limit if priority==GENERATION else gameplay_limit
-		var available := limit-used
+		var best:=-1
+		for i in range(_pending.size()):
+			var candidate: Dictionary=_pending[i]
+			if int(candidate["inflight"])>=int(candidate["requested"]): continue
+			if best<0 or int(candidate["priority"])<int(_pending[best]["priority"]): best=i
+		if best<0: break
+		var ticket: Dictionary=_pending[best]
+		var priority:=int(ticket["priority"])
+		var limit:=generation_limit if priority==GENERATION else gameplay_limit
+		var available:=limit-used
 		if available<=0: break
-		var offset := int(ticket["next"])
-		var remaining := int(ticket["count"])-offset
-		var workers := mini(remaining,mini(available,int(ticket["requested"])))
-		# Small groups stay single-dispatch. Background waves are shorter
-		# so they relinquish capacity sooner; world/player waves amortize
-		# pool setup across a second set of independent jobs.
-		var wave_factor := 3 if priority==GENERATION else (2 if priority==PLAYER else 1)
-		var wave_count := mini(remaining,workers*wave_factor)
+		var offset:=int(ticket["next"])
+		var remaining:=int(ticket["count"])-offset
+		var allowance:=int(ticket["requested"])-int(ticket["inflight"])
+		var workers:=mini(remaining,mini(available,allowance)) if priority==GENERATION else 1
+		var wave_count:=mini(remaining,workers*3) if priority==GENERATION else 1
 		var work: Callable=ticket["work"]
-		var execute := func(index: int): work.call(offset+index)
-		var task := WorkerThreadPool.add_group_task(execute,wave_count,workers,true,str(ticket["label"]))
+		var execute:=func(index: int): work.call(offset+index)
+		var task:=WorkerThreadPool.add_group_task(execute,wave_count,workers,true,str(ticket["label"]))
 		_pending.remove_at(best)
 		if task<0:
+			# Earlier accepted indices are still executing. Only after every
+			# flight joins may the caller retry the never-submitted suffix.
 			ticket["failed"]=true
-			ticket["done"]=true
-			ticket.erase("work")
+			if int(ticket["inflight"])==0:
+				ticket["done"]=true
+				ticket.erase("work")
 			continue
 		ticket["next"]=offset+wave_count
-		ticket["wave_count"]=wave_count
-		ticket["task"]=task
-		ticket["workers"]=workers
-		_running.append(ticket)
+		ticket["inflight"]=int(ticket["inflight"])+workers
+		_running.append({"ticket":ticket,"task":task,"workers":workers,"wave_count":wave_count,"priority":priority})
 		used+=workers
 		_peak_workers=maxi(_peak_workers,used)
-		if priority==GENERATION: _generation_peak=maxi(_generation_peak,workers)
+		if priority==GENERATION:
+			var assigned:=0
+			for flight in _running:
+				if int(flight["priority"])==GENERATION: assigned+=int(flight["workers"])
+			_generation_peak=maxi(_generation_peak,assigned)
+		# Round-robin among equal-priority tickets. Every index is submitted
+		# exactly once; pending tickets never hold an unsubmitted job hostage.
+		if int(ticket["next"])<int(ticket["count"]): _pending.append(ticket)
 
 static func _submit(work: Callable,count: int,requested: int,priority: int,label: String) -> Dictionary:
-	var ticket := {"work":work,"count":count,"next":0,"wave_count":0,"requested":clampi(requested,1,count),"priority":priority,"label":label,"task":-1,"workers":0,"done":false,"failed":false}
+	var ticket := {"work":work,"count":count,"next":0,"requested":clampi(requested,1,count),"priority":priority,"label":label,"inflight":0,"done":false,"failed":false}
 	_mutex.lock()
 	_pending.append(ticket)
 	_pump_locked()
@@ -190,7 +193,6 @@ static func metrics() -> Dictionary:
 	for ticket in _running: used+=int(ticket["workers"])
 	var queued_jobs := 0
 	for ticket in _pending: queued_jobs+=int(ticket["count"])-int(ticket["next"])
-	for ticket in _running: queued_jobs+=int(ticket["count"])-int(ticket["next"])
 	var result := {"capacity":capacity(),"active_workers":used,"queued_groups":_pending.size(),"running_groups":_running.size(),"queued_jobs":queued_jobs,"peak_workers":_peak_workers,"completed_jobs":_completed}
 	_mutex.unlock()
 	return result

@@ -654,8 +654,9 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 				# be expensive. Join worker completion cooperatively.
 				engines=await _prepare_round_group_cooperative(round_games,offset,last,workers,tree)
 				if not engines.is_empty():
-					if last-offset>1: await _play_round_group_cooperative(round_games,offset,engines,workers,tree)
-					elif not engines[0].finished: engines[0].play_round()
+					# Even a single private round must not block rendering. The
+					# same detached view protects UI reads while it computes.
+					await _play_round_group_cooperative(round_games,offset,engines,workers,tree)
 				settlement_index.clear()
 			elif workers>1 and last-offset>=minimum:
 				engines=_prepare_round_group(round_games,offset,last,workers)
