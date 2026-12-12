@@ -247,6 +247,7 @@ static func contact_card(ui, parent: Control, texture: Texture2D, nick: String, 
 	info.add_theme_constant_override("separation",0)
 	row.add_child(info)
 	var title := Icons.contact_label(nick,15,INK)
+	title.name="ContactNickname"
 	title.add_theme_font_override("font",preload("res://scripts/interface_ui.gd").strong_font(button.get_theme_font("font")))
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	info.add_child(title)

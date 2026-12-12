@@ -34,7 +34,6 @@ static func current(ui,id: String,person_surface: bool=false) -> String:
 		return tag if known(tag) and int(deal.get("start",0))<=day and day<int(deal.get("end",2147483647)) else ""
 	var person: Dictionary=load("res://scripts/faceit_accounts.gd").owner(c,id)
 	if person.is_empty() or str(person.get("id",""))!=id or person.has("retired_day") or bool(person.get("is_alias",false)): return ""
-	if not person_surface and not load("res://scripts/link_faceit_connections.gd").person_fields_visible(c,person): return ""
 	var clubs:=_dict(_dict(c.get("club_market")).get("clubs"))
 	var tag_found:=""
 	for key in clubs:
@@ -48,6 +47,9 @@ static func current(ui,id: String,person_surface: bool=false) -> String:
 			if not known(tag): continue
 			if not tag_found.is_empty() and tag_found!=tag: return ""
 			tag_found=tag
+	# Full LINK ownership verification walks the account inventory. Only signed
+	# players can have a club badge, so do not perform it for every ladder row.
+	if not tag_found.is_empty() and not person_surface and not load("res://scripts/link_faceit_connections.gd").person_fields_visible(c,person): return ""
 	return tag_found
 
 # Historical markers come only from recorded public match evidence, never
@@ -60,7 +62,7 @@ static func recorded(row: Dictionary,lobby: Dictionary={}) -> String:
 		var stamp:=_dict(_dict(lobby.get("_faceit_chat_v1")).get(id))
 		tag=str(stamp.get("public_club",""))
 		# Pre-patch live lobbies may already carry both an explicit public
-		# identity stamp and the actual frozen club. Never use today\u0027s roster.
+		# identity stamp and the actual frozen club. Never use today's roster.
 		if not stamp.has("public_club") and bool(stamp.get("public_pro",false)):
 			for side in ["ours","theirs"]:
 				for raw in lobby.get(side,[]):

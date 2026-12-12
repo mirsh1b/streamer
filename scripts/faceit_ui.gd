@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 const QualificationIdentity = preload("res://scripts/identity_qualification.gd")
 const ConnectionPalette = preload("res://scripts/ui_neutral_palette.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
@@ -1029,6 +1030,9 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 				card=LinkVisuals.contact_card(card_parent,Art.account_avatar(ui.career,str(contact["id"])),display_name,preview,"%d Elo · %s"%[int(contact["elo"]),presence_text(ui,str(contact["id"]),str(contact["status"]))],presence,false)
 			card.name=("FaceitContact_%s" if ui.faceit_workspace else "LinkContact_%s")%str(contact["id"])
 			card.set_meta("contact_index",index)
+			var contact_nickname:=card.find_child("ContactNickname",true,false) as Label
+			if contact_nickname!=null:
+				ClubBadge.attach_current(ui,contact_nickname,str(contact["id"]))
 			card.tooltip_text=text
 			card.pressed.connect(func():
 				list.select(index)

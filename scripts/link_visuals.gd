@@ -126,7 +126,9 @@ static func contact_card(parent: Control, texture: Texture2D, title: String, pre
 	text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	text.add_theme_constant_override("separation",2)
 	row.add_child(text)
-	text.add_child(contact_label(title,16,Color("#f0eef9")))
+	var nickname:=contact_label(title,16,Color("#f0eef9"))
+	nickname.name="ContactNickname"
+	text.add_child(nickname)
 	text.add_child(contact_label(preview,13,Color("#aeb7ca")))
 	text.add_child(contact_label(detail,11,status))
 	# Button children do not contribute to its intrinsic minimum size.
