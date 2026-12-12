@@ -118,7 +118,9 @@ static func reserve_human(c: Dictionary, lobby: Dictionary, playing: bool) -> vo
 	human["phase"] = "PLAYING" if playing else "OFFER"
 
 static func release_human(c: Dictionary) -> void:
-	state(c)["human"] = {}
+	var s := state(c)
+	s["human"] = {}
+	s["last_player_declines"]=0
 
 static func human_status(c: Dictionary,id: String) -> String:
 	var s: Variant = c.get("shared_faceit_queue",{})

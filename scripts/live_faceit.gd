@@ -334,10 +334,11 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	target = mini(room_limit,active.size()+controller_rooms+floori(float(candidates.size()+DarknetDuo.ready_loan_count(duo_loans,candidates))/10.0))
 	var started := 0
 	var attempts := 0
+	var viable_attempts := 0
 	var attempted: Dictionary = {}
 	var anchors := World.ranked_anchors(career,candidates,duo_loans,absolute,explicit_groups,entry_view)
 	var cursor := 0
-	while active.size()+controller_rooms<target and (candidates.size()>=9 or candidates.size()+duo_loans.size()>=10) and started<spawn_limit and attempts<maxi(24,spawn_limit*4) and cursor<anchors.size():
+	while active.size()+controller_rooms<target and (candidates.size()>=9 or candidates.size()+duo_loans.size()>=10) and started<spawn_limit and viable_attempts<maxi(24,spawn_limit*4) and cursor<anchors.size():
 		var search: Dictionary = anchors[cursor]
 		cursor+=1
 		if attempted.has(search["key"]): continue
@@ -345,7 +346,11 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		attempts+=1
 		var rng := RandomNumberGenerator.new()
 		rng.seed = ("%d/%d/%d/%s" % [absolute,int(s["serial"]),attempts,str(search["key"])]).hash()
-		var assembled := World.ranked_attempt(career,search,candidates,duo_loans,rare,day,at,rng,explicit_groups,entry_view)
+		# Incompatible anchors do not spend the costly assembly budget and
+		# cannot indefinitely hide later compatible searches.
+		var probe := {"viable_count":false}
+		var assembled := World.ranked_attempt(career,search,candidates,duo_loans,rare,day,at,rng,explicit_groups,entry_view,true,probe)
+		if bool(probe["viable_count"]): viable_attempts+=1
 		if assembled.is_empty(): continue
 		var selected: Array=assembled["ours"]+assembled["theirs"]
 		var controller_match := selected.any(func(person): return str(person["id"])=="you")

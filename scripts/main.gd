@@ -2042,6 +2042,11 @@ func _run_match() -> void:
 			match_status = _t("A party member is in a live match. Advance time or watch them finish.")
 			_show_page("FACEIT")
 			return
+		var party_cooldown := SharedQueue.cooldown_remaining(career,str(id),queue_now)
+		if party_cooldown>0:
+			match_status = "%s · FACEIT cooldown: %d min" % [str(FaceitWorld.profile(career,str(id)).get("name",id)),party_cooldown]
+			_show_page("FACEIT")
+			return
 		if not FaceitRules.available(career,str(id),int(career["day"]),int(Calendar.state(career)["minute"])):
 			match_status = "%s · %s" % [str(FaceitWorld.profile(career,str(id)).get("name",id)),_t(FaceitRules.presence(career,str(id)))]
 			_show_page("FACEIT")
