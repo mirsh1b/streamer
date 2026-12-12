@@ -273,7 +273,7 @@ static func _club_row(ui,parent: Control,team: Dictionary,rank: Dictionary,contr
 		var tile := block(roster,TILE,4)
 		tile.add_theme_constant_override("separation",3)
 		var player: Button=ui._profile_button(id,nick,48,96)
-	ClubBadge.attach_current(ui,player,id,true)
+		ClubBadge.attach_current(ui,player,id,true)
 		player.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		player.custom_minimum_size.y=46
 		player.add_theme_font_size_override("font_size",13)
