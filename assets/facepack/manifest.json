@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1367,
+  "count": 1377,
   "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
@@ -10699,6 +10699,106 @@
         160,
         160
       ]
+    },
+    {
+      "id": "npc_900375",
+      "name": "Юлик",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "2a1888675fc60d89a8a5e30a89b2e2aa5af65a7e",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900376",
+      "name": "Руслан Усачев",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "05e20670091fb83fee578a87632e453c8c54ac35",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900377",
+      "name": "Антон Лапенко",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "33864898077f0f6691c77efce36556776f1285d3",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900378",
+      "name": "Дмитрий Пучков",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "10efe7eabb7c4d23f4c5762dd0280ddb7831b816",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900379",
+      "name": "Виталий Цаль",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f37a2230c5de43e1669f850a440607c14c8c1cf0",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900380",
+      "name": "itpedia",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "8ca2ad137ded50f13f1b0a4d093e50cb15dc9de1",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900381",
+      "name": "Саша Спилберг",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c44e58421e046c8d85e1f05a5989508c80a73fee",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900382",
+      "name": "Клава Кока",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "4cf8baf7e687bb6932f776b591e9972e4368519b",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900383",
+      "name": "Инстасамка",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e2903610c7a5ad17b00766bf81ba81e8b74d4206",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900384",
+      "name": "SQWOZ BAB",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6e96c62c8b4154c06d43e194ffd5958dc12a461b",
+      "size": [
+        160,
+        160
+      ]
     }
   ],
   "special_portraits": [
@@ -10744,5 +10844,5 @@
     }
   ],
   "special_portraits_count": 5,
-  "total_unique_portraits": 1372
+  "total_unique_portraits": 1382
 }
