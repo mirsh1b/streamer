@@ -532,6 +532,11 @@ func _pick_slot_portrait(slot: int, selected: int) -> void:
 func _start_create(slot: int) -> void:
 	if transitioning or not menu_boot_complete:
 		return
+	var info := SaveManager.browser_slot_info(slot)
+	if info.is_empty() or bool(info.get("occupied",false)) or bool(info.get("damaged",false)):
+		status = "Слот недоступен для новой карьеры. Выбери свободный слот. Существующие сохранения не изменены."
+		_show_view("SLOTS")
+		return
 	selected_slot = slot
 	creation_role = "ENTRY"
 	# The shortest real history is the default in both desktop and headless menus.

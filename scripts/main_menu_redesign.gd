@@ -343,7 +343,11 @@ func _build_home() -> void:
 		new_action = _start_create.bind(vacant)
 	var new_button := _home_button("НОВАЯ КАРЬЕРА", new_action, false, 54)
 	new_button.name = "HomeNewCareer"
-	new_button.disabled = menu_boot_pending or vacant == 0
+	# With no vacant slot, the action already points to the save browser.
+	# Do not leave an unexplained dead button on the home screen.
+	new_button.disabled = menu_boot_pending
+	if not menu_boot_pending and vacant == 0:
+		new_button.tooltip_text = "Свободных слотов нет. Открой список карьер; существующие сохранения не будут перезаписаны."
 	left.add_child(new_button)
 
 	_home_gap(left, 12)
@@ -416,6 +420,7 @@ func _build_slots() -> void:
 	_page_heading(_local("02 / СОХРАНЕНИЯ", "02 / SAVES"), _local("Выбери свою карьеру", "Choose your career"), _local("Каждый слот — отдельный игрок, свой рейтинг и история матчей.", "Each slot has its own player, rating and match history."))
 	var latest := SaveManager.browser_latest_slot()
 	var used := 0
+	var unavailable := 0
 	var cards := _flow(content)
 	for slot in range(1, SaveManager.SLOT_COUNT + 1):
 		var info := SaveManager.browser_slot_info(slot)
@@ -424,6 +429,8 @@ func _build_slots() -> void:
 		var unverified := bool(info.get("unverified",false))
 		if occupied:
 			used += 1
+		if occupied or damaged:
+			unavailable += 1
 		var card := _panel(cards)
 		var surface := card.get_parent().get_parent() as PanelContainer
 		surface.custom_minimum_size = Vector2(280, 350)
@@ -469,6 +476,8 @@ func _build_slots() -> void:
 			card.add_child(create)
 	var local := _panel(content)
 	local.add_child(_label(_local("Локальные сохранения · %d / %d занято", "Local saves · %d / %d used") % [used, SaveManager.SLOT_COUNT], 19, MENU_INK, true))
+	if unavailable == SaveManager.SLOT_COUNT:
+		local.add_child(_label(_local("Свободных слотов нет. Новую карьеру можно начать только в свободном слоте. Существующие файлы и резервные копии не будут автоматически удалены или перезаписаны.", "No free slots. A new career requires a vacant slot. Existing saves and backups will not be automatically removed or overwritten."), 16, MENU_ACCENT, true))
 	local.add_child(_label(_local("Интернет и реальный аккаунт FACEIT не нужны.", "No internet or real FACEIT account required."), 15, MENU_MUTED, true))
 
 func _build_settings() -> void:
