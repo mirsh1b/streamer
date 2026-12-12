@@ -193,7 +193,10 @@ static func ready_groups(c: Dictionary,pool: Array) -> Array:
 			for p in pool: by_id[str(p["id"])]=p
 			indexed=true
 		if ids.all(func(id): return by_id.has(id)):
-			out.append([by_id[ids[0]],by_id[ids[1]]])
+			var a: Dictionary=by_id[ids[0]]
+			var b: Dictionary=by_id[ids[1]]
+			if compatible_elo(int(a.get("elo",650)),int(b.get("elo",650))):
+				out.append([a,b])
 	return out
 
 static func transfer(c: Dictionary,id: String,now: int) -> void:
@@ -210,14 +213,19 @@ static func invalid_members(c: Dictionary,lobby: Dictionary) -> Array:
 	var ours:=Parties.ids(lobby.get("ours",[]))
 	var theirs:=Parties.ids(lobby.get("theirs",[]))
 	var selected: Dictionary={}
-	for id in ours+theirs: selected[Accounts.owner_id(str(id))]=true
+	var ratings: Dictionary={}
+	for p in lobby.get("ours",[])+lobby.get("theirs",[]):
+		var id:=str(p.get("id",""))
+		selected[Accounts.owner_id(id)]=true
+		ratings[id]=int(p.get("elo",650))
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
 		var ids: Array=row.get("members",[])
 		if not ids.any(func(id): return selected.has(id)): continue
 		if str(row.get("phase",""))=="PLAYING": continue
 		var same_side:=ids.all(func(id): return id in ours) or ids.all(func(id): return id in theirs)
 		var marked: bool=lobby.get("party_groups",[]).any(func(group): return ids.all(func(id): return id in group))
-		if row.get("phase","")!="QUEUED" or ids.size()!=2 or not same_side or not marked:
+		var rating_ok: bool=ids.size()==2 and ratings.has(ids[0]) and ratings.has(ids[1]) and compatible_elo(int(ratings[ids[0]]),int(ratings[ids[1]]))
+		if row.get("phase","")!="QUEUED" or ids.size()!=2 or not same_side or not marked or not rating_ok:
 			for id in ours+theirs:
 				if Accounts.owner_id(str(id)) in ids: invalid.append(id)
 	return invalid
@@ -247,7 +255,7 @@ static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary) 
 		var victory: bool = won == (ids[0] in ours)
 		var fatigue:=maxf(float(a.get("condition",{}).get("fatigue",0.0)),float(b.get("condition",{}).get("fatigue",0.0)))
 		var chance:=clampf((0.55 if victory else 0.25)-maxf(0.0,fatigue-40.0)*0.008-float(row["matches"]-1)*0.15,0.0,0.70)
-		if not a.is_empty() and not b.is_empty() and int(row["matches"])<3 and Parties.compatible(a,b) and _roll("%s/%d/%d/lfg-rematch"%[key,now,row["matches"]])<chance:
+		if not a.is_empty() and not b.is_empty() and int(row["matches"])<3 and compatible_elo(int(a.get("elo",650)),int(b.get("elo",650))) and Parties.compatible(a,b) and _roll("%s/%d/%d/lfg-rematch"%[key,now,row["matches"]])<chance:
 			row["phase"]="BREAK"
 			row["until"]=now+90
 		else: _drop(s,str(key),now)

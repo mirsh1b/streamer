@@ -5,10 +5,17 @@ const Queue=preload("res://scripts/shared_faceit_queue.gd")
 
 func _initialize() -> void:
 	assert(LFG.compatible_elo(613,850))
-	assert(not LFG.compatible_elo(613,1000))
+	assert(LFG.compatible_elo(613,1000))
+	assert(LFG.compatible_elo(613,1613))
+	assert(not LFG.compatible_elo(613,1614))
 	assert(not LFG.compatible_elo(613,3500))
 	assert(LFG.compatible_elo(3200,3500))
-	assert(not LFG.compatible_elo(1990,2400))
+	assert(LFG.compatible_elo(1990,2400))
+	assert(LFG.compatible_elo(1999,2999))
+	assert(not LFG.compatible_elo(1999,3000))
+	assert(LFG.compatible_elo(2000,6000))
+	assert(LFG.compatible_elo(6000,2000))
+	assert(not LFG.compatible_elo(6000,1999))
 	var c: Dictionary={"day":1,"calendar":{"minute":600},"shared_faceit_queue":{"entries":{"a":{"since":590,"until":650},"b":{"since":590,"until":650}}}}
 	var s:=LFG.state(c)
 	s["groups"]["a"]={"members":["a","b"],"phase":"QUEUED","role":"AWP","posted":585,"until":650,"matches":0}
@@ -25,6 +32,17 @@ func _initialize() -> void:
 	assert(LFG.invalid_members(c,split).size()==2)
 	var together: Dictionary={"ours":[a,b],"theirs":[],"party_groups":[["a","b"]]}
 	assert(LFG.invalid_members(c,together).is_empty())
+	# A rating change between queue refresh and the offer must not admit a
+	# stale incompatible duo. The exact 2000 threshold restores eligibility.
+	a["elo"]=1999
+	b["elo"]=4000
+	assert(LFG.ready_groups(c,[a,b]).is_empty())
+	assert(LFG.invalid_members(c,together).size()==2)
+	a["elo"]=2000
+	assert(LFG.ready_groups(c,[a,b]).size()==1)
+	assert(LFG.invalid_members(c,together).is_empty())
+	a["elo"]=700
+	b["elo"]=750
 	var saved: Dictionary=JSON.parse_string(JSON.stringify(c))
 	assert(LFG.members(saved,"b")==["a","b"])
 	Queue.consume(saved,together)
