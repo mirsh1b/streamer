@@ -390,7 +390,7 @@ func _initialize_startup() -> void:
 	print("Career startup: ", BuildInfo.diagnostic())
 	startup_stage = "Reading career save"
 	startup_progress = 0
-	career = SaveManager.load_career()
+	career = await SaveManager.load_career_cooperative()
 	if career.is_empty():
 		startup_stage = "Save could not be read; original files retained"
 		return

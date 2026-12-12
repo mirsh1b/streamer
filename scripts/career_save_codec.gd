@@ -34,6 +34,99 @@ static func compressed(path: String) -> bool:
 static func read_text(path: String) -> String:
 	return _read_bytes(path).get_string_from_utf8()
 
+# Save Engine 2 writes independent top-level sections inside the ordinary
+# NRZ2 container. Parse complete sections instead of materializing a
+# world-sized UTF-32 String. No format change, no skipped fields.
+# Older NRZ2, NRZ1 and plain JSON always have the original fallback.
+static func read_dictionary(path: String) -> Dictionary:
+	var streamed:=_read_sectioned_dictionary(path)
+	if not streamed.is_empty(): return streamed
+	var serialized:=read_text(path)
+	if serialized.is_empty(): return {}
+	var parser:=JSON.new()
+	if parser.parse(serialized)!=OK or not parser.data is Dictionary: return {}
+	return parser.data
+
+# Only a successfully parsed complete object fragment can delimit a section.
+# The byte prefix is a hint, never a trusted JSON boundary. Original writers
+# flush at the end of each top-level value; full frames are at least 512 KiB.
+# If a candidate is inside a nested value, retain every byte and continue.
+static func _parse_fragment(bytes: PackedByteArray) -> Dictionary:
+	var parser:=JSON.new()
+	if parser.parse(bytes.get_string_from_utf8())!=OK or not parser.data is Dictionary: return {}
+	return parser.data
+
+static func _read_sectioned_dictionary(path: String) -> Dictionary:
+	var file:=FileAccess.open(path,FileAccess.READ)
+	if file==null: return {}
+	if file.get_length()<=HEADER_BYTES or file.get_buffer(4).get_string_from_ascii()!=CHUNK_MAGIC: return {}
+	var total:=file.get_64()
+	var digest:=file.get_buffer(64).get_string_from_ascii()
+	if total<=0 or digest.length()!=64: return {}
+	var ctx:=HashingContext.new()
+	if ctx.start(HashingContext.HASH_SHA256)!=OK: return {}
+	var remaining:=total
+	var result: Dictionary={}
+	var part:=PackedByteArray()
+	var first:=true
+	var closed:=false
+	var previous_size:=0
+	var failed_boundaries:=0
+	while remaining>0:
+		if file.get_length()-file.get_position()<8: return {}
+		var count:=file.get_32()
+		var stored:=file.get_32()
+		if count<=0 or count>CHUNK_BYTES or count>remaining or stored<0 or stored>=count: return {}
+		var payload_size:=count if stored==0 else stored
+		if file.get_length()-file.get_position()<payload_size: return {}
+		var block:=file.get_buffer(payload_size)
+		if block.size()!=payload_size: return {}
+		if stored>0: block=block.decompress(count,FileAccess.COMPRESSION_ZSTD)
+		if block.size()!=count or ctx.update(block)!=OK: return {}
+		remaining-=count
+		if first:
+			first=false
+			# Recognize the existing streaming writer's isolated opening brace.
+			# Arbitrarily split legacy chunks never enter the fast parser.
+			if count!=1 or block[0]!=123: return {}
+			part.append(123)
+			previous_size=count
+			continue
+		if remaining==0:
+			if count!=1 or block[0]!=125: return {}
+			part.append(125)
+			var tail:=_parse_fragment(part)
+			if tail.is_empty(): return {}
+			for key in tail:
+				if result.has(key): return {}
+				result[key]=tail[key]
+			closed=true
+			break
+		# Section boundaries have a comma followed by a key. The short-frame
+		# hint avoids trying to parse large partial sections repeatedly.
+		# Special cold-page frames can also match: parse success is mandatory.
+		if part.size()>1 and previous_size<512*1024 and count>2 and block[0]==44 and block[1]==34:
+			part.append(125)
+			var section:=_parse_fragment(part)
+			part.resize(part.size()-1)
+			if not section.is_empty():
+				for key in section:
+					if result.has(key): return {}
+					result[key]=section[key]
+				part=PackedByteArray()
+				part.append(123)
+				part.append_array(block.slice(1))
+				previous_size=count
+				failed_boundaries=0
+				continue
+			failed_boundaries+=1
+			# Bound speculative work on unknown future/legacy framing.
+			if failed_boundaries>64: return {}
+		part.append_array(block)
+		previous_size=count
+	if not closed or file.get_position()!=file.get_length() or ctx.finish().hex_encode()!=digest: return {}
+	return result
+
 # Verify disk contents without decoding a second giant JSON string or parsing
 # a second career dictionary. Plain JSON and NRZ1 use identical UTF-8 digests.
 static func verify_digest(path: String, expected: String) -> bool:

@@ -31,6 +31,7 @@ var _slot_summary_cache: Dictionary = {}
 var _prepared_load: Dictionary = {}
 # The menu worker owns only detached decoded slots. The regular writer is joined first.
 var _slot_scan_thread := Thread.new()
+var _restore_normalize_thread := Thread.new()
 var _autosave_thread := Thread.new()
 var _autosave_path := ""
 var _pending_social_snapshot: Dictionary = {}
@@ -54,7 +55,8 @@ var _frozen_prehistory: Dictionary = {}
 func _read(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
-	return _parse_save(Codec.read_text(path))
+	var parsed:=Codec.read_dictionary(path)
+	return parsed if _readable(parsed) else {}
 
 
 func _parse_save(serialized: String) -> Dictionary:
@@ -128,7 +130,38 @@ func _load_timing(label: String, started: int) -> int:
 	print("SAVE LOAD | ",label," | ",now-started," ms")
 	return now
 
+# Keep synchronous callers compatible. The graphical startup takes the
+# cooperative route below; both use exactly the same migration stages.
 func load_career() -> Dictionary:
+	var context:=_prepare_career_restore()
+	if context.is_empty(): return {}
+	var restored:=_with_defaults(context["parsed"])
+	return _finish_career_restore(context,restored)
+
+func _normalize_owned_for_restore(schema: Script,parsed: Dictionary) -> Dictionary:
+	# SaveSchema normalization is pure detached-data work. No scene nodes,
+	# live career, UI, simulation or disk writes enter this worker.
+	var restored: Variant=schema.call("normalize",parsed,true)
+	return restored if restored is Dictionary and _readable(restored) else {}
+
+func load_career_cooperative() -> Dictionary:
+	var context:=_prepare_career_restore()
+	if context.is_empty(): return {}
+	var schema:=_dependency(SCHEMA_PATH)
+	if schema==null: return {}
+	var restored: Dictionary={}
+	# Preload the script on the main thread. The worker exclusively owns
+	# the parsed graph until joined; the loading screen remains responsive.
+	var error:=_restore_normalize_thread.start(Callable(self,"_normalize_owned_for_restore").bind(schema,context["parsed"]))
+	if error==OK:
+		while _restore_normalize_thread.is_alive(): await get_tree().process_frame
+		var value: Variant=_restore_normalize_thread.wait_to_finish()
+		if value is Dictionary: restored=value
+	else:
+		restored=_with_defaults(context["parsed"])
+	return _finish_career_restore(context,restored)
+
+func _prepare_career_restore() -> Dictionary:
 	var load_started := Time.get_ticks_msec()
 	_finish_autosave(true)
 	ColdArchive.clear_cache()
@@ -143,6 +176,10 @@ func load_career() -> Dictionary:
 		var actual := FileAccess.get_sha256(str(selected.get("path","")))
 		if expected.length()==64 and expected==actual:
 			source_digest=actual
+			# The worker validated the exact primary and the handover checked
+			# its physical digest again. Do not parse it again on first save.
+			if str(selected.get("path",""))==save_path:
+				_verified_primary_digests[ProjectSettings.globalize_path(save_path)]=actual
 		else:
 			selected.clear()
 	else:
@@ -166,7 +203,7 @@ func load_career() -> Dictionary:
 		# corruption. The normal slot-based menu still requires a real slot.
 		var fresh := _new_career()
 		if fresh.is_empty(): return {}
-		return _with_defaults(fresh)
+		return {"fresh":true,"parsed":fresh}
 	# Keep a one-time pre-migration snapshot outside the rotating .bak.
 	# Use the same recovery order as _read_recoverable and preserve exact bytes.
 	var account_state: Variant = parsed.get("faceit_accounts", {})
@@ -229,9 +266,17 @@ func load_career() -> Dictionary:
 		push_error("Cannot protect original career before market and stats migration: "+save_path)
 		return {}
 	phase_started=_load_timing("combat history migration / upgrade backup",phase_started)
-	var restored := _with_defaults(parsed)
+	return {"parsed":parsed,"source":source,"source_digest":source_digest,"backup_source":backup_source,"upgrade_pending":upgrade_pending,"load_started":load_started,"phase_started":phase_started}
+
+func _finish_career_restore(context: Dictionary,restored: Dictionary) -> Dictionary:
 	if restored.is_empty(): return {}
-	phase_started=_load_timing("normalize career / NPC histories and relationships",phase_started)
+	if bool(context.get("fresh",false)): return restored
+	var source: String=context["source"]
+	var source_digest: String=context["source_digest"]
+	var backup_source: String=context["backup_source"]
+	var upgrade_pending: bool=context["upgrade_pending"]
+	var load_started: int=context["load_started"]
+	var phase_started: int=_load_timing("normalize career / NPC histories and relationships",int(context["phase_started"]))
 	if upgrade_pending:
 		var stat_repair := _dependency("res://scripts/combat_stat_reconciliation.gd")
 		var supply := _dependency("res://scripts/skin_supply.gd")
@@ -862,6 +907,7 @@ func _process(_delta: float) -> void:
 func _exit_tree() -> void:
 	# A menu close must not abandon an in-flight recovery/atomic file replacement.
 	if _slot_scan_thread.is_started(): _slot_scan_thread.wait_to_finish()
+	if _restore_normalize_thread.is_started(): _restore_normalize_thread.wait_to_finish()
 	_finish_autosave(true)
 
 # Ordinary actions mutate the live career; only the periodic checkpoint and

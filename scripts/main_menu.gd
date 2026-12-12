@@ -1116,20 +1116,25 @@ func _finish_enter_game() -> void:
 	# Give the loading label an actual draw before blocking resource compilation.
 	await get_tree().process_frame
 	if _menu_closing: return
-	# Hold validated script references through the complete career handover.
-	# ResourceLoader uses reference-counted cache entries; dropping each
-	# script during preflight can force another compile during scene loading.
-	var startup_scripts: Array[Script]=[]
-	var dependency_errors := await _career_compile_cooperative(startup_scripts)
+	# Production build-only already compiles every script. Normal startup
+	# loads just the scene dependency graph, not every unrelated feature.
+	# Keep exhaustive diagnostics on the error path.
+	_loading_phase("scene","Загрузка сцены карьеры…","Подготовка ресурсов в отдельном потоке.")
+	var packed: PackedScene
+	var request:=ResourceLoader.load_threaded_request(MainScene,"PackedScene")
+	if request==OK or request==ERR_BUSY:
+		var state:=ResourceLoader.load_threaded_get_status(MainScene)
+		while state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if _menu_closing: return
+			await get_tree().process_frame
+			state=ResourceLoader.load_threaded_get_status(MainScene)
+		if state==ResourceLoader.THREAD_LOAD_LOADED:
+			packed=ResourceLoader.load_threaded_get(MainScene) as PackedScene
+	else:
+		await get_tree().process_frame
+		if _menu_closing: return
+		packed=ResourceLoader.load(MainScene) as PackedScene
 	if _menu_closing: return
-	if not dependency_errors.is_empty():
-		_load_failed("Не удалось скомпилировать модули карьеры. " + dependency_errors + _recent_script_error())
-		return
-	_loading_phase("scene","Загрузка сцены карьеры…","Создание игрового интерфейса и подготовка запуска.")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if _menu_closing: return
-	var packed := ResourceLoader.load(MainScene) as PackedScene
 	if packed == null or not packed.can_instantiate():
 		_load_failed("Не удалось загрузить сцену карьеры. " + _career_compile_diagnostic() + _recent_script_error())
 		return
@@ -1169,7 +1174,6 @@ func _finish_enter_game() -> void:
 		elif Time.get_ticks_msec()>=deadline: break
 		_show_career_startup_phase(step)
 		await tree.process_frame
-	startup_scripts.clear()
 	if not is_instance_valid(candidate):
 		get_window().content_scale_factor = previous_scale
 		_load_failed("Сцена карьеры исчезла во время загрузки." + _recent_script_error())
