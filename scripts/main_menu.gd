@@ -1194,17 +1194,21 @@ func _load_failed(reason: String) -> void:
 
 
 func _confirm(title: String, message: String, action: Callable) -> void:
-	var dialog := ConfirmationDialog.new()
-	dialog.name = "MenuConfirmation"
-	dialog.title = _t(title)
-	dialog.dialog_text = _t(message)
-	dialog.ok_button_text = _t("CONFIRM")
-	dialog.cancel_button_text = _t("CANCEL")
-	dialog.confirmed.connect(action)
-	dialog.confirmed.connect(dialog.queue_free)
+	if is_instance_valid(get_node_or_null("MenuConfirmation")): return
+	var dialog := preload("res://scripts/career_modal.gd").new()
+	dialog.name="MenuConfirmation"
+	dialog.destructive=title=="DELETE CAREER?"
+	dialog.eyebrow_text="КАРЬЕРА / УДАЛЕНИЕ" if dialog.destructive else "ИГРА / ЗАВЕРШЕНИЕ СЕССИИ"
+	dialog.heading_text=_t(title)
+	dialog.message_text=_t(message)
+	dialog.accept_text="Удалить карьеру" if dialog.destructive else "Выйти из игры"
+	dialog.cancel_text="Отмена"
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		action.call())
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(470, 190))
+	dialog.popup_centered()
 
 
 func _delete_prompt(slot: int) -> void:

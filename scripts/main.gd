@@ -42,6 +42,7 @@ const ProLiveUI = preload("res://scripts/pro_live_match_ui.gd")
 const CyberDesign = preload("res://scripts/cyber_design.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
 const ExitDialogUI = preload("res://scripts/exit_dialog.gd")
+const CareerModal = preload("res://scripts/career_modal.gd")
 const BrowserShell = preload("res://scripts/browser_shell.gd")
 var browser_shell: VBoxContainer
 var browser_state := {}
@@ -215,8 +216,8 @@ var _close_save_failed := false
 var _returning_to_menu := false
 var _quit_after_return := false
 var _return_checkpoint_ready := false
-var exit_dialog: Window
-var menu_return_confirmation: ConfirmationDialog
+var exit_dialog: CanvasLayer
+var menu_return_confirmation: CanvasLayer
 var close_restore_valid := false
 var close_restore_clock_running := false
 var close_restore_clock_accumulator := 0.0
@@ -1267,43 +1268,38 @@ func _refresh_topbar() -> void:
 # Exit is a deliberate action in Settings, not a navigation shortcut.
 func _confirm_return_to_menu() -> void:
 	if closing_career or close_requested or _close_save_failed: return
-	if active_page!="MENU" or faceit_workspace or match_busy or activity_busy or planner_running: return
+	if active_page!="MENU" or faceit_workspace or match_busy or activity_busy or planner_running or clock_step_active: return
+	_confirm_session_end(false)
+
+func _confirm_quit_game() -> void:
+	if closing_career or close_requested or _close_save_failed or active_page!="MENU": return
+	_confirm_session_end(true)
+
+func _confirm_session_end(quit_game: bool) -> void:
 	if is_instance_valid(menu_return_confirmation): return
-	var dialog := ConfirmationDialog.new()
+	var dialog := CareerModal.new()
 	menu_return_confirmation=dialog
-	dialog.title="ВЫХОД В ГЛАВНОЕ МЕНЮ"
-	dialog.dialog_text="Сохранить карьеру и выйти в главное меню?"
-	dialog.ok_button_text="Сохранить и выйти"
-	dialog.cancel_button_text="Остаться в игре"
+	dialog.name="CareerExitConfirmation"
+	dialog.eyebrow_text="КАРЬЕРА / ЗАВЕРШЕНИЕ СЕССИИ"
+	dialog.heading_text="Закрыть игру?" if quit_game else "Вернуться в главное меню?"
+	dialog.message_text="Игра безопасно завершит текущую сессию и проверит запись карьеры. Если сохранение не удастся, появится сообщение об ошибке." if quit_game else "Сохраним карьеру и откроем главное меню. Все остальные карьеры останутся на диске."
+	dialog.accept_text="Сохранить и закрыть" if quit_game else "Сохранить и выйти"
+	dialog.cancel_text="Остаться в игре"
 	dialog.confirmed.connect(func():
 		dialog.queue_free()
-		_return_to_menu())
+		if quit_game: Soundtrack.call("request_quit")
+		else: _return_to_menu())
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
 	dialog.popup_centered()
-	dialog.get_cancel_button().grab_focus.call_deferred()
 
 func _return_to_menu() -> void:
 	if closing_career or close_requested or _close_save_failed: return
 	if activity_busy or planner_running or clock_step_active:
-		var notice := AcceptDialog.new()
-		notice.ok_button_text = "Закрыть"
-		notice.title = "АКТИВНОСТЬ НЕ ЗАВЕРШЕНА"
-		notice.dialog_text = "Сначала заверши текущую активность, затем возвращайся в главное меню."
-		notice.confirmed.connect(notice.queue_free)
-		notice.canceled.connect(notice.queue_free)
-		add_child(notice)
-		notice.popup_centered()
+		CareerModal.notice(self,"Активность не завершена","Сначала заверши текущую активность, затем возвращайся в главное меню.")
 		return
 	if match_busy:
-		var notice := AcceptDialog.new()
-		notice.ok_button_text = "Закрыть"
-		notice.title = "МАТЧ ЕЩЁ ИДЁТ"
-		notice.dialog_text = "Сначала заверши матч или отклони найденную игру."
-		notice.confirmed.connect(notice.queue_free)
-		notice.canceled.connect(notice.queue_free)
-		add_child(notice)
-		notice.popup_centered()
+		CareerModal.notice(self,"Матч ещё идёт","Сначала заверши матч или отклони найденную игру.")
 		return
 	# Freeze the settled session and use the same verified writer as OS close.
 	var tree := get_tree()
@@ -1341,14 +1337,7 @@ func _return_to_menu() -> void:
 	clock_accumulator = previous_accumulator
 	tree.root.gui_disable_input = previous_input
 	if is_instance_valid(exit_dialog): exit_dialog.hide()
-	var notice := AcceptDialog.new()
-	notice.ok_button_text = "Закрыть"
-	notice.title = "ОШИБКА ВОЗВРАТА В МЕНЮ" if saved else "ОШИБКА СОХРАНЕНИЯ"
-	notice.dialog_text = "Карьера сохранена, но меню не открылось." if saved else "Не удалось сохранить карьеру. Последняя проверенная копия сохранена. Попробуй ещё раз."
-	notice.confirmed.connect(notice.queue_free)
-	notice.canceled.connect(notice.queue_free)
-	add_child(notice)
-	notice.popup_centered()
+	CareerModal.notice(self,"Ошибка возврата в меню" if saved else "Ошибка сохранения","Карьера сохранена, но меню не открылось." if saved else "Не удалось подтвердить новую запись. Последняя проверенная копия не удаляется. Попробуй ещё раз.",true)
 	_refresh_time_controls()
 
 
@@ -4339,13 +4328,7 @@ func _career_action(action: String, tag: String = "") -> void:
 			ProCareer.negotiate(career,tag,100,125)
 		"amateur_create":
 			if not ProCareer.create_amateur(career,tag):
-				var notice := AcceptDialog.new()
-				notice.ok_button_text = "Закрыть"
-				notice.dialog_text = "Не удалось создать команду: нужно от 10 матчей на основном аккаунте, название из 2–24 символов и четыре доступных друга."
-				notice.confirmed.connect(notice.queue_free)
-				notice.canceled.connect(notice.queue_free)
-				add_child(notice)
-				notice.popup_centered()
+				CareerModal.notice(self,"Команда не создана","Нужно от 10 матчей на основном аккаунте, название из 2–24 символов и четыре доступных друга.")
 				return
 		"amateur_map":
 			if not Calendar.begin(career,"OFFICIAL"):
@@ -4723,12 +4706,27 @@ func _build_menu() -> void:
 	var music_ui := MusicUI.new()
 	music_ui.language = ui_language
 	music_panel.add_child(music_ui)
-	var exit_panel := _card(views[0],"ВЫХОД ИЗ КАРЬЕРЫ","",0)
-	exit_panel.add_child(_label("Прогресс сохранится перед возвращением в главное меню.",13,MUTED,false))
-	var return_button := _button("Сохранить и выйти в главное меню",Callable(self,"_confirm_return_to_menu"),false)
+	var exit_panel := _card(views[0],"ЗАВЕРШЕНИЕ СЕССИИ","",0)
+	exit_panel.name="CareerSessionActions"
+	var description := _label("Карьера сохранится перед выходом. Можно вернуться к выбору слота или закрыть игру.",16,MUTED,false)
+	description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	exit_panel.add_child(description)
+	var session_actions := HFlowContainer.new()
+	session_actions.add_theme_constant_override("h_separation",10)
+	session_actions.add_theme_constant_override("v_separation",8)
+	exit_panel.add_child(session_actions)
+	var return_button := _button("В главное меню",Callable(self,"_confirm_return_to_menu"),true)
 	return_button.name="SettingsReturnToMenu"
-	return_button.disabled=match_busy or activity_busy or planner_running or clock_step_active or closing_career
-	exit_panel.add_child(return_button)
+	return_button.custom_minimum_size=Vector2(230,44)
+	return_button.disabled=match_busy or activity_busy or planner_running or clock_step_active or closing_career or close_requested or _close_save_failed
+	return_button.tooltip_text="Сначала заверши активность" if return_button.disabled else "Сохранить карьеру и вернуться к выбору слота"
+	session_actions.add_child(return_button)
+	var quit_button := _button("Закрыть игру",Callable(self,"_confirm_quit_game"),false)
+	quit_button.name="SettingsQuitGame"
+	quit_button.custom_minimum_size=Vector2(190,44)
+	quit_button.disabled=closing_career or close_requested or _close_save_failed
+	quit_button.tooltip_text="Безопасное завершение сессии с сохранением"
+	session_actions.add_child(quit_button)
 
 
 func _set_ui_preferences(_language: String, _scale: float, animations: bool, persist: bool = true) -> void:
@@ -5310,6 +5308,9 @@ func _close_activity_label() -> String:
 	return "ТЕКУЩАЯ АКТИВНОСТЬ"
 
 func _show_exit_dialog() -> void:
+	if is_instance_valid(menu_return_confirmation):
+		menu_return_confirmation.hide()
+		menu_return_confirmation.queue_free()
 	if not is_instance_valid(exit_dialog):
 		exit_dialog = ExitDialogUI.new()
 		exit_dialog.name = "ExitDialog"
@@ -5319,7 +5320,7 @@ func _show_exit_dialog() -> void:
 		add_child(exit_dialog)
 	exit_dialog.call("set_activity_label",_close_activity_label())
 	if not exit_dialog.visible:
-		exit_dialog.popup_centered(Vector2i(700,430))
+		exit_dialog.call("popup_centered")
 
 func _wait_for_close() -> void:
 	if is_instance_valid(exit_dialog): exit_dialog.hide()
@@ -5586,6 +5587,9 @@ func _mark_live_page_refresh() -> void:
 
 func _live_page_safe() -> bool:
 	if not _can_refresh_page() or not is_instance_valid(page_container): return false
+	if (is_instance_valid(exit_dialog) and exit_dialog.visible) or (is_instance_valid(menu_return_confirmation) and menu_return_confirmation.visible): return false
+	for child in get_children():
+		if child is CareerModal and child.visible: return false
 	# OptionButton popups, confirmation windows and profile dialogs must not
 	# disappear when a new round or a new day is published.
 	for child in find_children("*","Window",true,false):
@@ -6279,13 +6283,7 @@ func _simulate_calendar_days() -> void:
 		if int(key)<int(career["day"]):
 			planner_drafts.erase(key)
 	if not planner_drafts.is_empty():
-		var notice := AcceptDialog.new()
-		notice.ok_button_text = "Закрыть"
-		notice.dialog_text = "Сначала сохрани или сбрось изменения расписания."
-		add_child(notice)
-		notice.confirmed.connect(notice.queue_free)
-		notice.canceled.connect(notice.queue_free)
-		notice.popup_centered()
+		CareerModal.notice(self,"Расписание изменено","Сначала сохрани или сбрось изменения расписания.")
 		return
 	planner_running = true
 	planner_cancel = false
