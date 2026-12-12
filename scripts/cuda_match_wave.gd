@@ -30,10 +30,15 @@ static func prime() -> void:
 		var native: Variant=JSON.parse_string(FileAccess.get_file_as_string(NATIVE_MANIFEST))
 		if not native is Dictionary or native.get("wave_sha256","")!=digest or native.get("wave_source_sha256","")!=source_digest: return
 		if FileAccess.get_sha256(PACKED_WAVE)!=digest: return
-		var generated := GDScript.new()
-		generated.source_code=FileAccess.get_file_as_string(PACKED_WAVE)
-		if generated.reload()!=OK: return
-		_engine=generated
+		# Prefer the export-compiled resource; the raw companion provides the
+		# verified source and a compatibility fallback for source-only payloads.
+		if ResourceLoader.exists(WAVE,"Script"):
+			_engine=load(WAVE) as Script
+		else:
+			var generated := GDScript.new()
+			generated.source_code=FileAccess.get_file_as_string(PACKED_WAVE)
+			if generated.reload()!=OK: return
+			_engine=generated
 	if _engine!=null and not _engine.can_instantiate(): _engine=null
 
 static func available_script() -> Script:

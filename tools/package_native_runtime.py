@@ -44,6 +44,20 @@ def verified(directory, cpu, *, cuda=False):
         raise ValueError("Invalid unified CUDA manifest")
     return manifest
 
+def verified_wave(directory, manifest):
+    """Reject missing/stale wave engines even if the native modules match."""
+    record = json.loads((directory / "wave_manifest.json").read_text(encoding="utf-8"))
+    source_hash = sha((ROOT / "scripts" / "match_simulator.gd").read_bytes())
+    raw = (directory / "match_simulator_wave.txt").read_bytes()
+    if (record.get("source_sha256") != source_hash or
+            manifest.get("wave_source_sha256") != source_hash or
+            record.get("wave_sha256") != sha(raw) or
+            manifest.get("wave_sha256") != sha(raw) or
+            (directory / "match_simulator_wave.gd").read_bytes() != raw):
+        raise ValueError("CUDA wave engine does not match the current CPU source and payload")
+    return raw
+
+
 def find_nvcc():
     name = "nvcc.exe" if os.name == "nt" else "nvcc"
     # CMake's explicit compiler selection is authoritative. In particular,
@@ -94,6 +108,7 @@ def main():
     parser.add_argument("--cpu-payload", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cache", type=Path, required=True)
+    parser.add_argument("--wave-output", type=Path, help="Separate generated wave export directory")
     parser.add_argument("--require-cuda", action="store_true")
     parser.add_argument("--cpu-only", action="store_true")
     args = parser.parse_args()
@@ -106,6 +121,9 @@ def main():
         a in b.parents for a in (source, output, cache) for b in (source, output, cache) if a != b
     ):
         raise SystemExit("CPU source, export output and CUDA cache must be separate directories")
+    wave_output = args.wave_output.resolve() if args.wave_output else None
+    if wave_output and any(wave_output == p or wave_output in p.parents or p in wave_output.parents for p in (source, output, cache)):
+        raise SystemExit("Wave output must be separate from native source/output/cache")
     cpu = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
     verified(source, cpu)
     chosen = source
@@ -135,6 +153,7 @@ def main():
             candidate = cache / fingerprint
             try:
                 chosen_manifest = verified(candidate, cpu, cuda=True)
+                verified_wave(candidate / "wave", chosen_manifest)
                 chosen = candidate
                 reason = "verified cached unified payload"
             except (OSError, ValueError, TypeError, KeyError):
@@ -146,6 +165,7 @@ def main():
                                     "--cpu-payload", str(source), "--output", str(built),
                                     "--arch", ARCH], cwd=ROOT, env=env, check=True, timeout=1200)
                     chosen_manifest = verified(built, cpu, cuda=True)
+                    verified_wave(built / "wave", chosen_manifest)
                     if candidate.exists():
                         shutil.rmtree(candidate)
                     os.replace(built, candidate)
@@ -165,6 +185,17 @@ def main():
         atomic_write(output / "round_cpu.bin", (chosen / "round_cpu.bin").read_bytes())
     else:
         (output / "round_cpu.bin").unlink(missing_ok=True)
+    if wave_output:
+        wave_output.mkdir(parents=True, exist_ok=True)
+        names = ("match_simulator_wave.gd", "match_simulator_wave.txt", "wave_manifest.json")
+        if chosen_manifest.get("cuda_experimental"):
+            verified_wave(chosen / "wave", chosen_manifest)
+            for name in names:
+                atomic_write(wave_output / name, (chosen / "wave" / name).read_bytes())
+            verified_wave(wave_output, chosen_manifest)
+        else:
+            for name in names:
+                (wave_output / name).unlink(missing_ok=True)
     atomic_write(output / "manifest.json", (chosen / "manifest.json").read_bytes())
     verified(output, cpu, cuda=bool(chosen_manifest.get("cuda_experimental")))
     print("NATIVE DISTRIBUTION:", "CUDA + CPU" if chosen_manifest.get("cuda_experimental") else "CPU", "-", reason)

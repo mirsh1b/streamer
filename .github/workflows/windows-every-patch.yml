@@ -508,10 +508,13 @@ jobs:
           & $nvcc --version
           if ($LASTEXITCODE -ne 0) { throw 'Pinned CUDA compiler failed' }
           $ErrorActionPreference = 'Continue'
-          & (Join-Path $bin 'python.exe') tools/package_native_runtime.py --godot $godot --cpu-payload .godot/native_cpu_cache --output generated/native_runtime --cache .godot/native_cuda_cache --require-cuda 2>&1 | Tee-Object -FilePath "$logs/native-cuda.log"
+          & (Join-Path $bin 'python.exe') tools/package_native_runtime.py --godot $godot --cpu-payload .godot/native_cpu_cache --output generated/native_runtime --cache .godot/native_cuda_cache --wave-output generated/cuda_runtime --require-cuda 2>&1 | Tee-Object -FilePath "$logs/native-cuda.log"
           $cudaExit = $LASTEXITCODE
           $ErrorActionPreference = 'Stop'
           if ($cudaExit -ne 0) { throw "Native runtime packaging failed ($cudaExit)" }
+          # Compile the exact generated wave without executing any match.
+          & $godot --headless --path . --check-only --script res://generated/cuda_runtime/match_simulator_wave.gd 2>&1 | Tee-Object "$logs/cuda-wave-compile.log"
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$logs/cuda-wave-compile.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw "CUDA wave compilation failed" }
           "Native payload: $([Math]::Round($phase.Elapsed.TotalSeconds,2)) s" | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
           $phase.Restart()
 
@@ -576,6 +579,10 @@ jobs:
           if not manifest["native_cuda"] or not pathlib.Path("generated/native_runtime/round_cpu.bin").is_file():
               raise SystemExit("Unified release requires CUDA and verified CPU fallback")
           if manifest["native_cuda"]:
+              wave = pathlib.Path("generated/cuda_runtime/match_simulator_wave.txt")
+              wave_record = json.loads(pathlib.Path("generated/cuda_runtime/wave_manifest.json").read_text(encoding="utf-8"))
+              if hashlib.sha256(wave.read_bytes()).hexdigest() != native.get("wave_sha256") or wave_record.get("wave_sha256") != native.get("wave_sha256") or wave_record.get("source_sha256") != native.get("wave_source_sha256"):
+                  raise SystemExit("Unified release is missing the verified CUDA wave engine")
               manifest["native_cuda_arch"] = native.get("cuda_arch", "")
               manifest["native_cuda_min_driver"] = native.get("cuda_min_driver", 0)
           (dest/"manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
