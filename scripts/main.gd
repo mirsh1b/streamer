@@ -101,6 +101,7 @@ const CalendarJournal = preload("res://scripts/calendar_journal_ui.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
 const AimUI = preload("res://scripts/aim_hub_ui.gd")
 const AimTrainingBoard = preload("res://scripts/aim_training_board.gd")
+const AimSkillsBoard = preload("res://scripts/aim_skills_board.gd")
 const DM = preload("res://scripts/cybershoke.gd")
 const DMUI = preload("res://scripts/cybershoke_ui.gd")
 const ProfileHover = preload("res://scripts/profile_hover.gd")
@@ -1764,6 +1765,19 @@ func _training_week_snapshot(cal: Dictionary,day: int,titles: Dictionary) -> Dic
 		week.append({"date":Calendar.date_text(d).left(5) if d>=1 else "—","count":count,"today":d==day,"known":known})
 	return {"week":week,"week_total":total,"week_max":peak,"week_partial":partial,"last_session":last_session}
 
+func _training_skill_view_changed(days: int,key: String) -> void:
+	set_meta("training_skill_period",days)
+	set_meta("training_skill_metric",key)
+
+func _training_skill_details(details: VBoxContainer) -> void:
+	if not is_instance_valid(details): return
+	if details.visible:
+		details.hide()
+		return
+	if details.get_child_count()==0:
+		FaceitUI.attribute_panel(self,details,Attributes.ensure(career))
+	details.show()
+
 func _build_training() -> void:
 	section_key="TRAINING"
 	AimTrainingBoard.build_header(page_container,Callable(self,"_training_board_navigate"))
@@ -1858,7 +1872,7 @@ func _build_training() -> void:
 		var targets: Array=[]
 		for key in Attributes.FOCUS[category]:
 			targets.append({"name":_t(str(Attributes.LABELS[key])),"current":float(development["attributes"].get(key,0.0)),"delta":float(estimate.get("attributes",{}).get(key,0.0)) if available else null})
-		rows.append({"kind":category,"title":drill[0],"description":drill[2],"skill_rows":targets,"ovr":"+%.3f"%float(estimate.get("gain",0.0)) if available else "—","xp":"%.2f"%float(estimate.get("units",0.0)) if available else "—","after_energy":"%d / 100"%maxi(0,int(cal["energy"])-Calendar.TRAIN_ENERGY) if available else "—","after_budget":"%.2f"%maxf(0.0,Attributes.DAILY_PRACTICE_LIMIT-float(ledger["used"])-float(estimate.get("units",0.0))) if available else "—","available":available,"reason":status_text if not ready else _t("Daily learning budget exhausted.") if not available else ""})
+		rows.append({"kind":category,"title":drill[0],"description":drill[2],"skill_rows":targets,"attribute_gains":estimate.get("attributes",{}) if available else {},"ovr":"+%.3f"%float(estimate.get("gain",0.0)) if available else "—","xp":"%.2f"%float(estimate.get("units",0.0)) if available else "—","after_energy":"%d / 100"%maxi(0,int(cal["energy"])-Calendar.TRAIN_ENERGY) if available else "—","after_budget":"%.2f"%maxf(0.0,Attributes.DAILY_PRACTICE_LIMIT-float(ledger["used"])-float(estimate.get("units",0.0))) if available else "—","available":available,"reason":status_text if not ready else _t("Daily learning budget exhausted.") if not available else ""})
 	var history_snapshot:=_training_week_snapshot(cal,int(career.get("day",1)),titles)
 	var board:=AimTrainingBoard.new()
 	board.name="AimTrainingBoard"
@@ -1869,7 +1883,19 @@ func _build_training() -> void:
 	board_data.merge(history_snapshot,true)
 	board.configure(board_data,Callable(self,"_train"),Callable(self,"_training_board_navigate"))
 	FaceitUI.condition_card(self,condition_row,career,true)
-	FaceitUI.attribute_panel(self,skills,Attributes.ensure(career))
+	var analytics:=AimSkillsBoard.new()
+	analytics.name="AimSkillsAnalytics"
+	skills.add_child(analytics)
+	analytics.view_changed.connect(_training_skill_view_changed)
+	analytics.configure(development,int(career.get("day",1)),rows,"" if ready else status_text,Callable(self,"_open_analysis_training"),int(get_meta("training_skill_period",7)),str(get_meta("training_skill_metric","ovr")))
+	# Keep the original exact 30-day snapshot and additional career details
+	# available without cluttering the approved analytical dashboard.
+	var details:=VBoxContainer.new()
+	details.name="TrainingLegacyDetails"
+	var toggle:=AimUI.action(skills,"Расширенные характеристики  ▾",Callable(self,"_training_skill_details").bind(details),false,false,32)
+	toggle.name="TrainingDetailsToggle"
+	skills.add_child(details)
+	details.hide()
 	FaceitUI.role_card(self,roles,Roles.player_data(career),true,true)
 	_finish_sections("SESSIONS")
 	set_meta("training_clock_revision",_training_clock_revision())
