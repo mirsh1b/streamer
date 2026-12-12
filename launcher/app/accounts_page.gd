@@ -1,0 +1,130 @@
+extends Control
+const ReleaseInfo = preload("res://account_release_info.gd")
+const BuildInfo = preload("res://build_info.gd")
+const INK := Color("f6f6f7")
+const MUTED := Color("a5a6ad")
+const ORANGE := Color("ff8b4c")
+const BLUE := Color("87b6f9")
+var versions: Dictionary={}
+var tints: Dictionary={}
+var release_info: Node
+var refresh_button: Button
+var status_label: Label
+var refreshing := false
+var timer: Timer
+
+func _skin(bg: String, border: String, radius: int=10) -> StyleBoxFlat:
+	var s:=StyleBoxFlat.new()
+	s.bg_color=Color(bg)
+	s.border_color=Color(border)
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(radius)
+	return s
+
+func _panel(parent: Control, rect: Rect2, bg: String, border: String, radius: int=10) -> Panel:
+	var p:=Panel.new()
+	p.position=rect.position
+	p.size=rect.size
+	p.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel",_skin(bg,border,radius))
+	parent.add_child(p)
+	return p
+
+func _label(parent: Control, value: String, rect: Rect2, font_size: int, color: Color=INK, bold: bool=false) -> Label:
+	var l:=Label.new()
+	l.text=value
+	l.position=rect.position
+	l.size=rect.size
+	l.clip_text=true
+	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size",font_size)
+	l.add_theme_color_override("font_color",color)
+	if bold:
+		var font:=SystemFont.new()
+		font.font_names=PackedStringArray(["Segoe UI","DejaVu Sans"])
+		font.font_weight=700
+		l.add_theme_font_override("font",font)
+	parent.add_child(l)
+	return l
+
+func _ready() -> void:
+	name="AccountsOverview"
+	size=Vector2(1498,590)
+	_label(self,"ЛОГИН",Rect2(25,70,650,32),15,MUTED,true)
+	_label(self,"ДОСТУПНАЯ ВЕРСИЯ ИГРЫ",Rect2(785,70,650,32),15,MUTED,true)
+	_label(self,"Версии, назначенные обоим аккаунтам.",Rect2(0,0,1000,42),22,INK)
+	refresh_button=Button.new()
+	refresh_button.name="RefreshAccountVersions"
+	refresh_button.text="↻  Обновить"
+	refresh_button.position=Vector2(1240,0)
+	refresh_button.size=Vector2(258,44)
+	refresh_button.add_theme_font_size_override("font_size",18)
+	refresh_button.add_theme_stylebox_override("normal",_skin("191c23","3e444f",8))
+	refresh_button.add_theme_stylebox_override("hover",_skin("30251e","d87b43",8))
+	refresh_button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	refresh_button.pressed.connect(refresh_versions)
+	add_child(refresh_button)
+	_row("demon2",115,ORANGE,"2a201b","644127")
+	_row("artem666",305,BLUE,"182333","3c5371")
+	status_label=_label(self,"Автопроверка каждые 20 сек.",Rect2(24,510,1450,42),17,MUTED)
+	release_info=ReleaseInfo.new()
+	add_child(release_info)
+	timer=Timer.new()
+	timer.wait_time=20.0
+	timer.timeout.connect(refresh_versions)
+	add_child(timer)
+	# Existing editor fixture/preview paths remain network-free.
+	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in OS.get_cmdline_user_args():
+		timer.start()
+		refresh_versions.call_deferred()
+	else:
+		status_label.text="Версии не проверены"
+		for account in versions: set_version(account,{},"Не проверена")
+
+func _row(account: String, y: float, tint: Color, fill: String, border: String) -> void:
+	var row:=_panel(self,Rect2(0,y,1498,170),"15191f",border,12)
+	_panel(row,Rect2(0,18,5,134),tint.to_html(false),tint.to_html(false),3)
+	var avatar:=_panel(row,Rect2(28,38,94,94),fill,border,16)
+	var initial:=_label(avatar,account.left(1).to_upper(),Rect2(0,0,94,94),42,tint,true)
+	initial.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_label(row,account,Rect2(150,0,575,170),36,INK,true)
+	_panel(row,Rect2(750,28,1,114),"30343d","30343d",0)
+	var version_box:=_panel(row,Rect2(780,38,686,94),fill,border,10)
+	var value:=_label(version_box,"Проверка…",Rect2(22,0,642,94),34,tint,true)
+	value.name="AvailableVersion_"+account
+	versions[account]=value
+	tints[account]=tint
+
+func set_version(account: String, manifest: Dictionary, unavailable: String="Недоступна") -> void:
+	var value: Label=versions[account]
+	if manifest.is_empty():
+		value.text=unavailable
+		value.tooltip_text=""
+		value.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		value.add_theme_color_override("font_color",MUTED)
+		return
+	var stable:=int(BuildInfo.metadata(manifest)["stable_number"])
+	value.text="Stable №%d"%stable if stable>0 else "SHA "+str(manifest.get("commit","")).left(7)
+	value.tooltip_text=BuildInfo.tooltip(manifest)
+	value.mouse_filter=Control.MOUSE_FILTER_PASS
+	value.add_theme_color_override("font_color",tints[account])
+
+func refresh_versions() -> void:
+	if refreshing or not is_inside_tree(): return
+	refreshing=true
+	refresh_button.disabled=true
+	status_label.text="Проверяем доступные версии…"
+	# Fetch sequentially within a single refresh. Closing the page frees its
+	# requests; the timer cannot launch a duplicate refresh.
+	var latest: Dictionary=await release_info.fetch("demon2")
+	set_version("demon2",latest)
+	var approved: Dictionary=await release_info.fetch("artem666")
+	set_version("artem666",approved)
+	var stamp:=Time.get_time_string_from_system()
+	status_label.text=("Проверено в "+stamp if not latest.is_empty() and not approved.is_empty() else "Не все версии доступны · "+stamp)+"  ·  Автопроверка каждые 20 сек."
+	refresh_button.disabled=false
+	refreshing=false
+
+func _exit_tree() -> void:
+	if is_instance_valid(timer): timer.stop()

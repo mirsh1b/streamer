@@ -1,5 +1,6 @@
 extends Control
 const Login = preload("res://account_login.gd")
+const AccountsPage = preload("res://accounts_page.gd")
 const Auth = preload("res://account_auth.gd")
 const BuildInfo = preload("res://build_info.gd")
 const News = preload("res://release_news.gd")
@@ -749,12 +750,13 @@ func build() -> void:
 	logo.texture = preload("res://ftl-brand-compact.webp")
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(logo)
-	var nav_names := ["Главная","Новости","Сервисы","Скриншоты","Настройки"]
-	var nav_icons := [preload("res://nav_home.svg"),preload("res://nav_news.svg"),preload("res://nav_service.svg"),preload("res://nav_photo.svg"),preload("res://nav_settings.svg")]
+	var nav_names := ["Главная","Новости","Сервисы","Скриншоты","Настройки","Аккаунты"]
+	var nav_icons := [preload("res://nav_home.svg"),preload("res://nav_news.svg"),preload("res://nav_service.svg"),preload("res://nav_photo.svg"),preload("res://nav_settings.svg"),preload("res://nav_accounts.svg")]
 	for i in range(nav_names.size()):
-		var item := button(nav_names[i],Rect2(300+i*170,42,160,47),show_tab.bind(i))
+		var item := button(nav_names[i],Rect2(290+i*142,42,136,47),show_tab.bind(i))
 		item.name="Nav"+str(i)
-		set_button_icon(item,nav_icons[i],18)
+		item.add_theme_font_size_override("font_size",15)
+		set_button_icon(item,nav_icons[i],16)
 		nav_skin(item,i==0)
 		nav.append(item)
 	switch_button=button("Сменить",Rect2(1146,42,85,47),switch_account)
@@ -979,7 +981,7 @@ func build() -> void:
 	footer_help.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
 func show_tab(tab: int) -> void:
-	if tab<0 or tab>4: return
+	if tab<0 or tab>=nav.size(): return
 	selected_tab = tab
 	for i in range(nav.size()):
 		nav_skin(nav[i],i==tab)
@@ -1001,7 +1003,7 @@ func show_tab(tab: int) -> void:
 	animate_page(overlay)
 	panel(Rect2(15,10,1538,65),"171a20","30343d",overlay)
 	button("×  Закрыть",Rect2(1400,20,145,45),show_tab.bind(0),false,overlay).name = "CloseTab"
-	var titles := ["","НОВОСТИ И ОБНОВЛЕНИЯ","СЕРВИСЫ","СКРИНШОТЫ","НАСТРОЙКИ"]
+	var titles := ["","НОВОСТИ И ОБНОВЛЕНИЯ","СЕРВИСЫ","СКРИНШОТЫ","НАСТРОЙКИ","АККАУНТЫ"]
 	label(titles[tab],Rect2(30,20,850,55),30,WHITE,true,overlay)
 	tab_status = label("",Rect2(35,700,1450,35),17,MUTED,false,overlay)
 	match tab:
@@ -1111,6 +1113,10 @@ func show_tab(tab: int) -> void:
 			mode_action.name="SettingsComputeMode"
 			mode_action.add_theme_font_size_override("font_size",16)
 			refresh_compute_mode()
+		5:
+			var accounts_page := AccountsPage.new()
+			accounts_page.position=Vector2(35,100)
+			overlay.add_child(accounts_page)
 
 func news_source() -> Dictionary:
 	if U.valid(remote): return News.snapshot(remote)

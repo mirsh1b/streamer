@@ -3,6 +3,7 @@ signal authenticated(account: String)
 const Auth = preload("res://account_auth.gd")
 const U = preload("res://updater.gd")
 const BuildInfo = preload("res://build_info.gd")
+const ReleaseInfo = preload("res://account_release_info.gd")
 const Build = preload("res://build_version.gd")
 const INK := Color("f6f7fa")
 const MUTED := Color("9da6b6")
@@ -20,6 +21,7 @@ var account_details: Dictionary = {}
 var account_selected: Dictionary = {}
 var refresh_versions: Button
 var loading_versions := false
+var release_info: Node
 var launcher_status: Label
 var update_locked := false
 
@@ -134,6 +136,8 @@ func _ready() -> void:
 	password.text_submitted.connect(func(_value: String): _submit())
 	_focus_login.call_deferred()
 	_sync_selection()
+	release_info=ReleaseInfo.new()
+	add_child(release_info)
 	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in OS.get_cmdline_user_args():
 		_refresh_versions.call_deferred()
 	else:
@@ -231,37 +235,17 @@ func _set_version(account: String, manifest: Dictionary, unavailable: String="Н
 	version_label.tooltip_text=BuildInfo.tooltip(manifest)
 	detail_label.tooltip_text=version_label.tooltip_text
 
-# Read-only metadata; never calls the installer or changes either account state.
-# Separate HTTPRequest nodes avoid interfering with password entry or game downloads.
-func _json(url: String, limit: int) -> Dictionary:
-	var request := HTTPRequest.new()
-	request.use_threads=true
-	request.timeout=12.0
-	request.body_size_limit=limit
-	add_child(request)
-	if request.request(url,PackedStringArray(["Accept: application/json","Cache-Control: no-cache"]))!=OK:
-		request.queue_free()
-		return {}
-	var response: Array=await request.request_completed
-	request.queue_free()
-	if int(response[0])!=HTTPRequest.RESULT_SUCCESS or int(response[1])!=200: return {}
-	var parsed: Variant=JSON.parse_string(response[3].get_string_from_utf8())
-	return parsed if parsed is Dictionary else {}
-
+# Shared read-only lookup used by the signed-in Accounts tab as well.
 func _refresh_versions() -> void:
 	if loading_versions or not is_inside_tree(): return
 	loading_versions=true
 	refresh_versions.disabled=true
 	for account in account_versions:
 		_set_version(account,{},"Проверка…")
-	var latest: Dictionary=await _json(U.BASE+"latest/download/manifest.json",1048576)
-	_set_version("demon2",latest if U.valid(latest) else {})
-	var pointer: Dictionary=await _json(U.ARTEM_POINTER,8192)
-	var expected := str(pointer.get("commit",""))
-	var approved: Dictionary={}
-	if U.hex(expected,40):
-		approved=await _json(U.BASE+"download/nr-game-"+expected+"/manifest.json",1048576)
-	_set_version("artem666",approved if U.valid(approved) and approved.get("commit")==expected else {})
+	var latest: Dictionary=await release_info.fetch("demon2")
+	_set_version("demon2",latest)
+	var approved: Dictionary=await release_info.fetch("artem666")
+	_set_version("artem666",approved)
 	loading_versions=false
 	refresh_versions.disabled=false
 
