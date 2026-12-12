@@ -161,6 +161,19 @@ static func personal_day_off(p: Dictionary,day: int) -> bool:
 # calendar commitments, not claims about a public person's private itinerary.
 static func _performer_work_window(p: Dictionary,day: int) -> Vector2i:
 	var profile := str(p.get("performer_schedule_profile","SCREEN"))
+	# Other esports are real time commitments, not CS practice. Use the same
+	# deterministic work-window gate as other occupations; no extra daily simulation.
+	if profile in ["DOTA_PRO","DOTA_FLEX"]:
+		var full_time := profile=="DOTA_PRO"
+		var week_day := posmod(day-1,7)
+		var intensive_week := life_roll(p,day-week_day,"dota-intensive-week",100)<24
+		var chance_dota := (97 if full_time else 79) if not weekend(day) else (72 if full_time else 45)
+		if intensive_week: chance_dota=99 if full_time else 87
+		if life_roll(p,day,"dota-duty",100)>=chance_dota: return Vector2i.ZERO
+		var start_dota := 10*60+15*life_roll(p,day,"dota-start",9)
+		var duration_dota := (8*60 if full_time else 5*60)+15*life_roll(p,day,"dota-duration",9)
+		if intensive_week: duration_dota+=90
+		return Vector2i(start_dota,mini(1440,start_dota+duration_dota))
 	var music := profile=="MUSIC"
 	var is_weekend := weekend(day)
 	var chance := 90
