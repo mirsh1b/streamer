@@ -320,3 +320,52 @@ static func _read_chunked(file: FileAccess, expected: String, collect: bool) -> 
 		remaining-=count
 	if file.get_position()!=file.get_length() or ctx.finish().hex_encode()!=digest: return {}
 	return {"bytes":raw}
+
+# Compress an existing plain migration checkpoint without parsing or changing
+# a single JSON byte. The caller retains the original until independent
+# verification and atomic replacement succeed. Never used on the downgrade
+# compatibility copy (.pre_compression.bak).
+static func compress_plain_backup(source: String,stage: String) -> bool:
+	if source==stage or compressed(source) or FileAccess.file_exists(stage): return false
+	var input:=FileAccess.open(source,FileAccess.READ)
+	if input==null: return false
+	var total:=input.get_length()
+	if total<MIN_COMPRESS_BYTES: return false
+	# Only ordinary JSON object checkpoints; unknown formats stay untouched.
+	if input.get_buffer(1).get_string_from_ascii()!="{": return false
+	input.seek(0)
+	var output:=FileAccess.open(stage,FileAccess.WRITE)
+	if output==null: return false
+	var ctx:=HashingContext.new()
+	var ok:=ctx.start(HashingContext.HASH_SHA256)==OK
+	output.store_buffer(CHUNK_MAGIC.to_ascii_buffer())
+	output.store_64(total)
+	output.store_buffer("0".repeat(64).to_ascii_buffer())
+	var remaining:=total
+	while ok and remaining>0:
+		var count:=mini(CHUNK_BYTES,remaining)
+		var raw:=input.get_buffer(count)
+		if raw.size()!=count or ctx.update(raw)!=OK:
+			ok=false
+			break
+		var packed:=raw.compress(FileAccess.COMPRESSION_ZSTD)
+		var stored:=packed.size() if not packed.is_empty() and packed.size()<count else 0
+		output.store_32(count)
+		output.store_32(stored)
+		output.store_buffer(packed if stored>0 else raw)
+		ok=output.get_error()==OK
+		remaining-=count
+	var digest: String=ctx.finish().hex_encode() if ok else ""
+	if ok and digest.length()==64 and input.get_length()==total:
+		output.seek(12)
+		output.store_buffer(digest.to_ascii_buffer())
+		output.flush()
+		ok=output.get_error()==OK and output.get_length()<total
+	else:
+		ok=false
+	output.close()
+	input.close()
+	# Exact logical SHA of the original raw file, not just parsed equality.
+	ok=ok and verify_digest(stage,digest) and FileAccess.get_sha256(source)==digest
+	if not ok: DirAccess.remove_absolute(stage)
+	return ok

@@ -30,11 +30,11 @@ static func remove(absolute: String) -> bool:
 			if name.begins_with(prefix) and (name.ends_with(".bak") or name.ends_with(".bak.tmp")):
 				if directory.remove(name)!=OK: return false
 	for suffix in MIGRATION_BACKUPS:
-		for ending in [".tmp",""]:
+		for ending in [".compact.tmp",".tmp",""]:
 			var target: String = absolute+suffix+ending
 			if FileAccess.file_exists(target) and DirAccess.remove_absolute(target)!=OK: return false
 	# Keep corrupt/recovered evidence and all other slots. Remove primary last.
-	for suffix in [".launcher-profile.json.tmp",".launcher-profile.json",".browser.json.tmp",".browser.json",".archive-index.json.tmp",".archive-index.json",".repair.tmp",".bak.tmp",".bak",".migration-older-tmp",".tmp",""]:
+	for suffix in [".size-report.json.tmp",".size-report.json",".launcher-profile.json.tmp",".launcher-profile.json",".browser.json.tmp",".browser.json",".archive-index.json.tmp",".archive-index.json",".repair.tmp",".bak.tmp",".bak",".migration-older-tmp",".tmp",""]:
 		var target := absolute+str(suffix)
 		if FileAccess.file_exists(target) and DirAccess.remove_absolute(target)!=OK: return false
 	return true

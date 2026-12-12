@@ -50,6 +50,9 @@ var _stream_checkpoint_cache: Dictionary = {}
 # Only the completed world prehistory is immutable. Never share live profiles,
 # match ledgers, social state or any other mutable career branch with the writer.
 var _frozen_prehistory: Dictionary = {}
+# Writer-owned once-per-session scan of old migration backups. No UI I/O.
+var _backup_compaction_seen: Dictionary={}
+
 
 
 func _read(path: String) -> Dictionary:
@@ -672,6 +675,8 @@ func _write_disk(absolute: String, career: Dictionary, frozen_archive: Dictionar
 		_stream_checkpoint_cache={}
 	_cold_compaction_result=prepared.get("replacements",{})
 	_write_launcher_profile(absolute,career)
+	_compact_legacy_migration_backups(absolute)
+	_publish_size_report(absolute,streamed)
 	return true
 
 # Disk-only public history access for the save browser/inspectors. This does
@@ -1467,3 +1472,52 @@ func _preserve_plain_checkpoint(absolute: String) -> bool:
 		DirAccess.remove_absolute(copy)
 		return false
 	return true
+
+# Keep every historical recovery point. Re-encode only known migration
+# backups that the existing decoder can read; never touch .bak, quarantine,
+# pending writes or the explicit plain-JSON downgrade checkpoint.
+func _compact_legacy_migration_backups(absolute: String) -> void:
+	for suffix in SlotArtifacts.MIGRATION_BACKUPS:
+		if suffix==".pre_compression.bak": continue
+		var path:=absolute+str(suffix)
+		if _backup_compaction_seen.has(path) or not FileAccess.file_exists(path): continue
+		_backup_compaction_seen[path]=true
+		var stage:=path+".compact.tmp"
+		if FileAccess.file_exists(stage): continue
+		if Codec.compress_plain_backup(path,stage):
+			# No pre-delete. On an OS replacement failure the original survives.
+			if DirAccess.rename_absolute(stage,path)!=OK: DirAccess.remove_absolute(stage)
+
+# The report is derived from already emitted frames, not a second JSON pass.
+# This is optional telemetry; it contains no profile names or match contents.
+func _publish_size_report(absolute: String,streamed: Dictionary) -> void:
+	var sections: Array=[]
+	for key in streamed.get("sections",{}):
+		var section: Dictionary=streamed["sections"][key]
+		sections.append({"branch":str(key),"raw_bytes":int(section.get("raw_bytes",0)),"stored_bytes":int(section.get("stored_bytes",0))})
+	sections.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["stored_bytes"])>int(b["stored_bytes"]))
+	var artifacts: Array=[]
+	var total:=0
+	var directory:=DirAccess.open(absolute.get_base_dir())
+	if directory==null: return
+	var prefix:=absolute.get_file()
+	for name in directory.get_files():
+		if directory.is_link(name) or (name!=prefix and not name.begins_with(prefix+".")): continue
+		if name.ends_with(".size-report.json") or name.ends_with(".size-report.json.tmp"): continue
+		var file:=FileAccess.open(absolute.get_base_dir().path_join(name),FileAccess.READ)
+		if file==null: continue
+		var bytes:=file.get_length()
+		file.close()
+		total+=bytes
+		artifacts.append({"suffix":name.trim_prefix(prefix),"bytes":bytes})
+	artifacts.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["bytes"])>int(b["bytes"]))
+	var report: Dictionary={"version":1,"total_slot_bytes":total,"raw_checkpoint_bytes":int(streamed.get("raw_bytes",0)),"sections":sections,"artifacts":artifacts,"reused_frames":int(streamed.get("reused_frames",0)),"encoded_frames":int(streamed.get("encoded_frames",0)),"reused_pages":int(streamed.get("reused_pages",0))}
+	var path:=absolute+".size-report.json"
+	var stage:=path+".tmp"
+	var output:=FileAccess.open(stage,FileAccess.WRITE)
+	if output==null: return
+	output.store_string(JSON.stringify(report,"  "))
+	output.flush()
+	var ok:=output.get_error()==OK
+	output.close()
+	if not ok or DirAccess.rename_absolute(stage,path)!=OK: DirAccess.remove_absolute(stage)

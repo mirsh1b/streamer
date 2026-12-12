@@ -78,6 +78,8 @@ func write_checkpoint(path: String, career: Dictionary, source_path: String = ""
 		_previous_page_sources=previous.get("page_sources",{})
 	for key in keys:
 		if not _ok: break
+		var raw_start:=_total
+		var disk_start:=_out_offset
 		var prefix := ("" if first else ",")+JSON.stringify(key,"",true,true)+":"
 		first=false
 		var old: Dictionary = old_sections.get(key,{})
@@ -101,7 +103,7 @@ func write_checkpoint(path: String, career: Dictionary, source_path: String = ""
 			var depth := 1 if key=="faceit_players" else (3 if key=="profile_match_archive" else 2)
 			_emit_value(career[key],depth,1 if key=="profile_match_archive" else 0)
 			_flush()
-		_sections[key]={"prefix":prefix,"frames":_section}
+		_sections[key]={"prefix":prefix,"frames":_section,"raw_bytes":_total-raw_start,"stored_bytes":_out_offset-disk_start}
 		_previous=[]
 		_previous_by_digest={}
 		_section=[]
@@ -227,14 +229,14 @@ func _flush() -> void:
 		return
 	# Mutable branches are always serialized. Only identical UTF-8 frames
 	# may reuse compressed bytes, so same-size edits are never missed.
-	if _frame_index<_previous.size() and _previous[_frame_index].get("digest","")==digest and _reuse(_previous[_frame_index],raw):
+	if _frame_index<_previous.size() and _previous[_frame_index].get("digest","")==digest and _reuse(_previous[_frame_index],raw,digest):
 		_frame_index+=1
 		return
 	if not _ok: return
 	# A lexicographic insertion or removal shifts offsets. Hash lookup
 	# reuses exact unchanged frames regardless of their previous position.
 	var candidate: Dictionary=_previous_by_digest.get(digest,{})
-	if not candidate.is_empty() and _reuse(candidate,raw):
+	if not candidate.is_empty() and _reuse(candidate,raw,digest):
 		_frame_index+=1
 		return
 	if not _ok: return
@@ -244,7 +246,7 @@ func _flush() -> void:
 	if not _edge: _encoded_frames+=1
 	_frame_index+=1
 
-func _reuse(frame: Dictionary, known_raw: PackedByteArray = PackedByteArray()) -> bool:
+func _reuse(frame: Dictionary, known_raw: PackedByteArray = PackedByteArray(), known_digest: String = "") -> bool:
 	if _source==null: return false
 	var offset := int(frame.get("offset",-1))
 	if offset<Codec.HEADER_BYTES or offset>_source.get_length()-8: return false
@@ -259,7 +261,10 @@ func _reuse(frame: Dictionary, known_raw: PackedByteArray = PackedByteArray()) -
 	var raw := known_raw
 	if raw.is_empty():
 		raw=payload if stored==0 else payload.decompress(count,FileAccess.COMPRESSION_ZSTD)
-	if raw.size()!=count or Codec._raw_digest(raw)!=str(frame.get("digest","")): return false
+	# _flush already hashed known_raw. For frozen frames we still hash the
+	# decompressed source. Final checkpoint verification is unchanged.
+	var actual_digest:=known_digest if not known_raw.is_empty() and known_digest.length()==64 else Codec._raw_digest(raw)
+	if raw.size()!=count or actual_digest!=str(frame.get("digest","")): return false
 	# The manager verified the prior physical file digest before reuse;
 	# verification of the new file will independently decompress these bytes.
 	_write_frame(raw,payload,stored,str(frame["digest"]),offset)
