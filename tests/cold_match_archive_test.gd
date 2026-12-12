@@ -31,7 +31,8 @@ func _run() -> void:
 	var snap := manager._career_snapshot(career)
 	var page_id: String=state["index"]["1"]
 	assert(is_same(Cold.live_state(snap)["pages"][page_id],state["pages"][page_id]))
-	assert(not is_same(Cold.live_state(snap)["index"],state["index"]))
+	assert(is_same(Cold.live_state(snap)["index"],state["index"]) and state["index"].is_read_only())
+	assert(is_same(Cold.live_state(snap)["pages"],state["pages"]) and state["pages"].is_read_only())
 	var path := ProjectSettings.globalize_path("user://qa_cold_archive_%d.json"%Time.get_ticks_usec())
 	manager.save_path=path
 	assert(manager.queue_autosave(career))
@@ -46,6 +47,16 @@ func _run() -> void:
 	damaged["digest"]="0".repeat(64)
 	assert(Cold.card(corrupted["profile_match_archive"],"1").is_empty())
 	assert(Cold.card(restored["profile_match_archive"],"1")==card)
+	# New pages must detach shared directories without altering older snapshots.
+	var prior_index: Dictionary=state["index"]
+	var prior_pages: Dictionary=state["pages"]
+	prior_index.make_read_only()
+	prior_pages.make_read_only()
+	hot["101"]=card.duplicate(true)
+	storage["serial"]=101
+	Archive.prune(career)
+	assert(not prior_index.has("101") and state["index"].has("101"))
+	assert(not is_same(prior_pages,state["pages"]) and Cold.card(storage,"101")==card)
 	career["day"]=2
 	assert(manager.save_career(career))
 	assert(int(manager._read(path+".bak")["day"])==1)

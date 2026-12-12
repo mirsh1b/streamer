@@ -16,3 +16,7 @@
 - На диске остаётся один самодостаточный прежний JSON/NRZ2-файл. На загрузке сжатые строки страниц и индекс читаются вместе с сейвом; детальная история распаковывается по запросу. Это ленивая распаковка, не физическая постраничная подгрузка с диска. Существующую предысторию пока не выносим из основной карьеры.
 - Ранее удалённые старым кодом карточки не восстанавливаются искусственно. Старые клиенты не интерпретируют новые холодные страницы, но формат файла и прежние горячие истории не меняются.
 - Дополнительная фикстура: tests/cold_match_archive_test.gd. Не запущена.
+
+### Copy-on-write cold catalog
+
+The scalar match index and sealed page directory are shared read-only between the live archive and save snapshots. Archiving new cards or acknowledging persisted compression detaches the affected directory before writing. Unsupported JSON trees remain unarchived rather than being converted. Large cold-only archives qualify for streamed checkpoints.

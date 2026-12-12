@@ -28,12 +28,12 @@ static func _json_tree(value: Variant,depth: int=0) -> bool:
 	if depth>32: return false
 	if value is Dictionary:
 		for key in value:
-			if not key is String and not key is int: return false
+			if not key is String: return false
 			if not _json_tree(value[key],depth+1): return false
 	elif value is Array:
 		for child in value:
 			if not _json_tree(child,depth+1): return false
-	elif typeof(value)>TYPE_STRING:
+	elif typeof(value)>TYPE_STRING or (value is float and not is_finite(value)):
 		return false
 	return true
 
@@ -81,9 +81,16 @@ static func _seal(archive: Dictionary,maps: Dictionary,records: Dictionary) -> v
 		archive[FIELD]=s
 	var index: Dictionary=s["index"]
 	var pages: Dictionary=s["pages"]
-	if s.is_read_only() or index.is_read_only() or pages.is_read_only(): return
+	if s.is_read_only(): return
 	for id in records:
 		if index.has(id) or not maps.has(id): return
+	# Published snapshots share read-only maps. Detach only on new archive writes.
+	if index.is_read_only():
+		index=index.duplicate()
+		s["index"]=index
+	if pages.is_read_only():
+		pages=pages.duplicate()
+		s["pages"]=pages
 	var page_id := "p"+str(records.keys()[0])
 	while pages.has(page_id): page_id+="_"
 	var page := {"records":records}
@@ -99,21 +106,41 @@ static func _seal(archive: Dictionary,maps: Dictionary,records: Dictionary) -> v
 static func snapshot(career: Dictionary) -> Dictionary:
 	var s := live_state(career)
 	if s.is_empty(): return {}
+	var index: Dictionary=s["index"]
 	var pages: Dictionary=s["pages"]
 	var copy := s.duplicate()
+	copy["index"]={}
 	copy["pages"]={}
 	copy=copy.duplicate(true)
-	var detached: Dictionary={}
-	for id in pages:
-		var page: Variant=pages[id]
-		if page is Dictionary and (page.is_read_only() or _json_tree(page)):
-			_freeze(page)
-			detached[id]=page
-		elif page is Dictionary or page is Array:
-			detached[id]=page.duplicate(true)
-		else:
-			detached[id]=page
-	copy["pages"]=detached
+	# Freeze the scalar index once; reuse it until a new page is published.
+	var index_safe := true
+	if not index.is_read_only():
+		for id in index:
+			if not id is String or not index[id] is String:
+				index_safe=false
+				break
+		if index_safe: index.make_read_only()
+	copy["index"]=index if index_safe else index.duplicate(true)
+	# The page directory can also be shared once all pages are sealed.
+	if not pages.is_read_only():
+		var all_sealed := true
+		for id in pages:
+			var page: Variant=pages[id]
+			if page is Dictionary and (page.is_read_only() or _json_tree(page)):
+				_freeze(page)
+			else:
+				all_sealed=false
+		if all_sealed: pages.make_read_only()
+	if pages.is_read_only():
+		copy["pages"]=pages
+	else:
+		var detached: Dictionary={}
+		for id in pages:
+			var page: Variant=pages[id]
+			if page is Dictionary and page.is_read_only(): detached[id]=page
+			elif page is Dictionary or page is Array: detached[id]=page.duplicate(true)
+			else: detached[id]=page
+		copy["pages"]=detached
 	return copy
 
 static func _pack(page: Dictionary) -> Dictionary:
@@ -157,12 +184,14 @@ static func prepare_for_write(career: Dictionary) -> Dictionary:
 # Main-thread acknowledgement AFTER the exact checkpoint was verified and
 # published. A newer page/slot is never overwritten by a stale worker.
 static func apply_compaction(target: Dictionary,replacements: Dictionary) -> void:
-	if target.is_empty() or not target.get("pages") is Dictionary: return
+	if target.is_empty() or target.is_read_only() or not target.get("pages") is Dictionary: return
 	var pages: Dictionary=target["pages"]
-	if pages.is_read_only(): return
 	for id in replacements:
 		var change: Dictionary=replacements[id]
 		if pages.has(id) and is_same(pages[id],change["before"]):
+			if pages.is_read_only():
+				pages=pages.duplicate()
+				target["pages"]=pages
 			pages[id]=change["after"]
 
 static func _decode_page(page: Dictionary) -> Dictionary:

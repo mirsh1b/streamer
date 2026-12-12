@@ -29,6 +29,8 @@ static func eligible(career: Dictionary) -> bool:
 	var played: Variant = career.get("profile_match_archive",{})
 	var roster: Variant = career.get("faceit_players",[])
 	var own_matches: Variant = career.get("match_archive",[])
+	var cold: Variant = played.get("cold_match_archive_v1",{}) if played is Dictionary else {}
+	if cold is Dictionary and cold.get("index") is Dictionary and cold["index"].size()>=LARGE_ROWS: return true
 	return (archive is Dictionary and archive.get("maps") is Array and archive["maps"].size()>=LARGE_ROWS) or (played is Dictionary and played.get("maps") is Dictionary and played["maps"].size()>=LARGE_ROWS) or (roster is Array and roster.size()>=LARGE_ROWS) or (own_matches is Array and own_matches.size()>=LARGE_ROWS)
 
 # Source must be a previously verified primary (the manager checks its exact
