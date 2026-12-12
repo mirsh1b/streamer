@@ -16,6 +16,8 @@ const GOLD := Color("#e9b77d")
 var groups: Array = []
 var own: Dictionary = {}
 var own_party: Array = []
+var own_target: int = 5
+var captain_text: String = ""
 var query: LineEdit
 var role: OptionButton
 var elo_filter: OptionButton
@@ -257,11 +259,14 @@ func _render() -> void:
 		var empty:=_box(rows)
 		var message:=_label(empty,"Сейчас нет публичных объявлений." if groups.is_empty() else "Нет подходящих объявлений. Измени фильтры.",18,MUTED)
 		message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	_label(party,"МОЯ ПАТИ",13,ORANGE,true); _label(party,"%d из 5 участников"%(own_party.size()+1),23,INK,true)
-	_slots(party,own_party.size()+1)
+	_label(party,"МОЯ ПАТИ",13,ORANGE,true); _label(party,"%d из %d участников"%[own_party.size()+1,own_target],23,INK,true)
+	_slots(party,own_party.size()+1,own_target)
+	if not captain_text.is_empty():
+		var captain:=_label(party,captain_text,13,ORANGE,true)
+		captain.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	if not own.is_empty(): _person(party,own,48)
 	for p in own_party: _person(party,p)
-	for i in range(maxi(0,4-own_party.size())):
+	for i in range(maxi(0,own_target-1-own_party.size())):
 		var empty:=_box(party,Color("#202020"),Color("#303030"),9); _label(empty,"+   Свободное место",14,MUTED)
 	if not demo:
 		_button(party,"К лобби FACEIT",func(): lobby_requested.emit(),not own_party.is_empty()).disabled=controls_locked

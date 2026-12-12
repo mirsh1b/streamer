@@ -198,7 +198,7 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 	for raw in ids:
 		if s["groups"].size()>=capacity: break
 		var id:=str(raw)
-		if used.has(id) or s["cooldown"].has(id) or now+15>=int(entries[id]["until"]): continue
+		if used.has(id) or s["groups"].has(id) or s["cooldown"].has(id) or now+15>=int(entries[id]["until"]): continue
 		var p: Dictionary=by_id[id]
 		var kind:=Activity.category(p)
 		var traits:=Personality.traits(id)
@@ -341,6 +341,8 @@ static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary,b
 			leader=str(willing[0])
 			captain=by_id[leader]
 			pressure={}
+			row["captain_pressure"]={}
+		var dissent: Dictionary=row.get("captain_pressure",{})
 		var survivors: Array=[leader]
 		var match_key := "%s/%d/%d"%[key,now,row["matches"]]
 		for id in ids:
@@ -350,7 +352,10 @@ static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary,b
 			var bond := Parties.bond(captain,p)
 			var decision := Decisions.review(leader,str(id),board,float(bond["trust"]),float(bond["tension"]),float(pressure.get(id,0.0)),match_key)
 			pressure[id]=decision["pressure"]
-			if decision["action"]!="KICK" and id in willing and _valid_group([captain,p]): survivors.append(id)
+			var reverse := Parties.bond(p,captain)
+			var response := Decisions.captain_review(str(id),leader,board,float(reverse["trust"]),float(reverse["tension"]),float(dissent.get(id,0.0)),match_key)
+			dissent[id]=response["pressure"]
+			if decision["action"]!="KICK" and not bool(response["leave"]) and id in willing and _valid_group([captain,p]): survivors.append(id)
 			else:
 				s["cooldown"][str(id)]=now+POST_COOLDOWN
 				if decision["action"]=="KICK":
@@ -365,6 +370,7 @@ static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary,b
 			_drop(s,str(key),now)
 			continue
 		row["members"]=survivors
+		row["captain_pressure"]=dissent
 		row["pressure"]=pressure
 		row["target"]=3 if survivors.size()==3 or Decisions.wants_expansion(captain,victory,int(row["matches"]),match_key) else 2
 		row["phase"]="BREAK"
@@ -379,11 +385,11 @@ static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary,b
 
 # A human departure does not delete the NPCs' own agreement. Only retain a
 # real compatible NPC duo; they must independently return to the real queue.
-static func resume_npc_duo(c: Dictionary,ids: Array,played: int,pressure: Dictionary={}) -> void:
+static func resume_npc_duo(c: Dictionary,ids: Array,played: int,pressure: Dictionary={},excluded: Array=[]) -> void:
 	if ids.size()!=2 or ids[0]==ids[1]: return
 	var s:=state(c)
 	var taken:=locked(c)
-	if taken.has(ids[0]) or taken.has(ids[1]) or s["groups"].size()>=MAX_GROUPS: return
+	if taken.has(ids[0]) or taken.has(ids[1]) or s["groups"].has(str(ids[0])) or s["groups"].size()>=MAX_GROUPS: return
 	for row in s["groups"].values():
 		if row.get("members",[]).any(func(id): return id in ids): return
 	var a:=Accounts.owner(c,str(ids[0]))
@@ -395,7 +401,7 @@ static func resume_npc_duo(c: Dictionary,ids: Array,played: int,pressure: Dictio
 	if str(a.get("id",""))!=str(ids[0]) or str(b.get("id",""))!=str(ids[1]): return
 	var ready:=maxi(now+captain_delay(str(ids[0]),now,true),maxi(int(Activity.ledger(a).get("until",now)),int(Activity.ledger(b).get("until",now))))
 	if ready>=now+120: return
-	s["groups"][str(ids[0])]={"members":ids.duplicate(),"target":2,"phase":"BREAK","role":"RIFLER","posted":now,"ready_at":ready,"until":now+120,"matches":played,"pressure":pressure.duplicate(true)}
+	s["groups"][str(ids[0])]={"members":ids.duplicate(),"target":2,"phase":"BREAK","role":"RIFLER","posted":now,"ready_at":ready,"until":now+120,"matches":played,"pressure":pressure.duplicate(true),"excluded":excluded.duplicate()}
 
 # Candidates are real unreserved queue entrants, never generated on demand.
 static func recruitment_candidates(c: Dictionary,existing: Array) -> Array:

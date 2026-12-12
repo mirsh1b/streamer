@@ -635,6 +635,7 @@ static func _hub_draw_friend_page(ui,list: Control,rows: Array,s: Dictionary,soc
 		else:
 			var requested_today := int(s["requests"].get(id,-1))==int(ui.career["day"])
 			var action := _hub_action(ui,actions,Portal.words(ui,"Agree now","Согласовать серию") if id in ui.party_ids else Portal.words(ui,"Arrange games  ›","Договориться  ›"),func():
+				if not ui.npc_party_host.is_empty(): return
 				var ok := start_now(ui.career,id,ui.party_ids,amount.selected+1) if id in ui.party_ids else schedule(ui.career,id,window.selected,amount.selected+1)
 				ui.social_notice=Portal.words(ui,"Session agreed, subject to availability","Договорились, с учётом доступности") if ok else refusal(ui,id,window.selected)
 				if ok: ui.set_meta("PartyHubView",1)
@@ -664,6 +665,7 @@ static func _hub_stacks(ui,parent: Control,s: Dictionary,busy: bool) -> void:
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	controls.add_child(title)
 	_hub_action(ui,controls,Portal.words(ui,"Save party","Сохранить группу"),func():
+		if not ui.npc_party_host.is_empty(): return
 		var saved := save_stack(ui.career,title.text,ui.party_ids)
 		if saved: ui.set_meta("PartyHubStackDraft","")
 		ui.social_notice=Portal.words(ui,"Roster saved","Состав сохранён") if saved else Portal.words(ui,"Choose friends, a unique name and roster (max 5).","Нужны друзья, уникальное название и состав (до 5 стаков).")
@@ -684,6 +686,7 @@ static func _hub_stacks(ui,parent: Control,s: Dictionary,busy: bool) -> void:
 			_hub_action(ui,members,str(p.get("name",id))+" · "+ui._t(Rules.presence(ui.career,id,ui.party_ids)),ui._toggle_party.bind(true,id),HUB_BLUE,busy or id in ui.party_ids or ui.party_ids.size()>=4 or not Rules.party_invite_reason(ui.career,id).is_empty())
 		var actions := _hub_flow(entry)
 		_hub_action(ui,actions,Portal.words(ui,"Assemble roster","Собрать стак"),func():
+			if not ui.npc_party_host.is_empty(): return
 			ui.social_notice=Portal.words(ui,"%d joined. Others are unavailable or declined.","Присоединились: %d. Остальные недоступны или отказались.")%invite_stack(ui.career,name,ui.party_ids)
 			ui._save_faceit_social(),HUB_MINT,busy)
 		_hub_action(ui,actions,Portal.words(ui,"Remove","Удалить"),func(): s["stacks"].erase(name); ui._save_faceit_social(),HUB_RED,busy)
@@ -755,7 +758,7 @@ static func _hub_discovery(ui,parent: Control,busy: bool) -> void:
 
 static func build(ui,parent: Control) -> void:
 	var s := state(ui.career)
-	var busy: bool=ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running or ui.clock_running
+	var busy: bool=ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running or ui.clock_running or not ui.npc_party_host.is_empty()
 	var social := Rules.social(ui.career)
 	var header := _hub_flow(parent)
 	var back := _hub_action(ui,header,Portal.words(ui,"‹ FACEIT","‹ FACEIT"),ui._faceit_open_play,HUB_BLUE,ui.match_busy or ui.activity_busy or ui.planner_running)
@@ -765,6 +768,9 @@ static func build(ui,parent: Control) -> void:
 	Portal.line(ui,hero,"FACEIT  /  PARTY HUB",12,HUB_BLUE,true)
 	Portal.line(ui,hero,Portal.words(ui,"Teammates & stacks","Напарники и стаки"),27,Portal.WHITE,true)
 	Portal.line(ui,hero,Portal.words(ui,"Find players, arrange games and build a reliable roster.","Находи игроков, договаривайся о матчах и собирай свой состав."),13,HUB_MUTED)
+	if not ui.npc_party_host.is_empty():
+		Portal.line(ui,hero,ui._npc_party_caption(),13,HUB_GOLD,true)
+		_hub_action(ui,hero,"Покинуть пати NPC",ui._leave_npc_host_party,HUB_RED,ui.match_busy or ui.activity_busy or ui.planner_running)
 	var roster := _hub_flow(hero)
 	var seats := "●".repeat(clampi(ui.party_ids.size()+1,1,5))+"○".repeat(clampi(4-ui.party_ids.size(),0,4))
 	Portal.line(ui,roster,seats+"  "+Portal.words(ui,"Group %d/5","Группа %d/5")%(ui.party_ids.size()+1),16,HUB_MINT,true)

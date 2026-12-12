@@ -88,3 +88,18 @@ static func continuation_chance(p: Dictionary,played: int,won: bool) -> float:
 	var loss_reaction := -0.12 if str(traits["style"])=="IMPULSIVE" else (-0.05 if ambition<0.6 else 0.02)
 	var base := 0.58+ambition*0.23+patience*0.09+(0.04 if won else loss_reaction)
 	return clampf(base-maxf(0.0,fatigue-25.0)*0.012-float(maxi(0,played-1))*0.075,0.0,0.94)
+
+# A member can refuse to continue with a captain. Use the same evidence
+# model as a captain's review, but keep the directional memory separate.
+# A single poor performance is not automatically a reason to leave.
+static func captain_review(member: String,captain: String,board: Array,trust: float,tension: float,previous: float,key: String) -> Dictionary:
+	var decision := review(member,captain,board,trust,tension,previous,key+"/member-review")
+	return {"leave":decision["action"]=="KICK","pressure":decision["pressure"],"reason":decision["reason"],"rating":decision["rating"]}
+
+static func departure_phrase(member: String,captain_name: String,decision: Dictionary) -> String:
+	var style := str(Personality.traits(member)["style"])
+	if style in ["IMPULSIVE","COMPETITIVE","AMBITIOUS"]:
+		return "%s, с такой игрой я дальше не пойду. Найду другую группу."%captain_name
+	if style=="ANALYTICAL":
+		return "Я выхожу из группы: %s. Рейтинг капитана %.2f."%[str(decision["reason"]),float(decision["rating"])]
+	return "Спасибо за игры, но я лучше продолжу в другом составе."

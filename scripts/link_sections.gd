@@ -3926,6 +3926,9 @@ static func lfg(ui,parent: Control) -> void:
 	view.name="LinkLFGWorkspace"
 	view.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	view.controls_locked=locked
+	if not ui.npc_party_host.is_empty():
+		view.own_target=int(ui.npc_party_host.get("target",members.size()+1))
+		view.captain_text=ui._npc_party_caption()
 	view.set_data(groups,own,members)
 	parent.add_child(view)
 	view.set_filters(ui.get_meta("FaceitPartyFinderFilters",{}))
