@@ -242,14 +242,25 @@ static func build(ui) -> void:
 		number.name="CSChange_"+group+"_"+key
 		number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		number.tooltip_text="Изменение в единицах силы, не в процентах."
-	var note := row(detail,16)
-	var help := label(note,"Новые матчи 5×5 используют текущую версию. Начатые матчи сохраняют прежний баланс.",15,MUTED,true)
+	var help := label(detail,"Новые матчи 5×5 используют текущую версию. Начатые матчи сохраняют прежний баланс.",15,MUTED,true)
 	help.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	help.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var primary: Button
 	if selected!=serial:
-		button(note,"К актуальной версии  →","CSLatest",Callable(ui,"_select_cs_update").bind("NOTES",-1),true)
+		primary=button(detail,"К актуальной версии  →","CSLatest",Callable(ui,"_select_cs_update").bind("NOTES",-1),true)
 	else:
-		button(note,"Смотреть мету  →","CSViewMeta",Callable(ui,"_select_cs_update").bind("META",int(ui.cs_update_serial)),true)
+		primary=button(detail,"СМОТРЕТЬ ТЕКУЩУЮ МЕТУ  →","CSViewMeta",Callable(ui,"_select_cs_update").bind("META",int(ui.cs_update_serial)),true)
+	primary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	primary.custom_minimum_size.y=56 if compact else 68
+	primary.add_theme_font_size_override("font_size",19 if compact else 22)
+	primary.alignment=HORIZONTAL_ALIGNMENT_CENTER
+	for state in ["normal","hover","pressed"]:
+		var fill := ORANGE if state=="normal" else Color("#ffd096") if state=="hover" else Color("#d9913f")
+		var skin := UI.surface(fill,fill,12)
+		skin.set_corner_radius_all(8)
+		primary.add_theme_stylebox_override(state,skin)
+	for color_key in ["font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]:
+		primary.add_theme_color_override(color_key,Color("#151b23"))
+
 
 static func cover(parent: Control,map: String,height: int,tile := false) -> VBoxContainer:
 	var frame := PanelContainer.new()
