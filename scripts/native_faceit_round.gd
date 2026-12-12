@@ -211,14 +211,20 @@ static func _current_round_valid(trace: PackedFloat64Array,ct: int,model: int=1,
 		3: return winner==ct and terminal==7
 	return false
 
-func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site:String) -> PackedFloat64Array:
+func prepare_input(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site:String) -> PackedFloat64Array:
 	if not sim.match_constants_enabled or not sim.round_terms_enabled or not sim.power_cache_enabled or sim.round_balance_model not in [1,2,3,4,5,Perf.LOW_VARIANCE_VERSION,Form.COMBAT_BALANCE_VERSION] or Ranked.VERSION!=3 or RoundV4.VERSION!=4: return PackedFloat64Array()
-	var data := _input(sim,ct,tactic,enemy,emergency,captain,site)
+	return _input(sim,ct,tactic,enemy,emergency,captain,site)
+
+func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site:String) -> PackedFloat64Array:
+	return run_prepared(sim,prepare_input(sim,ct,tactic,enemy,emergency,captain,site),ct,emergency)
+
+func run_prepared(sim,data: PackedFloat64Array,ct: int,emergency: bool,allow_cuda: bool=true) -> PackedFloat64Array:
+	if data.is_empty(): return PackedFloat64Array()
 	# The shipping native module exposes combat_checked; older payloads
 	# retain combat. Both use the same lethal-duel and objective-timing model.
 	var saved_rng: int = sim.rng.state
 	var cuda_scope: int=sim.cuda_batch_scope if _cuda_npc_only else 0
-	var observe_cuda: bool=Cuda.mode!=0 and cuda_scope>0
+	var observe_cuda: bool=allow_cuda and Cuda.mode!=0 and cuda_scope>0
 	if observe_cuda and cuda_scope==2:
 		var candidate:=Cuda.offer(Cuda.FACEIT,data,saved_rng)
 		if not candidate.is_empty():
@@ -227,6 +233,7 @@ func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site
 			if _current_round_valid(gpu_trace,ct,int(sim.round_balance_model),emergency,int(sim.decider_team)):
 				sim.rng.state=int(candidate["state"])
 				return gpu_trace
+			Cuda.reject(Cuda.FACEIT)
 	var started: int=Time.get_ticks_usec() if observe_cuda else 0
 	var trace: Variant
 	if _checked_combat:

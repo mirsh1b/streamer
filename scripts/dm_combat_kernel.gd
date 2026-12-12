@@ -105,6 +105,7 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 	else:
 		raw_result=candidate["trace"]
 	if not raw_result is PackedFloat64Array or raw_result.size()!=n*5+(n*n if rank_enabled else 0):
+		if not candidate.is_empty(): Cuda.reject(Cuda.DM)
 		rng.state=saved_rng
 		return false
 	var result: PackedFloat64Array=raw_result
@@ -113,11 +114,13 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 	for i in range(n):
 		var off:=i*5
 		if not _integer(result[off],0,events) or not _integer(result[off+1],0,events) or not _integer(result[off+2],0,int(result[off])) or not _integer(result[off+3],0,1000000000+events) or not _integer(result[off+4],0,1000000000+events):
+			if not candidate.is_empty(): Cuda.reject(Cuda.DM)
 			rng.state=saved_rng
 			return false
 		kills+=int(result[off])
 		deaths+=int(result[off+1])
 	if kills!=events or deaths!=events:
+		if not candidate.is_empty(): Cuda.reject(Cuda.DM)
 		rng.state=saved_rng
 		return false
 	var contact_counts:=PackedInt32Array()
@@ -127,11 +130,13 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 		for i in range(n*n):
 			var value:=result[n*5+i]
 			if not _integer(value,0,events) or (i%(n+1)==0 and value!=0):
+				if not candidate.is_empty(): Cuda.reject(Cuda.DM)
 				rng.state=saved_rng
 				return false
 			contact_counts[i]=int(value)
 			total_contacts+=int(value)
 		if total_contacts!=events:
+			if not candidate.is_empty(): Cuda.reject(Cuda.DM)
 			rng.state=saved_rng
 			return false
 	# The entire output passed the original native DM validator. Only now
