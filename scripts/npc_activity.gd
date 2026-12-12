@@ -301,13 +301,46 @@ static func personal_busy(p: Dictionary,day: int,minute: int) -> bool:
 
 # Individual preferences move day to day. A ranked enthusiast might choose
 # mechanical practice today and return to FACEIT tomorrow.
+# Ambitions affect voluntary activity choice, never eligibility, results or XP.
+# Read the existing identity record; no initialization, RNG or global scans.
+static func ambition_interest(p: Dictionary,day: int,mode: String,observed: int = -1) -> float:
+	if day<1 or p.get("id","")=="you" or p.has("retired_day") or bool(p.get("retired",false)): return 1.0
+	var identity: Variant=p.get("link_identity",{})
+	if not identity is Dictionary: return 1.0
+	var row: Variant=identity.get("profile_ambition",{})
+	if not row is Dictionary or row.get("version")!=1: return 1.0
+	var kind := str(row.get("kind",""))
+	var matches_mode := (mode=="AIM" and kind in ["AIM_DUELS","AIM_WINS"]) or (mode=="AIM_CUP" and kind=="AIM_CUPS") or (mode=="DM" and kind in ["DM_MINUTES","DM_KILLS"]) or (mode=="FACEIT" and kind=="FACEIT_WINS")
+	if not matches_mode: return 1.0
+	var started := int(row.get("started",0))
+	var target := int(row.get("target",0))
+	var base := int(row.get("base",-1))
+	if started<1 or started>day or target<1 or base<0 or int(row.get("completed",0))>0: return 1.0
+	if mode=="FACEIT":
+		var uid := str(p.get("faceit_account_uid","faceit_primary_"+str(p.get("id",""))))
+		if uid.is_empty() or row.get("account_uid","")!=uid or p.get("link_faceit_public_uid","")!=uid or bool(p.get("faceit_no_account",false)) or bool(p.get("locked",false)) or bool(p.get("darknet_contract",false)): return 1.0
+		if bool(p.get("account_buyer",false)) and p.get("link_faceit_private_uid","")!=uid: return 1.0
+	var progress := int(row.get("last_progress",0))
+	if observed>=0:
+		if observed<base: return 1.0
+		progress=observed-base
+	if progress>=target: return 1.0
+	# Different personalities keep different degrees of commitment. A goal
+	# creates a preference, not a reservation or guaranteed daily activity.
+	var discipline := float(posmod((str(p.get("id",""))+"/ambition-drive").hash(),101))/100.0
+	var stalled := maxi(0,day-int(row.get("progress_day",started)))
+	var fade := lerpf(1.0,0.55,clampf(float(stalled-21)/90.0,0.0,1.0))
+	var boost := lerpf(0.35,1.05,discipline)*fade
+	return 1.0+boost
+
 static func daily_mode_interest(p: Dictionary,day: int,mode: String) -> float:
+	var goal_factor := ambition_interest(p,day,mode) if mode in ["FACEIT","DM"] else 1.0
 	if native_daily_enabled and mode in ["FACEIT","DM"]:
 		var native := _native_day(p,day)
-		if not native.is_empty(): return native[7 if mode=="FACEIT" else 8]*LifePhase.factor(p,day,mode)
+		if not native.is_empty(): return native[7 if mode=="FACEIT" else 8]*LifePhase.factor(p,day,mode)*goal_factor
 	var personal := life_roll(p,0,"mode/"+mode,101)
 	var today := life_roll(p,day,"mode/"+mode,101)
-	return (0.60+0.004*float(personal)+0.006*float(today))*LifePhase.factor(p,day,mode)
+	return (0.60+0.004*float(personal)+0.006*float(today))*LifePhase.factor(p,day,mode)*goal_factor
 
 static func rating_reaction(p: Dictionary, day: int) -> String:
 	var state: Dictionary = p.get("ranked_psychology",{})

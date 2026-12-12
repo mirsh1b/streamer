@@ -422,6 +422,19 @@ static func _club_played_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 				return true
 	return false
 
+# The live AIM ledger stops extra motivation immediately on reaching a goal,
+# even before the next staggered profile review.
+static func _ambition_weight(c: Dictionary,p: Dictionary,day: int,cup: bool = false) -> float:
+	var identity: Variant=p.get("link_identity",{})
+	if not identity is Dictionary: return 1.0
+	var row: Variant=identity.get("profile_ambition",{})
+	if not row is Dictionary: return 1.0
+	var kind := str(row.get("kind",""))
+	var key := "cup_titles" if cup and kind=="AIM_CUPS" else ("played" if not cup and kind=="AIM_DUELS" else ("wins" if not cup and kind=="AIM_WINS" else ""))
+	if key.is_empty(): return 1.0
+	var stats: Dictionary=c.get("aim_hub",{}).get("npc_stats",{}).get(str(p.get("id","")),{})
+	return Activity.ambition_interest(p,day,"AIM_CUP" if cup else "AIM",int(stats.get(key,0)))
+
 static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day: int = -2147483648, first_prize: int = 200) -> float:
 	var activity_day := int(c.get("day",1)) if day==-2147483648 else day
 	if p.has("retired_day") or Injuries.blocked(p,activity_day):
@@ -447,6 +460,7 @@ static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day
 		weight *= clampf((70.0-fatigue)/35.0,0.0,1.0)
 	if not cup:
 		weight *= Activity.daily_mode_interest(p,activity_day,"AIM") if activity_day!=1 else 1.0
+	weight *= _ambition_weight(c,p,activity_day,cup)
 	return clampf(weight,0.0,1.0)
 
 # Weighted sampling without replacement; a low-weight pro can still enter.
@@ -712,6 +726,7 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 		willingness*=1.32 if ceiling else _cup_social_factor(c,p,reg,day,opponent)
 	if rookie:
 		willingness*=rookie_cup_worker_multiplier(c,p,wallet)
+	willingness*=_ambition_weight(c,p,day,true)
 	return clampf(willingness,0.0,0.92)
 
 # A confirmed entry reserves the advertised competition window only for
@@ -1030,9 +1045,19 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 	var pool: Array = []
 	var busy_index := Activity.faceit_busy_index(c)
 	var target := mini(npc_duel_limit(day)-int(s.get("npc_duel_day_count",0)),rng.randi_range(4,8))
-	# At most a small random subset of the world plays on any given day.
+	# Retain the same global duel budget and bounded number of admission
+	# attempts. A minority of sampling attempts considers active AIM goals;
+	# everyone still passes the ordinary availability and willingness checks.
+	var motivated: Array=[]
+	if not historical:
+		for candidate in players:
+			if candidate is Dictionary and _ambition_weight(c,candidate,day)>1.0: motivated.append(candidate)
 	for attempt in range(mini(players.size()*2,240)):
-		var player: Dictionary = players[rng.randi_range(0,players.size()-1)]
+		var player: Dictionary
+		if not motivated.is_empty() and attempt%3==0:
+			player=motivated[rng.randi_range(0,motivated.size()-1)]
+		else:
+			player=players[rng.randi_range(0,players.size()-1)]
 		var id := str(player["id"])
 		if historical and (Special.is_identity(id) or (player.has("debut_day") and int(player["debut_day"])>day)): continue
 		if unavailable.has(id) or player.has("retired_day") or Moderation.banned(c,id,day) or not Activity.can_train_aim(c,player,day,duel_minute,busy_index):

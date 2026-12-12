@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Public, fictional personal goals. No training, roster, skill, reward or
-# economy decisions depend on this module. Counters are existing ledgers.
+# Public personal goals. Voluntary mode interest reads these records;
+# skill, eligibility, rewards and outcomes still come from real activities.
 const Identity = preload("res://scripts/identity_link.gd")
 const Catalog = preload("res://scripts/link_profile_catalog_voice.gd")
 const Connections = preload("res://scripts/link_faceit_connections.gd")
@@ -10,6 +10,8 @@ const HISTORY := "profile_ambition_history"
 const HISTORY_LIMIT := 6
 const NEXT_GOAL_DELAY := 28
 const RECONSIDER_DAYS := 365
+const PRACTICE_RECONSIDER_DAYS := 60
+const COMPETITIVE_RECONSIDER_DAYS := 120
 const TARGETS := {"TOP1":[1],"TOP20":[1,2],"TITLES":[1,2,3],"T1_TITLES":[1,2],"MVP":[1,2],"AIM_CUPS":[1,2,3],"AIM_WINS":[25,50,100],"DM_MINUTES":[300,600,1200],"DM_KILLS":[500,1000,2500],"AIM_DUELS":[50,100,200],"TOP5":[1,2],"FACEIT_WINS":[25,50,100]}
 const SPECIAL_GOALS := {"s1mple":"TOP1","donk":"T1_TITLES","m0nesy":"T1_TITLES","zywoo":"T1_TITLES","niko":"T1_TITLES","karrigan":"TITLES","jame":"TITLES","ropz":"T1_TITLES","apex":"T1_TITLES","fallen":"TITLES"}
 
@@ -178,11 +180,18 @@ static func review(c: Dictionary,person: Dictionary,day: int,evidence: Dictionar
 		if next.is_empty(): return
 		_archive(owner,row,progress,day,"ACHIEVED")
 		owner[FIELD]=next
-	elif complete<=0 and day-int(row.get("progress_day",row["started"]))>=RECONSIDER_DAYS:
+	elif complete<=0 and day-int(row.get("progress_day",row["started"]))>=_reconsider_days(str(row["kind"])):
 		var next := _select(c,person,day,str(row["kind"]),evidence)
 		if next.is_empty(): return
 		_archive(owner,row,progress,day,"RECONSIDERED")
 		owner[FIELD]=next
+
+# Ordinary practice goals can become obsolete sooner than yearly HLTV or
+# title ambitions. Archive real progress, never mark an abandoned goal won.
+static func _reconsider_days(kind: String) -> int:
+	if kind in ["AIM_DUELS","AIM_WINS","DM_MINUTES","DM_KILLS"]: return PRACTICE_RECONSIDER_DAYS
+	if kind in ["AIM_CUPS","FACEIT_WINS"]: return COMPETITIVE_RECONSIDER_DAYS
+	return RECONSIDER_DAYS
 
 static func view(c: Dictionary,owner: Dictionary,id: String,today: int,evidence: Dictionary={}) -> Dictionary:
 	var raw: Variant=owner.get(FIELD,{})
