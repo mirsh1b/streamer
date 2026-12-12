@@ -319,7 +319,7 @@ static func set_chart_mode(ui,details: Control,g: Dictionary,mode: String) -> vo
 	redraw_details(ui,details,g)
 
 
-static func analytics(ui,parent: Control,details: Control,g: Dictionary,rounds: Array,inspected: Dictionary) -> void:
+static func analytics(ui,parent: Control,details: Control,g: Dictionary,rounds: Array,inspected: Dictionary,our_ct: bool=false) -> void:
 	var mode := str(ui.get_meta("live_chart_mode","SCORE"))
 	if mode not in ["SCORE","CASH"]: mode="SCORE"
 	var tabs := row(parent,5)
@@ -329,12 +329,12 @@ static func analytics(ui,parent: Control,details: Control,g: Dictionary,rounds: 
 	cash_tab.name="LiveChartCash"
 	var chart := RoundChart.new()
 	chart.name="LiveRoundChart"
-	chart.configure(rounds,mode,int(inspected.get("number",0)),ui.ui_language=="ru")
+	chart.configure(rounds,mode,int(inspected.get("number",0)),ui.ui_language=="ru",our_ct)
 	chart.round_selected.connect(func(number: int): inspect_round(ui,details,g,number))
 	parent.add_child(chart)
 	var key := flow(parent)
-	text(ui,key,loc(ui,"●  Команда 1","●  Team 1"),11,ORANGE,true).autowrap_mode=TextServer.AUTOWRAP_OFF
-	text(ui,key,loc(ui,"●  Команда 2","●  Team 2"),11,BLUE,true).autowrap_mode=TextServer.AUTOWRAP_OFF
+	text(ui,key,loc(ui,"●  Команда 1","●  Team 1")+" · "+("CT" if our_ct else "T"),11,Cards.side_tint(our_ct,0),true).autowrap_mode=TextServer.AUTOWRAP_OFF
+	text(ui,key,loc(ui,"●  Команда 2","●  Team 2")+" · "+("T" if our_ct else "CT"),11,Cards.side_tint(our_ct,1),true).autowrap_mode=TextServer.AUTOWRAP_OFF
 	var note := loc(ui,"Деньги перед закупкой · нажми на график","Cash before buy · click chart") if mode=="CASH" else loc(ui,"Счёт по раундам · нажми на график","Score by round · click chart")
 	text(ui,parent,note,11,MUTED)
 
@@ -434,7 +434,7 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	for side in range(2): roster(ui,teams,lobby,result,side,our_ct)
 	var side_panel := Portal.panel(ui,layout,loc(ui,"ХОД МАТЧА","MATCH ACTIVITY"))
 	if wide: (side_panel.get_parent().get_parent() as Control).size_flags_stretch_ratio=1.0
-	analytics(ui,side_panel,root,g,rounds,inspected)
+	analytics(ui,side_panel,root,g,rounds,inspected,our_ct)
 	MatchChatUI.build(ui,left,result,not final,true)
 	var round_layout := row(views[1],8,wide)
 	var round_panel := Portal.panel(ui,round_layout,loc(ui,"РАЗБОР РАУНДА","ROUND DETAILS"))
@@ -459,7 +459,9 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 			text(ui,round_panel,loc(ui,"Деньги до закупки: $%d / $%d","Cash before buy: $%d / $%d")%[int(budgets[0].get("cash",0)),int(budgets[1].get("cash",0))],12,MUTED)
 		for i in range(rounds.size()-1,maxi(-1,rounds.size()-5),-1):
 			var r: Dictionary=rounds[i]
-			text(ui,round_panel,"R%02d   %d:%d   %s"%[int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),UI.event_text(str(r.get("note","")),ui.ui_language)],12,ORANGE if r["winner"]=="YOU" else BLUE)
+			var recorded_side:=str(r.get("side",""))
+			var winner_tint:=Cards.side_tint(recorded_side=="CT",0 if r["winner"]=="YOU" else 1) if recorded_side in ["CT","T"] else MUTED
+			text(ui,round_panel,"R%02d   %d:%d   %s"%[int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),UI.event_text(str(r.get("note","")),ui.ui_language)],12,winner_tint)
 	else: text(ui,round_panel,loc(ui,"События появятся после первого раунда.","Events appear after the first round."),12,MUTED)
 	var image := TextureRect.new()
 	image.texture=Art.map_art(str(lobby["map"]))

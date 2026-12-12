@@ -182,7 +182,7 @@ static func set_score(combined: Label,a: int,b: int,finished: bool,our_ct: bool=
 	var right_tint:=Broadcast.team_tint(1,our_ct)
 	sa.add_theme_color_override("font_color",ResultBadge.tint(ResultBadge.outcome(a,b)) if finished else left_tint)
 	sb.add_theme_color_override("font_color",ResultBadge.tint(ResultBadge.outcome(b,a)) if finished else right_tint)
-	if combined.get_meta("header_side",null)!=our_ct:
+	if not combined.has_meta("header_side") or bool(combined.get_meta("header_side"))!=our_ct:
 		sa.add_theme_stylebox_override("normal",Broadcast.skin(Color("#25334a"),left_tint,1,true))
 		sb.add_theme_stylebox_override("normal",Broadcast.skin(Color("#223147"),right_tint,1,true))
 		if combined.has_meta("team_left"):

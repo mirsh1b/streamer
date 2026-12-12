@@ -10,6 +10,7 @@ var mode := "SCORE"
 var selected := 0
 var ru := true
 var upper := 1.0
+var our_ct := false
 
 # Read recorded round data only. Missing historical economy is not zero cash.
 static func series(rounds: Array, metric: String) -> Array:
@@ -28,7 +29,8 @@ static func series(rounds: Array, metric: String) -> Array:
 		points.append({"number":int(r["number"]),"values":pair})
 	return points
 
-func configure(rounds: Array, metric: String, chosen: int, russian: bool) -> void:
+func configure(rounds: Array, metric: String, chosen: int, russian: bool, team_zero_ct: bool=false) -> void:
+	our_ct=team_zero_ct
 	mode=metric
 	selected=chosen
 	ru=russian
@@ -77,7 +79,7 @@ func _draw() -> void:
 			draw_line(Vector2(x,area.position.y),Vector2(x,area.end.y),Color("#777d85"),1.0)
 	var has_data:=false
 	for side in range(2):
-		var tint:=ORANGE if side==0 else BLUE
+		var tint:=BLUE if (our_ct if side==0 else not our_ct) else ORANGE
 		var prev:=Vector2.ZERO
 		var connected:=false
 		for i in range(samples.size()):

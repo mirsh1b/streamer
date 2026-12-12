@@ -21,18 +21,18 @@ static func recorded_team_tint(entry: Dictionary,side: int) -> Color:
 
 static func refresh_panel(panel: Control,side: int,our_ct: bool) -> void:
 	var tint:=team_tint(side,our_ct)
-	if panel.get_meta("broadcast_side_tint",null)==tint: return
+	if panel.has_meta("broadcast_side_tint") and panel.get_meta("broadcast_side_tint")==tint: return
 	var original:=panel.get_theme_stylebox("panel") as StyleBoxFlat
 	if original==null: return
 	var style:=original.duplicate() as StyleBoxFlat
-	style.border_color=NeutralPalette.surface(style.bg_color.lerp(tint,0.42 if style.border_width_left==3 else 0.19))
+	style.border_color=Color(tint.r,tint.g,tint.b,0.65 if style.border_width_left==3 else 0.26)
 	panel.add_theme_stylebox_override("panel",style)
 	panel.set_meta("broadcast_side_tint",tint)
 
 static func skin(fill: Color,tint: Color,padding: int=0,accented: bool=false) -> StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
 	s.bg_color=NeutralPalette.surface(fill)
-	s.border_color=NeutralPalette.surface(s.bg_color.lerp(tint,0.42 if accented else 0.19))
+	s.border_color=Color(tint.r,tint.g,tint.b,0.65 if accented else 0.26) if tint in [HOME,AWAY] else NeutralPalette.surface(s.bg_color.lerp(tint,0.42 if accented else 0.19))
 	s.set_border_width_all(1)
 	if accented: s.border_width_left=3
 	s.set_corner_radius_all(7)

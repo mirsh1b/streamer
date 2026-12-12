@@ -3062,7 +3062,7 @@ func _sort_live_board(board: Array) -> void:
 
 func _refresh_room_side_colors(our_ct: bool) -> void:
 	if not is_instance_valid(page_container): return
-	if room_score_label.get_meta("room_side_revision",null)==our_ct: return
+	if room_score_label.has_meta("room_side_revision") and bool(room_score_label.get_meta("room_side_revision"))==our_ct: return
 	room_score_label.set_meta("room_side_revision",our_ct)
 	var board: Array=room_result.get("scoreboard",[])
 	for i in range(mini(board.size(),room_rows.size())):
