@@ -128,12 +128,19 @@ func _initialize() -> void:
 	# Explicit cold party ratings: generated starter Elo varies with engine changes.
 	var social_fixture := Rules.social(career)
 	for id in friends:
-		Accounts.owner(career,str(id))["elo"] = 1200
+		Accounts.owner(career,str(id))["elo"] = 1801
 		var relation := Rules.Dialogue.bond(social_fixture,str(id))
 		relation["trust"] = 40
 		relation["tension"] = 0
 	career["elo"] = 700
 	assert(not Rules.validate_party(career,friends).is_empty(), "Low-Elo player cannot queue with an incompatible cold party.")
+	assert(Rules.NPCParties.rating_compatible(0,1000))
+	assert(not Rules.NPCParties.rating_compatible(0,1001))
+	assert(Rules.NPCParties.rating_compatible(1500,2500))
+	assert(not Rules.NPCParties.rating_compatible(1500,2501))
+	assert(not Rules.NPCParties.rating_compatible(4000,1999))
+	assert(Rules.NPCParties.rating_compatible(2000,4000))
+	assert(Rules.NPCParties.rating_compatible(4000,2000))
 	career["elo"] = 1000
 	career["calendar"] = {"minute":19*60}
 	assert(Rules.validate_party(career,friends).is_empty(), "Compatible party fixture must pass anti-boosting.")

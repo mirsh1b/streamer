@@ -10,6 +10,16 @@ const REPUTATION_HISTORY := "community_reputation_history"
 const PARTY_INITIATIVE := 60
 const CLUB_INITIATIVE_BONUS := 10
 const CLUB_PARTNER_PREFERENCE := 12.0
+const UNRESTRICTED_ELO := 2000
+const STANDARD_PARTY_GAP := 1000
+
+static func rating_gap(elo: int) -> int:
+	return STANDARD_PARTY_GAP if elo<UNRESTRICTED_ELO else 2147483647
+
+# A low-ranked member imposes the same maximum spread regardless of host.
+# Once every member has 2000+ Elo there is no rating ceiling.
+static func rating_compatible(a: int,b: int) -> bool:
+	return mini(a,b)>=UNRESTRICTED_ELO or absi(a-b)<=STANDARD_PARTY_GAP
 
 static func reputation(p: Dictionary) -> float:
 	return clampf(float(p.get("community_reputation",50.0)),0.0,100.0)
@@ -238,7 +248,7 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			var gap := absf(float(host["elo"])-float(person["elo"]))
 			# An out-of-range contact cannot enter the ranked list, so avoid
 			# constructing a bond or validating its chemistry record.
-			if gap>1200.0: continue
+			if not rating_compatible(int(host["elo"]),int(person["elo"])): continue
 			var row := bond(host,person)
 			var chemistry := Chemistry.row(c,id,member)
 			var affinity := Chemistry.NEUTRAL if chemistry.is_empty() else Chemistry._score_valid(chemistry,day)
@@ -260,7 +270,7 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			var allowed := true
 			for existing in group:
 				var row := bond(existing,person)
-				if not reputation_willing(existing,person,day,session) or not reputation_willing(person,existing,day,session) or not compatible(existing,person,row) or int(row["cooldown"])>day or absf(float(existing["elo"])-float(person["elo"]))>1200.0 or not Chemistry.willing(c,str(existing["id"]),str(person["id"]),day,session):
+				if not reputation_willing(existing,person,day,session) or not reputation_willing(person,existing,day,session) or not compatible(existing,person,row) or int(row["cooldown"])>day or not rating_compatible(int(existing["elo"]),int(person["elo"])) or not Chemistry.willing(c,str(existing["id"]),str(person["id"]),day,session):
 					allowed=false
 					break
 			if not allowed:

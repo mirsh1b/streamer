@@ -118,9 +118,12 @@ static func contact_profile(c: Dictionary, id: String) -> Dictionary:
 static func _gap(c: Dictionary, p: Dictionary) -> int:
 	return absi(int(c.get("elo", 650)) - int(p.get("elo", 650)))
 
+# Legacy numeric accessor; real admission always checks both endpoints.
 static func party_gap(c: Dictionary) -> int:
-	var elo := int(c.get("elo", 650))
-	return 400 if elo < 1000 else (500 if elo < 2000 else 700)
+	return NPCParties.rating_gap(int(c.get("elo",650)))
+
+static func party_rating_compatible(c: Dictionary,p: Dictionary) -> bool:
+	return NPCParties.rating_compatible(int(c.get("elo",650)),int(p.get("elo",650)))
 
 # Mixed-rank sessions are a rare social exception, not a way to reroll matchmaking.
 # The account, friend and game day define a stable willingness roll across saves.
@@ -155,7 +158,7 @@ static func mixed_party(c: Dictionary, party: Array) -> bool:
 		var elo := int(p.get("elo",650))
 		low = mini(low,elo)
 		high = maxi(high,elo)
-	return high-low > party_gap(c)
+	return not NPCParties.rating_compatible(low,high)
 
 static func _blocked(s: Dictionary, id: String) -> bool:
 	return id in s["blocked"] or Accounts.owner_id(id) in s["blocked"]
@@ -678,7 +681,7 @@ static func party_reason(c: Dictionary, id: String, incoming: bool = false) -> S
 	var guest: bool = contracted or Dialogue.minute(c) < int(s["requeue_until"].get(id,0)) or (incoming and id in s["invites"] and int(s["requeue_offers"].get(id,-1)) == int(c.get("day",1)))
 	if id == "you" or p.is_empty() or _blocked(s,id) or (not id in s["friends"] and not guest):
 		return "NOT AN ACCEPTED FRIEND"
-	if _gap(c,p) > party_gap(c) and not _current_team_mate(c,id) and not mixed_friend_day(c,s,id):
+	if not party_rating_compatible(c,p) and not _current_team_mate(c,id) and not mixed_friend_day(c,s,id):
 		return "PARTY ELO GAP TOO LARGE"
 	var bond := Dialogue.bond(s,id)
 	if int(bond["trust"]) <= 20 or int(bond["tension"]) >= 80:
@@ -946,7 +949,11 @@ static func _party_acceptance_factors(c: Dictionary,id: String,cold: bool,public
 		context["chance"] = 1.0
 		return context
 	var fatigue := float(Accounts.owner(c,id).get("condition",{}).get("fatigue",0.0))
-	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(mini(_gap(c,p),party_gap(c)))*0.00045 - maxf(0.0,fatigue-45.0)*0.004 + Respect.party_bonus(authority),0.08,0.96)
+	# Willingness is not a hard eligibility limit. Keep the existing social
+	# distance penalty bounded even for unrestricted high-Elo parties.
+	var own_elo := int(c.get("elo",650))
+	var willingness_cap := 400 if own_elo<1000 else (500 if own_elo<2000 else 700)
+	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(mini(_gap(c,p),willingness_cap))*0.00045 - maxf(0.0,fatigue-45.0)*0.004 + Respect.party_bonus(authority),0.08,0.96)
 	if bool(context["current_teammate"]) and not cold:
 		context["team_bonus"] = 0.04
 		chance = minf(0.96,chance+0.04)
@@ -1114,7 +1121,7 @@ static func validate_party(c: Dictionary, party: Array, incoming_id: String = ""
 		var elo := int(contact_profile(c,id)["elo"])
 		low = mini(low,elo)
 		high = maxi(high,elo)
-	if high-low > party_gap(c):
+	if not NPCParties.rating_compatible(low,high):
 		# A current professional teammate is a roster-approved exception;
 		# unrelated mixed-rank stacks still need earned friendship and consent.
 		var s := social(c)
@@ -1929,7 +1936,7 @@ static func maybe_opponent_reaction(c: Dictionary,result: Dictionary,impression:
 	var p := contact_profile(c,id)
 	var b := Dialogue.bond(s,id)
 	var tone := OpponentReactions.tone(Dialogue.style(id))
-	var compatible := _gap(c,p)<=party_gap(c) or mixed_friend_day(c,s,id)
+	var compatible := party_rating_compatible(c,p) or mixed_friend_day(c,s,id)
 	var party_ok: bool = compatible and int(b["trust"])>20 and int(b["tension"])<55 and s["invites"].size()<3
 	var duel_ok: bool = Accounts.owner_id(id)==id and s["duel_offers"].size()<2 and int(stats["kills"])>=(25 if MatchFormat.version_of(result)>=MatchFormat.CURRENT else 20) and float(stats["kpr"])>=0.95 and int(b["tension"])<75
 	var duel_chance := 0.22+0.12*tone+minf(0.15,float(target["duels"])*0.025)
@@ -2040,7 +2047,7 @@ static func maybe_invite(career: Dictionary, id: String, won: bool, rng: RandomN
 	var friend: bool = id in s["friends"]
 	# Good games can produce a play-again offer before either side adds a friend.
 	var p := contact_profile(career,id)
-	var compatible: bool = not p.is_empty() and (_gap(career,p) <= party_gap(career) or mixed_friend_day(career,s,id))
+	var compatible: bool = not p.is_empty() and (party_rating_compatible(career,p) or mixed_friend_day(career,s,id))
 	var bond := Dialogue.bond(s,id)
 	var can_requeue: bool = presence(career,id) in ["ONLINE","ON BREAK"] and not rival and compatible and int(bond["trust"]) > 20 and int(bond["tension"]) < 80 and not id in s["invites"] and s["invites"].size() < 3 and (friend or current >= 0.28 or Respect.score(career,{},-1,true)>=55.0)
 	if can_requeue and rng.randf() < chance*(1.15 if friend else 0.75):

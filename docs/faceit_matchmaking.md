@@ -31,3 +31,6 @@ The mode engines are advanced by game time, not by opening their UI pages or joi
 - **Club tournaments and the Amateur Circuit:** the 18:00 calendar event runs regardless of whether the human is eligible or present. The human eligibility flag controls only the human lineup; NPC-vs-NPC matches, substitutions/forfeits, map settlement, team records, player development and prizes continue independently.
 
 These systems advance with the in-game calendar. Closing the application does not advance game time in real time; no wall-clock offline simulation is implied.
+
+## Ranked party eligibility
+The standard party rule is symmetric: if the lowest member is below 2000 Elo, the full highest-minus-lowest spread must be at most 1000. If every member is at least 2000 Elo, there is no upper rating limit. Human invitations, party validation, teammate discovery, autonomous NPC friend groups and public LFG use this policy. Existing rare trusted-friend and professional-roster exceptions in human social parties retain their reduced-Elo treatment; public LFG does not grant those exceptions. Matchmaking search radii and team balancing are unchanged.

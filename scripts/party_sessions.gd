@@ -211,12 +211,11 @@ static func candidates(c: Dictionary,query: String,role: String,availability: St
 	var q := query.strip_edges().to_lower()
 	var social := Rules.social(c)
 	var elo := int(c.get("elo",650))
-	var gap := Rules.party_gap(c)
 	var live := Rules.live_owners(c) if availability=="ONLINE" else {}
 	for p in c.get("faceit_players",[]):
 		var id := str(p.get("id",""))
 		var diff := absi(int(p.get("elo",650))-elo)
-		if id in social["blocked"] or id in social["muted"] or Moderation.banned(c,id) or bool(p.get("faceit_no_account",false)) or p.has("retired_day") or diff>gap: continue
+		if id in social["blocked"] or id in social["muted"] or Moderation.banned(c,id) or bool(p.get("faceit_no_account",false)) or p.has("retired_day") or not Rules.party_rating_compatible(c,p): continue
 		var nickname := str(p.get("faceit_name",p.get("name",id)))
 		if not q.is_empty() and not nickname.to_lower().contains(q): continue
 		if role!="ANY" and str(p.get("preferred_role",""))!=role: continue

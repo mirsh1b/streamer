@@ -132,7 +132,7 @@ static func legacy_form(players: Array,day: int,minute: int,c: Dictionary = {}) 
 			var chemistry := Chemistry.row(c,id,member)
 			var affinity := Chemistry.score(chemistry,day)
 			var familiar := not chemistry.is_empty() and int(chemistry[0])>=5 and affinity>=56.0 and Parties.compatible(host,person,row) and int(row["cooldown"])<=day
-			if gap>1200.0 or (not Parties.can_group(host,person,day,row) and not familiar): continue
+			if (mini(int(host["elo"]),int(person["elo"]))<2000 and gap>1000.0) or (not Parties.can_group(host,person,day,row) and not familiar): continue
 			if not legacy_willing(c,id,member,day,session): continue
 			if not Parties.reputation_willing(host,person,day,session): continue
 			var score := float(row["trust"])*2.0-float(row["tension"])*2.0+minf(30.0,float(row["games"]))-gap/100.0+float(posmod((key+member).hash(),25))+(affinity-50.0)*1.25
@@ -149,7 +149,7 @@ static func legacy_form(players: Array,day: int,minute: int,c: Dictionary = {}) 
 			var allowed := true
 			for existing in group:
 				var row := Parties.bond(existing,person)
-				if not Parties.reputation_willing(existing,person,day,session) or not Parties.reputation_willing(person,existing,day,session) or not Parties.compatible(existing,person,row) or int(row["cooldown"])>day or absf(float(existing["elo"])-float(person["elo"]))>1200.0 or not legacy_willing(c,str(existing["id"]),str(person["id"]),day,session):
+				if not Parties.reputation_willing(existing,person,day,session) or not Parties.reputation_willing(person,existing,day,session) or not Parties.compatible(existing,person,row) or int(row["cooldown"])>day or (mini(int(existing["elo"]),int(person["elo"]))<2000 and absf(float(existing["elo"])-float(person["elo"]))>1000.0) or not legacy_willing(c,str(existing["id"]),str(person["id"]),day,session):
 					allowed=false
 					break
 			if not allowed:

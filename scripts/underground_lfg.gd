@@ -20,10 +20,10 @@ static func state(c: Dictionary) -> Dictionary:
 	return s
 
 static func gap(elo: int) -> int:
-	return 250 if elo<1000 else (350 if elo<2000 else 500)
+	return Parties.rating_gap(elo)
 
 static func compatible_elo(a: int,b: int) -> bool:
-	return absi(a-b)<=mini(gap(a),gap(b))
+	return Parties.rating_compatible(a,b)
 
 static func locked(c: Dictionary) -> Dictionary:
 	var out: Dictionary={}

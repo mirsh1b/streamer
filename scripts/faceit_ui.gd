@@ -691,7 +691,11 @@ static func social(ui) -> void:
 	var summary: Label = ui._label("%d %s · %d %s · %s %d/5" % [contacts.size(), ui._t("FRIENDS"), online, ui._t("ONLINE"), ui._t("PARTY"), ui.party_ids.size()+1], 12, GREEN, true)
 	summary.name = "SocialPresenceSummary"
 	toolbar.add_child(summary)
-	toolbar.add_child(ui._label("%s · %d ELO · %s ±%d" % [Accounts.nickname(ui.career),int(ui.career["elo"]),ui._t("PARTY RANGE"),Rules.party_gap(ui.career)],12,MUTED,false))
+	var own_elo := int(ui.career["elo"])
+	var range_text := ("до 1000 ELO" if ui.ui_language=="ru" else "up to 1000 ELO") if own_elo<2000 else ("без верхнего лимита (все 2000+)" if ui.ui_language=="ru" else "unlimited (all 2000+)")
+	var party_range: Label=ui._label("%s · %d ELO · %s: %s" % [Accounts.nickname(ui.career),own_elo,ui._t("PARTY RANGE"),range_text],12,MUTED,false)
+	party_range.tooltip_text="Если хотя бы один участник ниже 2000 ELO, разница между самым низким и высоким рейтингом не более 1000. При 2000+ у всех — без лимита." if ui.ui_language=="ru" else "If any member is below 2000 ELO, the full party spread is at most 1000. All members at 2000+ have no upper limit."
+	toolbar.add_child(party_range)
 	toolbar.add_child(ui._label(ui._t("MIXED PARTY ACTIVE: REDUCED ELO" if Rules.mixed_party(ui.career,ui.party_ids) else "TRUSTED FRIENDS CAN SOMETIMES QUEUE ACROSS RANKS"),12,GREEN if Rules.mixed_party(ui.career,ui.party_ids) else MUTED,false))
 	toolbar.add_child(ui._button("НАЙТИ ИГРОКОВ", Callable(ui, "_show_page").bind("LADDER"), false))
 	var back: Button = ui._button("НАЗАД В FACEIT", Callable(ui, "_faceit_open_play"), false)
