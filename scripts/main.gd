@@ -5225,7 +5225,7 @@ func finish_emergency_close() -> Dictionary:
 		return {"saved":false,"recoverable":true,"source":"no_active_career"}
 	if is_instance_valid(browser_shell):
 		browser_shell.flush_memory()
-	var report: Dictionary = SaveManager.save_career_emergency(career)
+	var report: Dictionary = await SaveManager.save_career_emergency_cooperative(career)
 	if is_instance_valid(exit_dialog):
 		exit_dialog.call("set_save_result",report)
 	return report

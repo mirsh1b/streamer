@@ -140,8 +140,8 @@ func request_quit() -> void:
 
 # Emergency exit deliberately bypasses prepare_close(): that path waits for
 # active work to settle and can therefore trap the player in a broken activity.
-# Freeze the game, let the updated status render, synchronously commit the best
-# available checkpoint, then perform the same audio-safe teardown.
+# Freeze gameplay, let the updated status render, cooperatively commit the
+# best available checkpoint, then perform the same audio-safe teardown.
 func request_emergency_quit() -> void:
 	if _closing or _quit_in_progress: return
 	_quit_in_progress = true
@@ -154,7 +154,7 @@ func request_emergency_quit() -> void:
 	tree.paused = true
 	var report: Dictionary = {}
 	if is_instance_valid(scene) and scene.has_method("finish_emergency_close"):
-		var result: Variant = scene.call("finish_emergency_close")
+		var result: Variant = await scene.call("finish_emergency_close")
 		if result is Dictionary:
 			report = result
 	if not bool(report.get("saved",false)):

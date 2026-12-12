@@ -249,7 +249,7 @@ func _migrate_all_combat_history_slots() -> void:
 			if parsed.is_empty():
 				push_warning("Combat history recovery deferred for save slot %d; original save and checkpoint were retained." % slot)
 				continue
-			source=path
+				source=path
 		# Cache the validated summary from this same owned dictionary, so
 		# switching careers does not repeatedly decode unrelated slots.
 		var info := {"slot":slot,"occupied":true,"damaged":false,"name":str(parsed.get("player_name","ROOKIE")),"elo":int(parsed.get("elo",650)),"day":int(parsed.get("day",1)) if parsed.get("day") is int or parsed.get("day") is float else 1,"matches":int(parsed.get("matches",0)) if parsed.get("matches") is int or parsed.get("matches") is float else 0,"modified":FileAccess.get_modified_time(source),"player_portrait":Portraits.choice(parsed)}
@@ -615,6 +615,44 @@ func save_career_emergency(career: Dictionary) -> Dictionary:
 	fallback.clear()
 	return {"saved":false,"recoverable":recoverable,"source":"last_verified_checkpoint" if recoverable else "none","recovery_file":source}
 
+
+# Emergency exit runs while the game tree is paused. Only process_frame is
+# awaited here; the same serialized writer and verified recovery protocol
+# remain authoritative. No scene-tree access from the worker.
+func _emergency_disk_report(absolute: String, snapshot: Dictionary) -> Dictionary:
+	if not snapshot.is_empty():
+		for attempt in range(2):
+			if _write_disk(absolute,snapshot):
+				return {"saved":true,"recoverable":true,"source":"current_checkpoint","attempts":attempt+1}
+	var fallback := _recovery_source(absolute)
+	var source := str(fallback.get("path",""))
+	var recoverable := not fallback.is_empty()
+	fallback.clear()
+	return {"saved":false,"recoverable":recoverable,"source":"last_verified_checkpoint" if recoverable else "none","recovery_file":source}
+
+func save_career_emergency_cooperative(career: Dictionary) -> Dictionary:
+	var path := save_path
+	var snapshot: Dictionary = {}
+	if not IdentityCheckpoint.blocked(career) and _readable(career):
+		snapshot = _career_snapshot(career)
+	# Supersede only a pending snapshot for this same slot.
+	if not snapshot.is_empty() and _pending_social_path==path:
+		_pending_social_snapshot = {}
+		_pending_social_path = ""
+	await flush_queued_saves()
+	var absolute := ProjectSettings.globalize_path(path)
+	var worker := Thread.new()
+	var result: Dictionary
+	if worker.start(Callable(self,"_emergency_disk_report").bind(absolute,snapshot),Thread.PRIORITY_NORMAL)==OK:
+		while worker.is_alive():
+			await get_tree().process_frame
+		var report: Variant = worker.wait_to_finish()
+		result = report if report is Dictionary else {"saved":false,"recoverable":false,"source":"unknown"}
+	else:
+		result = _emergency_disk_report(absolute,snapshot)
+	_slot_summary_cache.erase(path)
+	_record_save_result(path,bool(result.get("saved",false)))
+	return result
 
 func reset_career() -> Dictionary:
 	var fresh: Dictionary = _new_career()
