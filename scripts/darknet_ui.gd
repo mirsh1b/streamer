@@ -1136,7 +1136,7 @@ func _duo_history(rows: Array) -> void:
 		return
 	duo_history_page=mini(duo_history_page,maxi(0,ceili(float(visible_rows.size())/6.0)-1))
 	for row in visible_rows.slice(duo_history_page*6,duo_history_page*6+6):
-		var success:=row.get("status")=="COMPLETED"
+		var success: bool =row.get("status")=="COMPLETED"
 		var card:=DuoStyle.surface(history,BG,EDGE,10)
 		var heading:=_flow(card)
 		_label(heading,_duo_date(int(row.get("closed",1))),12,MUTED)

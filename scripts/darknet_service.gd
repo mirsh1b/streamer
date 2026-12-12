@@ -682,7 +682,7 @@ static func add_helper(c: Dictionary,id: String) -> bool:
 	var bond: Dictionary=dialogue.bond(rules.social(c),id)
 	var partner_status:=Work.partner_signal(Work.profile(s,"you").get("partners",{}),owner,day)
 	var affinity:=float(partner_status["score"])
-	var familiar:=bool(rules.is_friend(c,id)) or partner_status["kind"] in ["TRUSTED","KNOWN"]
+	var familiar: bool =bool(rules.is_friend(c,id)) or partner_status["kind"] in ["TRUSTED","KNOWN"]
 	if int(bond.get("tension",0))>=30 or int(bond.get("trust",40))<=20 or partner_status["kind"]=="COOLDOWN":
 		Duo.remember_decision(active,owner,day,"DECLINED")
 		return false
@@ -1163,7 +1163,7 @@ static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,help
 	var affinity:=minf(float(lead_signal["score"]),float(helper_signal["score"]))
 	var friends: bool=parties.friends(lead,p,bond) and parties.friends(p,lead,reverse)
 	var trust:=mini(int(bond["trust"]),int(reverse["trust"]))
-	var familiar:=friends or affinity>0.0 or (mini(int(bond["games"]),int(reverse["games"]))>=3 and trust>=55)
+	var familiar: bool =friends or affinity>0.0 or (mini(int(bond["games"]),int(reverse["games"]))>=3 and trust>=55)
 	var needed:=Policy.estimated_maps(offer,int(lead.get("elo",650)))
 	var chance:=Duo.consent_chance(share,needed,int(Market.funds(c,helper)["available"]),familiar,trust,affinity,worker_allowed(c,p,day),Work.observed_hourly(s,helper))
 	return Duo.accepts(str(offer["id"]),helper,day,chance)
@@ -1354,7 +1354,7 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 	Trade._take(c,executor,a,day)
 	if client=="you": _restore_customer(c,a,active,day)
 	else: Trade._give(c,client,a)
-	var success := status=="READY"
+	var success: bool = status=="READY"
 	var maps := mini(maxi(0,int(a["data"]["matches"])-int(active["start_matches"])),int(active.get("completed_maps",0)))
 	var settlement := Terms.settlement(active,Terms.achieved(active,int(a["data"]["elo"]),maps),success,status in ["BANNED","SERVICE_REMOVED"])
 	var fee := int(settlement["fee"])
