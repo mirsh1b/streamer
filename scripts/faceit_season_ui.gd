@@ -7,6 +7,8 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Art = preload("res://scripts/visual_assets.gd")
+const QuickProfile = preload("res://scripts/faceit_quick_profile.gd")
+const RecentStats = preload("res://scripts/faceit_recent_stats.gd")
 const Board = preload("res://mockups/faceit_season/season_board.gd")
 const GOLD := Color("#f5ce83")
 const SILVER := Color("#d5d5d5")
@@ -164,8 +166,12 @@ static func build(ui) -> void:
 			own_button.expand_icon=true
 			own_button.add_theme_constant_override("icon_max_width",26)
 			own_button.custom_minimum_size.y=32
-			own_button.tooltip_text="Дополнительный аккаунт · для открытия переключись на него в FACEIT"
-			own_button.disabled=true
+			var slot:=id.trim_prefix("you:")
+			var account: Dictionary=Accounts.state(c)["own"].get(slot,{})
+			own_button.disabled=account.is_empty()
+			own_button.tooltip_text="Аккаунт удалён" if account.is_empty() else "Просмотреть текущий профиль без переключения аккаунта"
+			own_button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+			own_button.pressed.connect(func(): open_owned_preview(ui,slot))
 			return own_button
 		return ui._profile_button("you" if bool(p["own"]) else id,title,30,145,"FACEIT")
 	var badge_factory:=func(elo: int) -> TextureRect:
@@ -193,7 +199,10 @@ static func build(ui) -> void:
 		for metric in metrics:
 			var tile: VBoxContainer=ui._card(stats_row,str(metric[0]),"",0)
 			(tile.get_parent().get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			_line(ui,tile,str(metric[1]),ui.TEXT)
+			var metric_text:=str(metric[1])
+			var coverage:=int(personal.get("adr_sample",sample)) if str(metric[0])=="ADR" else int(personal["played"]) if str(metric[0])=="W/L" and bool(personal.get("wl_full",false)) else sample
+			if metric_text!="—" and coverage<int(personal["played"]): metric_text+="*"
+			_line(ui,tile,metric_text,ui.TEXT)
 		_line(ui,mine,"Подробная статистика: %d из %d матчей."%[sample,int(personal["played"])],ui.MUTED)
 	profile(ui, mine, "you")
 	var personal_archive: VBoxContainer = ui._card(archive_page, "PERSONAL SEASON ARCHIVE", "", 0)
@@ -208,6 +217,17 @@ static func build(ui) -> void:
 		if entry.has("reset_elo"):
 			_line(ui,history_card,"%d → %d ELO" % [int(entry["elo"]),int(entry["reset_elo"])],ui.MUTED)
 	ui._finish_sections("TOP")
+
+# A preview is deliberately read-only and account-specific. Do not impersonate
+# another slot via _open_profile("you") or switch the active account.
+static func open_owned_preview(ui,slot: String) -> void:
+	if is_instance_valid(ui.get_node_or_null("QuickPlayerProfile")): return
+	var c: Dictionary=ui.career
+	var account: Dictionary=Accounts.state(c)["own"].get(slot,{})
+	if account.is_empty(): return
+	var data: Dictionary=c if slot==Accounts.active_id(c) else account.get("data",{})
+	var person: Dictionary={"name":str(account.get("name",slot)),"elo":int(data.get("elo",Accounts.START_ELO)),"matches":int(data.get("matches",0)),"history":data.get("faceit_history",[])}
+	QuickProfile.open(ui,"you:"+slot,person,RecentStats.stats(person),Art.account_avatar(c,"you",slot),"Ваш аккаунт · текущие данные · без переключения",false)
 
 static func profile(ui, parent: Control, id: String) -> void:
 	var h := Awards.honors(ui.career, id)

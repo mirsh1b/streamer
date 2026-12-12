@@ -41,6 +41,10 @@ var header_captions: Dictionary = {}
 var header_hints: Dictionary = {}
 var jump_button: Button
 var rail_jump: Button
+var search_hint: Label
+var expand_search: Button
+var reset_button: Button
+var outside_count := 0
 func skin(bg: Color, edge: Color = EDGE, radius: int = 8, pad: int = 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color=bg
@@ -236,7 +240,9 @@ func configure(data: Array, context: Dictionary) -> void:
 	var tools := hbox(table,10)
 	title=txt(tools,"РЕЙТИНГ ИГРОКОВ",17,INK,0,true)
 	search=LineEdit.new()
-	search.placeholder_text="Поиск по нику или месту"
+	search.placeholder_text="Ник или #место"
+	search.clear_button_enabled=true
+	search.tooltip_text="Например, #87 — точное место в рейтинге"
 	search.custom_minimum_size=Vector2(180,36)
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	search.add_theme_font_size_override("font_size",14)
@@ -277,6 +283,20 @@ func configure(data: Array, context: Dictionary) -> void:
 		top_limit=TOP_LIMITS[index]
 		filter_rows())
 	sorting.add_child(limit_picker)
+	reset_button=btn(sorting,"Сброс",func(): reset_filters())
+	reset_button.custom_minimum_size.y=30
+	reset_button.tooltip_text="Очистить поиск, вернуть сортировку по месту и топ-200"
+	var search_status:=hbox(table,6)
+	search_hint=txt(search_status,"",12,MUTED)
+	search_hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	search_hint.clip_text=true
+	expand_search=btn(search_status,"Искать в топ-200",func():
+		top_limit=200
+		limit_picker.select(TOP_LIMITS.find(top_limit))
+		filter_rows())
+	expand_search.custom_minimum_size.y=28
+	expand_search.visible=false
+	search_status.visible=false
 	var status:=txt(table,str(season.get("status","Статистика за доступные матчи сезона · * неполные данные")),12,MUTED)
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	table_scroll=ScrollContainer.new()
@@ -390,7 +410,15 @@ func filter_rows(reset: bool = true) -> void:
 		table_scroll.scroll_vertical=0
 	var q := search.text.strip_edges().to_lower()
 	var scope:=rows.slice(0,top_limit)
-	filtered=scope.filter(func(p): return q.is_empty() or str(p.name).to_lower().contains(q) or str(p.rank)==q.trim_prefix("#"))
+	filtered=scope.filter(func(p): return matches_query(p,q))
+	outside_count=0
+	if not q.is_empty() and top_limit<rows.size():
+		for p in rows.slice(top_limit):
+			if matches_query(p,q): outside_count+=1
+	expand_search.visible=outside_count>0
+	search_hint.text="Ещё %d за пределами топ-%d"%[outside_count,top_limit] if outside_count>0 else ""
+	(search_hint.get_parent() as Control).visible=outside_count>0
+	reset_button.disabled=q.is_empty() and top_limit==200 and sort_key=="rank" and not descending
 	filtered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		var av: Variant=sort_value(a)
 		var bv: Variant=sort_value(b)
@@ -403,6 +431,22 @@ func filter_rows(reset: bool = true) -> void:
 			return cmp>0 if descending else cmp<0
 		return av>bv if descending else av<bv)
 	render_page()
+func matches_query(p: Dictionary,q: String) -> bool:
+	if q.is_empty(): return true
+	if q.begins_with("#"):
+		var number:=q.trim_prefix("#").strip_edges()
+		return number.is_valid_int() and int(number)==int(p.rank)
+	return str(p.name).to_lower().contains(q) or (q.is_valid_int() and int(q)==int(p.rank))
+
+func reset_filters() -> void:
+	search.text=""
+	top_limit=200
+	limit_picker.select(TOP_LIMITS.find(top_limit))
+	sort_key="rank"
+	descending=false
+	sync_sort_controls()
+	filter_rows()
+
 func jump_to_me() -> void:
 	var own_rank:=int(season.get("personal",{}).get("rank",0))
 	if own_rank<1 or own_rank>rows.size(): return
@@ -499,7 +543,11 @@ func render_page() -> void:
 		var adr:=txt(r,"%.1f%s"%[float(p["adr"]),adr_suffix] if p.get("adr")!=null else "—",13,INK,58)
 		var avg:=txt(r,"%.1f%s"%[float(p["avg_kills"]),suffix] if p.get("avg_kills")!=null else "—",13,INK,70)
 		var kd:=txt(r,"%.2f%s"%[float(p["kdr"]),suffix] if p.get("kdr")!=null else "—",13,INK,58)
-		wl.tooltip_text="Победы / поражения. Доступно: %d / %d матчей."%[int(p.played) if bool(p.get("wl_full",false)) else sample,int(p.played)]
+		var outcomes:=int(p.get("wins",0))+int(p.get("losses",0))
+		var wl_note: String=" · %.1f%% побед"%(100.0*int(p.get("wins",0))/outcomes) if outcomes>0 else ""
+		wl.tooltip_text="Победы / поражения. Доступно: %d / %d матчей."%[int(p.played) if bool(p.get("wl_full",false)) else sample,int(p.played)]+wl_note
+		if outcomes>0:
+			wl.add_theme_color_override("font_color",GREEN if int(p.get("wins",0))>int(p.get("losses",0)) else RED if int(p.get("wins",0))<int(p.get("losses",0)) else MUTED)
 		adr.tooltip_text="Средний урон за раунд. Матчей с уроном: %d / %d."%[int(p.get("adr_sample",sample)),int(p.played)]
 		avg.tooltip_text="Убийств за матч. Доступно: %d / %d."%[sample,int(p.played)]
 		kd.tooltip_text="Убийства / смерти. Доступно: %d / %d."%[sample,int(p.played)]
@@ -509,7 +557,7 @@ func render_page() -> void:
 				cell.clip_text=true
 				cell.size_flags_horizontal=Control.SIZE_FILL
 	if filtered.is_empty():
-		var empty:=txt(body,"Пока нет участников" if rows.is_empty() else "По запросу ничего не найдено",17,MUTED)
+		var empty:=txt(body,"Пока нет участников" if rows.is_empty() else ("Нет совпадений в выбранном топе" if outside_count>0 else "По запросу ничего не найдено"),17,MUTED)
 		empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		empty.custom_minimum_size.y=70
 	flex(pager)
