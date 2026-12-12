@@ -7,6 +7,8 @@ const Parties = preload("res://scripts/npc_parties.gd")
 const Live = preload("res://scripts/live_faceit.gd")
 const Mod = preload("res://scripts/faceit_moderation.gd")
 const Dialogue = preload("res://scripts/social_dialogue.gd")
+const Queue = preload("res://scripts/shared_faceit_queue.gd")
+const LFG = preload("res://scripts/underground_lfg.gd")
 
 func check_lobby(lobby: Dictionary) -> int:
 	assert(lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5)
@@ -77,8 +79,17 @@ func _initialize() -> void:
 			existing=World.npc_party(c,str(p["id"]))
 			if not existing.is_empty():
 				break
-		if existing.is_empty():
+		if existing.size()!=2:
 			continue
+		# An inferred friend group is not an invitation. Only a captain\'s
+		# explicitly open trio with a free slot may receive our request.
+		assert(Rules.request_join_party(c,existing)!="JOINED NPC PARTY")
+		var leader:=str(existing[0])
+		for id in existing: Queue.state(c)["entries"][id]={"since":minute,"until":minute+45}
+		var row: Dictionary={"members":existing.duplicate(),"phase":"OPEN","target":2,"role":"AWP","posted":minute,"until":minute+45,"matches":0}
+		LFG.state(c)["groups"][leader]=row
+		assert(Rules.request_join_party(c,existing)!="JOINED NPC PARTY")
+		row["target"]=3
 		s["friends"]=existing.duplicate()
 		for id in existing:
 			var bond := Dialogue.bond(s,id)
@@ -89,7 +100,11 @@ func _initialize() -> void:
 		if result=="JOINED NPC PARTY":
 			joined=true
 			assert(Rules.request_join_party(c,existing)!="JOINED NPC PARTY")
+			LFG.transfer(c,leader,minute)
+			for id in existing: Queue.leave(c,str(id),minute)
 			break
+		LFG.state(c)["groups"].erase(leader)
+		for id in existing: Queue.leave(c,str(id),minute)
 		s["party_cooldown"]={}
 	assert(joined)
 	var live := Live.new()

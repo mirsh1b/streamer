@@ -1094,7 +1094,11 @@ static func _party_acceptance_chance(c: Dictionary,id: String,cold: bool,public_
 
 # NPC consent is independent of chat cooldown and cannot be rerolled by reopening the UI.
 static func request_party(c: Dictionary, id: String, online: bool, busy: bool, emit_message: bool = true, cold: bool = false, record_initiative: bool = true, public_lfg: bool = false, party_members: Array = []) -> String:
-	var reason := party_invite_reason(c,id,public_lfg and id in party_members and SharedQueue.LFG.join_target_reason(c,party_members).is_empty())
+	var group_join: bool=public_lfg and id in party_members
+	if group_join:
+		var vacancy := SharedQueue.LFG.join_target_reason(c,party_members)
+		if not vacancy.is_empty(): return vacancy
+	var reason := party_invite_reason(c,id,group_join)
 	if not reason.is_empty():
 		return reason
 	var s := social(c)

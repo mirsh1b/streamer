@@ -3957,7 +3957,7 @@ static func lfg(ui,parent: Control) -> void:
 		if players.size()!=ids.size(): continue
 		for id in ids: seen[Accounts.owner_id(str(id))]=true
 		var avg := roundi(float(total)/float(players.size()))
-		groups.append({"id":"friends:"+str(ids[0]),"players":players,"avg":avg,"compatible":registry.compatible_elo(avg,own_elo),"reason":"Закрытая группа друзей. Не ищет участников.","phase":"FRIENDS","target":ids.size(),"public":false,"wanted":"","matches":0,"left":0})
+		groups.append({"id":"friends:"+str(ids[0]),"players":players,"avg":avg,"compatible":registry.compatible_elo(avg,own_elo),"reason":"Возможный состав друзей. Публичного объявления нет.","phase":"FRIENDS","target":ids.size(),"public":false,"wanted":"","matches":0,"left":0})
 	var own := _lfg_player_data(ui,World.profile(ui.career,"you"))
 	var members: Array=[]
 	for id in ui.party_ids:

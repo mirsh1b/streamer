@@ -22,6 +22,29 @@ func _initialize() -> void:
 	var a: Dictionary={"id":"a","elo":700}
 	var b: Dictionary={"id":"b","elo":750}
 	assert(LFG.members(c,"a")==["a","b"])
+	# Legacy full duos remain visible but have no vacancy.
+	assert(LFG.listing_rows(c).size()==1)
+	assert(LFG.public_rows(c).is_empty())
+	assert(not LFG.join_target_reason(c,["a","b"]).is_empty())
+	var vacancy: Dictionary=c.duplicate(true)
+	var row: Dictionary=LFG.state(vacancy)["groups"]["a"]
+	row["phase"]="OPEN"
+	row["target"]=2
+	assert(not LFG.join_target_reason(vacancy,["a","b"]).is_empty())
+	row["target"]=3
+	assert(LFG.public_rows(vacancy).size()==1)
+	assert(LFG.join_target_reason(vacancy,["a","b"]).is_empty())
+	assert(not LFG.join_target_reason(vacancy,["b","a"]).is_empty())
+	row["phase"]="BREAK"
+	assert(not LFG.join_target_reason(vacancy,["a","b"]).is_empty())
+	row["phase"]="OPEN"
+	row["target"]=2
+	row["members"]=["a"]
+	assert(LFG.join_target_reason(vacancy,["a"]).is_empty())
+	row.erase("target")
+	assert(LFG.join_target_reason(vacancy,["a"]).is_empty())
+	row["until"]=600
+	assert(not LFG.join_target_reason(vacancy,["a"]).is_empty())
 	assert(LFG.ready_groups(c,[a]).is_empty())
 	assert(LFG.ready_groups(c,[a,b]).size()==1)
 	var half: Dictionary={"ours":[a],"theirs":[],"party_groups":[]}

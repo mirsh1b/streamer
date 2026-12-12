@@ -245,13 +245,19 @@ func _score(g: Dictionary) -> int:
 		3: return int(g["left"])
 		_: return absi(int(g["avg"])-int(own.get("elo",0)))
 
+func _target(g: Dictionary) -> int:
+	return clampi(int(g.get("target",g["players"].size()+1)),2,3)
+
+func _can_join(g: Dictionary) -> bool:
+	return bool(g.get("public",true)) and str(g.get("phase","OPEN"))=="OPEN" and str(g.get("reason","")).is_empty() and int(g["players"].size())<_target(g)
+
 func _render() -> void:
 	_clear(rows); _clear(party); _clear(pager)
 	var result: Array=[]; var eligible:=0
 	var term:=query.text.strip_edges().to_lower(); var wanted:=role.get_item_text(role.selected)
 	for g in groups:
-		var allowed:=str(g.get("reason","")).is_empty() and g["players"].size()<int(g.get("target",g["players"].size()+1))
-		if format_filter.selected>0 and int(g.get("target",g["players"].size()+1))!=format_filter.selected+1: continue
+		var allowed: bool=_can_join(g)
+		if format_filter.selected>0 and _target(g)!=format_filter.selected+1: continue
 		if available.button_pressed and not allowed: continue
 		var avg:=int(g["avg"])
 		match elo_filter.selected:
@@ -265,8 +271,8 @@ func _render() -> void:
 		eligible+=int(allowed)
 		result.append(g)
 	result.sort_custom(func(a,b):
-		var aa:=str(a.get("reason","")).is_empty()
-		var bb:=str(b.get("reason","")).is_empty()
+		var aa: bool=_can_join(a)
+		var bb: bool=_can_join(b)
 		if aa!=bb: return aa
 		if bool(a.get("public",true))!=bool(b.get("public",true)): return bool(a.get("public",true))
 		return _score(a)<_score(b) if _score(a)!=_score(b) else str(a["id"])<str(b["id"]))
@@ -304,9 +310,10 @@ func _go_page(value: int) -> void:
 
 func _card(g: Dictionary) -> void:
 	var reason:=str(g.get("reason",""))
-	var target := clampi(int(g.get("target",g["players"].size()+1)),2,3)
-	if g["players"].size()>=target and reason.is_empty(): reason="Пати уже укомплектована."
-	var allowed:=reason.is_empty()
+	var target := _target(g)
+	var allowed: bool=_can_join(g)
+	if not allowed and reason.is_empty():
+		reason="Пати уже укомплектована." if int(g["players"].size())>=target else "Группа не ищет участников."
 	var card:=_box(rows,Color("#202020"),Color("#4a3b32") if allowed else EDGE,10)
 	var line:=HFlowContainer.new(); line.add_theme_constant_override("h_separation",16); line.add_theme_constant_override("v_separation",6); card.add_child(line)
 	var members:=VBoxContainer.new(); members.custom_minimum_size.x=220; members.size_flags_horizontal=Control.SIZE_EXPAND_FILL; members.add_theme_constant_override("separation",4); line.add_child(members)
@@ -314,7 +321,7 @@ func _card(g: Dictionary) -> void:
 	var details:=VBoxContainer.new(); details.custom_minimum_size.x=190; details.size_flags_horizontal=Control.SIZE_EXPAND_FILL; details.add_theme_constant_override("separation",3); line.add_child(details)
 	var phase:=str(g.get("phase","OPEN"))
 	var format := "Дуо" if target==2 else "Трио"
-	var state_text: String={"OPEN":"ищет участников","QUEUED":"в очереди","BREAK":"готовится к игре","FRIENDS":"закрытая группа"}.get(phase,"не ищет участников")
+	var state_text: String={"OPEN":"ищет участников","QUEUED":"в очереди","BREAK":"готовится к игре","FRIENDS":"возможный состав друзей"}.get(phase,"не ищет участников")
 	_label(details,format+" · "+state_text,16,INK,true)
 	_label(details,"%d из %d участников"%[g["players"].size(),target],13,MUTED)
 	_label(details,"%d ELO · средний"%int(g["avg"]),15,ORANGE,true)
@@ -325,7 +332,8 @@ func _card(g: Dictionary) -> void:
 	if phase=="OPEN": _label(capacity,"Ещё %d мин."%int(g["left"]),13,MUTED).tooltip_text="Оставшееся время объявления в игровых минутах"
 	var action:=VBoxContainer.new(); action.custom_minimum_size.x=150; action.size_flags_vertical=Control.SIZE_SHRINK_CENTER; line.add_child(action)
 	_label(action,"● Доступно" if allowed else "Недоступно",13,GREEN if allowed else GOLD,true)
-	var b:=_button(action,("Откликнуться" if g["players"].size()+1>=target else "Вступить · ждём ещё") if allowed else "Закрыто" if g["players"].size()>=target or phase=="FRIENDS" else "Недоступно",func(): join_requested.emit(g["players"].map(func(p): return p["id"])),true)
+	var b:=_button(action,("Откликнуться" if g["players"].size()+1>=target else "Вступить · ждём ещё") if allowed else "Закрыто" if g["players"].size()>=target or phase=="FRIENDS" else "Недоступно",func():
+		if _can_join(g) and not controls_locked and not join_pending: join_requested.emit(g["players"].map(func(p): return p["id"])),true)
 	b.name="LinkLFGJoin"
 	b.disabled=not allowed or controls_locked or join_pending; b.tooltip_text=reason
 	if not allowed:

@@ -12,6 +12,7 @@ func _ready() -> void:
 	var demo_groups := [
 		{"id":"a","players":[_player("a","riceek",1038,5,"AWP",1)],"avg":1038,"wanted":"ENTRY","left":18,"reason":""},
 		{"id":"b","players":[_player("b","byte77",941,4,"SUPPORT",2),_player("c","n0signal",1091,5,"RIFLER",3)],"avg":1016,"target":3,"wanted":"AWP","left":27,"reason":""},
+		{"id":"closed_duo","players":[_player("closed1","Kestrel",1310,6,"IGL",3),_player("closed2","Raven",1280,6,"AWP",4)],"avg":1295,"target":2,"phase":"QUEUED","wanted":"","left":0,"reason":"Пати уже укомплектована."},
 		{"id":"d","players":[_player("d","northside",1172,6,"IGL",4)],"avg":1172,"target":2,"wanted":"SUPPORT","left":9,"reason":""},
 		{"id":"e","players":[_player("e","tO0RO",2525,12,"SUPPORT",5)],"avg":2525,"wanted":"RIFLER","left":34,"reason":"Слишком большая разница ELO для пати"},
 		{"id":"f","players":[_player("f","m1rage",1440,7,"ENTRY",6)],"avg":1440,"wanted":"IGL","left":12,"reason":"Игрок сейчас недоступен"}

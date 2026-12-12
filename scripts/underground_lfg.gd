@@ -292,7 +292,8 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 			s["cooldown"][best]=now+POST_COOLDOWN
 	# Small, rank-neutral supply cap: no reserved elite slots and no fake
 	# low-Elo accounts. Each advert needs one full queue tick for replies.
-	var capacity:=mini(MAX_GROUPS,floori(float(by_id.size())/8.0))
+	if by_id.size()<2: return
+	var capacity:=mini(MAX_GROUPS,maxi(1,floori(float(by_id.size())/8.0)))
 	if s["groups"].size()>=capacity: return
 	var used:=locked(c)
 	var ids:=by_id.keys()
@@ -347,9 +348,9 @@ static func listing_rows(c: Dictionary) -> Array:
 			out.append(row.duplicate(true))
 	return out
 
-# Keep legacy read callers compatible; eligibility is exclusively join_target_reason.
+# Only an open vacancy is a public advertisement, including legacy rows.
 static func public_rows(c: Dictionary) -> Array:
-	return listing_rows(c).filter(func(row): return row["phase"] in ["OPEN","QUEUED"] and (not row.has("target") or row["members"].size()<target_size(row)))
+	return listing_rows(c).filter(func(row): return row["phase"]=="OPEN" and row["members"].size()<target_size(row))
 
 static func join_target_reason(c: Dictionary,ids: Array) -> String:
 	for row in listing_rows(c):
