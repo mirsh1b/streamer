@@ -408,7 +408,7 @@ func _initialize_startup() -> void:
 	# complete ordered roster instead of rejecting a legitimate larger world.
 	var loaded_people: Variant = career.get("faceit_players",[])
 	if not loaded_people is Array or not FaceitWorld.roster_complete(loaded_people,career):
-		var actual_count := loaded_people.size() if loaded_people is Array else 0
+		var actual_count: int = int(loaded_people.size()) if loaded_people is Array else 0
 		push_error("Career population validation failed: %d active rows, base catalog %d; invalid or missing slots/identities." % [actual_count,FaceitWorld.POPULATION])
 		startup_stage = "World population incomplete; original save retained"
 		return
