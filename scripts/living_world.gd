@@ -11,6 +11,7 @@ const Respect = preload("res://scripts/player_respect.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
+const Scheduler = preload("res://scripts/compute_scheduler.gd")
 const Data = preload("res://scripts/game_data.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -513,7 +514,7 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 
 const AdaptiveTraining = preload("res://scripts/npc_training_plan.gd")
 
-static func _train_person(p: Dictionary,day: int,rng: RandomNumberGenerator) -> void:
+static func _train_person_private(p: Dictionary,day: int,rng: RandomNumberGenerator) -> void:
 	var life: Dictionary=p["career_life"]
 	life["training"]=int(life["training"])+1
 	var role:=str(p["preferred_role"]) if rng.randf()<0.7 else str(Roles.ROLES[rng.randi_range(0,4)])
@@ -522,9 +523,90 @@ static func _train_person(p: Dictionary,day: int,rng: RandomNumberGenerator) -> 
 	if credit>0.0: Roles.train(p,role,0.9*Attributes.practice_quality(p)*intensity*credit/float(Attributes.SOURCE_UNITS["ROLE"]))
 	Form.npc_training_load(p,day)
 	AdaptiveTraining.practice(p,day,30)
+
+static func _record_person_training(p: Dictionary,day: int) -> void:
 	if Activity.category(p) in Activity.PRO_KINDS:
 		Activity.record_calendar(p,day,"pro_individual_sessions")
 		Activity.record_calendar(p,day,"pro_individual_minutes",30)
+
+static func _train_person(p: Dictionary,day: int,rng: RandomNumberGenerator) -> void:
+	_train_person_private(p,day,rng)
+	_record_person_training(p,day)
+
+static func _training_due(p: Dictionary,day: int,minute: int) -> bool:
+	if p.is_empty(): return false
+	var ledger:=Activity.ledger(p)
+	return int(ledger.get("training_started_day",Activity.LifeTime.NONE))==day and int(ledger.get("training_completed_day",Activity.LifeTime.NONE))!=day and Activity.LifeTime.status(p,day,minute-1)=="TRAINING"
+
+# Preserve root and nested dictionary identity; apply only computed changes.
+static func _apply_training_patch(live: Dictionary,before: Dictionary,after: Dictionary) -> void:
+	for key in before:
+		if not after.has(key): live.erase(key)
+	for key in after:
+		if before.has(key) and before[key]==after[key]: continue
+		var previous: Variant=live.get(key)
+		var next: Variant=after[key]
+		if previous is Dictionary and next is Dictionary and before.get(key) is Dictionary:
+			_apply_training_patch(previous,before[key],next)
+		else:
+			live[key]=next
+
+static func _settle_person_training(p: Dictionary,day: int,id: String,job: Dictionary={}) -> void:
+	if not job.is_empty() and job.get("after") is Dictionary and p==job.get("before"):
+		_apply_training_patch(p,job["before"],job["after"])
+		_record_person_training(p,day)
+	else:
+		_train_person(p,day,_rng("individual-practice/%d/%s"%[day,id]))
+	var ledger:=Activity.ledger(p)
+	ledger["training_completed_day"]=day
+	ledger.erase("training_started_day")
+	p["skill"]=Attributes.overall(Attributes.ensure(p))
+
+# Training jobs operate on detached physical NPC rows. Keep the due list
+# intact while calculating, then validate and credit in original order.
+static func _complete_person_training(c: Dictionary,finished: Array,day: int,minute: int,tree: SceneTree) -> void:
+	var started:=Time.get_ticks_usec()
+	var by_id:=index(c)
+	while not finished.is_empty():
+		var count:=mini(8,finished.size())
+		var jobs: Array=[]
+		var job_by_id: Dictionary={}
+		if tree!=null and count>=4 and Scheduler.capacity()>=2 and not Attributes.native_growth_enabled:
+			for i in range(count):
+				var id:=str(finished[finished.size()-1-i])
+				var person: Dictionary=by_id.get(id,{})
+				if job_by_id.has(id) or not _training_due(person,day,minute): continue
+				if str(person.get("id",""))!=id or not id.begins_with("npc_") or id.begins_with("npc_alt_"): continue
+				var job:={"id":id,"before":person.duplicate(true)}
+				job_by_id[id]=job
+				jobs.append(job)
+		if jobs.size()>=4:
+			var results: Array=[]
+			results.resize(jobs.size())
+			var lock:=Mutex.new()
+			var execute:=func(i: int):
+				var item: Dictionary=jobs[i]
+				var owned: Dictionary=item["before"].duplicate(true)
+				_train_person_private(owned,day,_rng("individual-practice/%d/%s"%[day,item["id"]]))
+				lock.lock()
+				results[i]=owned
+				lock.unlock()
+			await Scheduler.run_cooperative(execute,jobs.size(),Scheduler.capacity(),tree,Scheduler.WORLD,"Independent NPC training")
+			for i in range(jobs.size()):
+				if results[i] is Dictionary: jobs[i]["after"]=results[i]
+			by_id=index(c)
+		else:
+			job_by_id.clear()
+		for i in range(count):
+			if finished.is_empty(): break
+			var id:=str(finished.pop_back())
+			var person: Dictionary=by_id.get(id,{})
+			if _training_due(person,day,minute):
+				_settle_person_training(person,day,id,job_by_id.get(id,{}))
+		if tree!=null and Time.get_ticks_usec()-started>=8000:
+			await tree.process_frame
+			by_id=index(c)
+			started=Time.get_ticks_usec()
 
 static func _add_slot(slots: Dictionary,minute: int,id: String) -> void:
 	var key:=str(minute)
@@ -612,20 +694,10 @@ static func advance_personal(c: Dictionary,day: int,minute: int,excluded: Array=
 	sleeping.erase(key)
 	# Progress is credited only when the reserved 30 minutes have elapsed.
 	var finished: Array=finishing.get(key,[])
-	while not finished.is_empty():
-		var id:=str(finished.pop_back())
-		var p: Dictionary=by_id.get(id,{})
-		if p.is_empty(): continue
-		var ledger:=Activity.ledger(p)
-		if int(ledger.get("training_started_day",Activity.LifeTime.NONE))!=day or int(ledger.get("training_completed_day",Activity.LifeTime.NONE))==day: continue
-		if Activity.LifeTime.status(p,day,minute-1)!="TRAINING": continue
-		_train_person(p,day,_rng("individual-practice/%d/%s"%[day,id]))
-		ledger["training_completed_day"]=day
-		ledger.erase("training_started_day")
-		p["skill"]=Attributes.overall(Attributes.ensure(p))
-		if tree!=null and Time.get_ticks_usec()-started>=8000:
-			await tree.process_frame
-			started=Time.get_ticks_usec()
+	if tree!=null: await _complete_person_training(c,finished,day,minute,tree)
+	else: _complete_person_training(c,finished,day,minute,null)
+	by_id=index(c)
+	started=Time.get_ticks_usec()
 	finishing.erase(key)
 	var trainees: Array=training.get(key,[])
 	while not trainees.is_empty():
