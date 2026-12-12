@@ -4,7 +4,14 @@ const EditorialArt = preload("res://scripts/ui_editorial_art.gd")
 
 # Original vector artwork, rendered once per category and size. No gameplay or external assets.
 const TextureCache=preload("res://scripts/texture_cache.gd")
-static var _textures:=TextureCache.new()
+static var _textures:=TextureCache.new(96,24*1024*1024)
+
+static func cache_metrics() -> Dictionary:
+	return _textures.metrics()
+
+static func clear_cache() -> void:
+	_textures.clear()
+
 const TINTS := {
 	"AIM":"#64d9e3", "UTILITY":"#a994f5", "MOVEMENT":"#51d9a5",
 	"GAME SENSE":"#7faaff", "CLUTCH":"#ffb16d", "TEAM PLAY":"#f08db6",

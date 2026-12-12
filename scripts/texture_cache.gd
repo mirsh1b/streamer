@@ -5,6 +5,12 @@ const MAX_BYTES := 64 * 1024 * 1024
 var _entries: Dictionary = {}
 var _order: Array[String] = []
 var _bytes: int = 0
+var _entry_limit: int
+var _byte_limit: int
+
+func _init(entry_limit: int=MAX_ENTRIES, byte_limit: int=MAX_BYTES) -> void:
+	_entry_limit=maxi(1,entry_limit)
+	_byte_limit=maxi(1,byte_limit)
 
 static func estimate(texture: Texture2D) -> int:
 	if texture == null:
@@ -31,9 +37,9 @@ func store(key: String, texture: Texture2D) -> Texture2D:
 	var weight := estimate(texture)
 	_remove(key)
 	# Do not retain oversized resources solely because they were viewed once.
-	if weight > MAX_BYTES:
+	if weight > _byte_limit:
 		return texture
-	while not _order.is_empty() and (_entries.size() >= MAX_ENTRIES or _bytes + weight > MAX_BYTES):
+	while not _order.is_empty() and (_entries.size() >= _entry_limit or _bytes + weight > _byte_limit):
 		_remove(_order[0])
 	_entries[key] = {"texture":texture,"bytes":weight}
 	_order.append(key)
@@ -41,7 +47,7 @@ func store(key: String, texture: Texture2D) -> Texture2D:
 	return texture
 
 func metrics() -> Dictionary:
-	return {"entries":_entries.size(),"estimated_bytes":_bytes,"limit_bytes":MAX_BYTES}
+	return {"entries":_entries.size(),"estimated_bytes":_bytes,"limit_bytes":_byte_limit,"limit_entries":_entry_limit}
 
 func clear() -> void:
 	_entries.clear()

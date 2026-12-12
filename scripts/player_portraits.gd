@@ -5,7 +5,15 @@ const COUNT := 30
 const LEGACY_COUNT := 10
 const FIELD := "player_portrait"
 const BASE := "res://assets/player_portraits/portrait_%02d.webp"
-static var _cache: Dictionary = {}
+const TextureCache=preload("res://scripts/texture_cache.gd")
+static var _cache:=TextureCache.new(12,16*1024*1024)
+
+static func cache_metrics() -> Dictionary:
+	return _cache.metrics()
+
+static func clear_cache() -> void:
+	_cache.clear()
+
 
 static func valid(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value) == floorf(float(value)) and int(value) >= 0 and int(value) < COUNT
@@ -16,12 +24,13 @@ static func choice(c: Dictionary) -> int:
 
 static func texture(index: int) -> Texture2D:
 	if not valid(index): return null
-	if _cache.has(index): return _cache[index] as Texture2D
+	var key:=str(index)
+	var cached:=_cache.lookup(key)
+	if cached!=null: return cached
 	var path := BASE % (index + 1)
 	if not ResourceLoader.exists(path, "Texture2D"): return null
 	var result := ResourceLoader.load(path, "Texture2D") as Texture2D
-	if result != null: _cache[index] = result
-	return result
+	return _cache.store(key,result)
 
 static func available() -> bool:
 	for index in range(COUNT):

@@ -18,6 +18,7 @@ var probe: Dictionary = {}
 var probe_kind := ""
 var probe_age := 0.0
 var probe_output := PackedByteArray()
+var peak_observed_ram:=0
 
 func _ready() -> void:
 	layer = 120
@@ -97,6 +98,10 @@ func _build() -> void:
 	_add_metric(body, "CPU", "система", CYAN, true)
 	_add_metric(body, "GPU", "система", GREEN, true)
 	_add_metric(body, "ОЗУ", "игра", AMBER, false)
+	_add_metric(body, "ПИК ОЗУ", "наблюд.", AMBER, false)
+	_add_metric(body, "УЗЛЫ", "сцена", CYAN, false)
+	_add_metric(body, "РЕСУРСЫ", "", CYAN, false)
+	_add_metric(body, "СИРОТЫ", "вне дерева", AMBER, false)
 	_ignore_mouse(panel)
 
 func _ignore_mouse(node: Node) -> void:
@@ -134,6 +139,8 @@ func _set_metric(key: String, value: float) -> void:
 
 func _set_ram(bytes: int) -> void:
 	values["ОЗУ"].text = ("%.2f ГиБ" % (float(bytes) / 1073741824.0)) if bytes >= 0 else "—"
+	if bytes>=0: peak_observed_ram=maxi(peak_observed_ram,bytes)
+	values["ПИК ОЗУ"].text="%.2f ГиБ"%(float(peak_observed_ram)/1073741824.0) if peak_observed_ram>0 else "—"
 
 func _process(delta: float) -> void:
 	fps_due -= delta
@@ -149,6 +156,9 @@ func _process(delta: float) -> void:
 	sample_due -= delta
 	if sample_due <= 0.0:
 		sample_due = 1.0 if OS.get_name() == "Linux" else 3.0
+		values["УЗЛЫ"].text=str(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
+		values["РЕСУРСЫ"].text=str(int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)))
+		values["СИРОТЫ"].text=str(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))) if OS.is_debug_build() else "—"
 		if OS.get_name() == "Linux":
 			_sample_linux()
 		elif OS.get_name() == "Windows" and probe.is_empty():

@@ -2,7 +2,15 @@ extends RefCounted
 
 # Compact, original site marks for the 18 px tab and 24 px menu slots.
 # Retain the public accent palette and one cached texture per known site.
-static var _cache: Dictionary = {}
+const TextureCache=preload("res://scripts/texture_cache.gd")
+static var _cache:=TextureCache.new(96,2*1024*1024)
+
+static func cache_metrics() -> Dictionary:
+	return _cache.metrics()
+
+static func clear_cache() -> void:
+	_cache.clear()
+
 const COLORS := {"home":"#64d9e3","faceit":"#ff6a24","aim":"#df6cff","cybershoke":"#12d9b6","cs-updates":"#ffb43b","messages":"#b58cff","mail":"#25d9f2","team":"#ffd073","market":"#51d9a5","skins":"#b8ef38","darknet":"#ff4c89","scene":"#55a9ff","settings":"#a5b8ce"}
 const SHAPES := {
 	"home":"<path d='M4.6 11.2 12 4.8l7.4 6.4v7.5h-5V13h-4.8v5.7h-5z' fill='currentColor' stroke='none'/><path d='M3.3 12.3 12 4.5l8.7 7.8' stroke-width='1.5'/>",
@@ -48,11 +56,11 @@ static func icon(site: String, extent: int=24) -> Texture2D:
 	if not SHAPES.has(site): site="home"
 	extent=clampi(extent,24,64)
 	var key := site+":"+str(extent)
-	if _cache.has(key): return _cache[key]
+	var cached:=_cache.lookup(key)
+	if cached!=null: return cached
 	var image := Image.new()
 	# Rasterize at the requested density; larger launcher icons stay sharp.
 	if image.load_svg_from_string(badge_svg(site),maxf(1.0,float(extent)/24.0))!=OK: return null
 	image.resize(extent,extent,Image.INTERPOLATE_LANCZOS)
 	var texture := ImageTexture.create_from_image(image)
-	_cache[key]=texture
-	return texture
+	return _cache.store(key,texture)

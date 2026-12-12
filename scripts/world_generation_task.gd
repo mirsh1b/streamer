@@ -140,4 +140,5 @@ func running() -> bool:
 func join() -> Dictionary:
 	if not _thread.is_started(): return {}
 	var result = _thread.wait_to_finish()
+	_thread=Thread.new()
 	return result if result is Dictionary else {}

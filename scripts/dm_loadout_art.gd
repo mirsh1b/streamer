@@ -12,10 +12,16 @@ const FILES := {
 	"Glock-18":"res://assets/cybershoke/weapons/glock.png",
 }
 # Decorative, stylised inventory silhouettes, hand drawn in SVG.
-static var cache: Dictionary = {}
-static var icon_cache: Dictionary = {}
-static var glow_cache: Dictionary = {}
-static var scoreboard_cache: Dictionary = {}
+const TextureCache=preload("res://scripts/texture_cache.gd")
+# All weapon variants share one bounded cache.
+static var _textures:=TextureCache.new(96,16*1024*1024)
+
+static func cache_metrics() -> Dictionary:
+	return _textures.metrics()
+
+static func clear_cache() -> void:
+	_textures.clear()
+
 const MATCH_ICON_SIZE := Vector2i(64,28)
 const MATCH_ICON_NARROW_WIDTH := 54
 
@@ -45,11 +51,11 @@ static func _fallback(weapon: String) -> Texture2D:
 	var image := Image.new()
 	if image.load_svg_from_string(svg)!=OK: return null
 	var result := ImageTexture.create_from_image(image)
-	cache[weapon]=result
-	return result
+	return _textures.store("art:"+weapon,result)
 
 static func texture(weapon: String) -> Texture2D:
-	if cache.has(weapon): return cache[weapon]
+	var cached:=_textures.lookup("art:"+weapon)
+	if cached!=null: return cached
 	var path := str(FILES.get(weapon,""))
 	if not path.is_empty() and ResourceLoader.exists(path,"Texture2D"):
 		var original := load(path) as Texture2D
@@ -63,16 +69,15 @@ static func texture(weapon: String) -> Texture2D:
 						bounds=bounds.grow(8).intersection(Rect2i(Vector2i.ZERO,image.get_size()))
 						var cropped := image.get_region(bounds)
 						if not cropped.is_empty():
-							cache[weapon]=ImageTexture.create_from_image(cropped)
-							return cache[weapon]
-			cache[weapon]=original
-			return original
+							return _textures.store("art:"+weapon,ImageTexture.create_from_image(cropped))
+			return _textures.store("art:"+weapon,original)
 	return _fallback(weapon)
 
 # A bounded thumbnail keeps the native popup menu from inheriting the
 # full 512 px source dimensions. Both views share the same cropped texture.
 static func icon(weapon: String) -> Texture2D:
-	if icon_cache.has(weapon): return icon_cache[weapon]
+	var cached:=_textures.lookup("icon:"+weapon)
+	if cached!=null: return cached
 	var source := texture(weapon)
 	if source==null: return null
 	var image := source.get_image()
@@ -87,8 +92,7 @@ static func icon(weapon: String) -> Texture2D:
 	thumb.fill(Color.TRANSPARENT)
 	thumb.blit_rect(image,Rect2i(Vector2i.ZERO,image.get_size()),Vector2i(floori(float(56-w)/2.0),floori(float(28-h)/2.0)))
 	var result := ImageTexture.create_from_image(thumb)
-	icon_cache[weapon]=result
-	return result
+	return _textures.store("icon:"+weapon,result)
 
 # The live board uses detailed local artwork at a bounded size. Crop the
 # transparent padding and fit each weapon by BOTH dimensions: a pistol
@@ -122,11 +126,11 @@ static func scoreboard_width(wide: bool) -> int:
 
 # Cached real weapon sprites, with original vector art as an offline fallback.
 static func scoreboard_icon(weapon: String) -> Texture2D:
-	if scoreboard_cache.has(weapon): return scoreboard_cache[weapon]
+	var cached:=_textures.lookup("board:"+weapon)
+	if cached!=null: return cached
 	var detailed := _match_art(weapon)
 	if detailed!=null:
-		scoreboard_cache[weapon]=detailed
-		return detailed
+		return _textures.store("board:"+weapon,detailed)
 	var shape := ""
 	match weapon:
 		"AK-47":
@@ -148,8 +152,7 @@ static func scoreboard_icon(weapon: String) -> Texture2D:
 	var image := Image.new()
 	if image.load_svg_from_string(svg)!=OK: return icon(weapon)
 	var result := ImageTexture.create_from_image(image)
-	scoreboard_cache[weapon]=result
-	return result
+	return _textures.store("board:"+weapon,result)
 
 static func scoreboard_tint(weapon: String) -> Color:
 	match category(weapon):
@@ -171,7 +174,8 @@ static func tint(weapon: String) -> Color:
 
 static func glow(weapon: String) -> Texture2D:
 	var kind := category(weapon)
-	if glow_cache.has(kind): return glow_cache[kind]
+	var cached:=_textures.lookup("glow:"+kind)
+	if cached!=null: return cached
 	var light := tint(weapon)
 	var base := Color("#141e2c")
 	var gradient := Gradient.new()
@@ -184,5 +188,4 @@ static func glow(weapon: String) -> Texture2D:
 	background.fill_from=Vector2(0.69,0.48)
 	background.fill_to=Vector2(0.02,0.95)
 	background.gradient=gradient
-	glow_cache[kind]=background
-	return background
+	return _textures.store("glow:"+kind,background)

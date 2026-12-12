@@ -19,6 +19,7 @@ const SkinUI = preload("res://scripts/skin_market_ui.gd")
 const NPCRelationships = preload("res://scripts/npc_parties.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const RuntimeUI = preload("res://scripts/interface_ui.gd")
+const VirtualHistory=preload("res://scripts/virtual_history_page.gd")
 
 const AwardsUI = preload("res://scripts/awards_ui.gd")
 const FaceitSeasonUI = preload("res://scripts/faceit_season_ui.gd")
@@ -3767,15 +3768,19 @@ static func _rival_card(ui, parent: Control, s: Dictionary, id: String, r: Dicti
 		var chat: Button = ui._button("ПЕРЕПИСКА" if ru else "OPEN CHAT",Callable(ui,"_open_social_contact").bind(id),false)
 		chat.disabled = not Rules.can_message(ui.career,id)
 		card.add_child(chat)
-	var recent := Memories.array(r.get("recent")).duplicate()
-	recent.reverse()
-	var history_parent: VBoxContainer=card
+	var recent:=Memories.array(r.get("recent"))
 	if not recent.is_empty():
 		card.add_child(ui._label(("История встреч · %d" if ru else "Encounter history · %d")%recent.size(),12,MUTED,true))
-		history_parent=RuntimeUI.bounded_list(card,240,"RivalEncounterHistory")
-	for raw in recent:
-		if not raw is Dictionary: continue
-		var entry := Memories.dictionary(raw)
+		var pager:=VirtualHistory.new()
+		pager.name="RivalEncounterHistory"
+		card.add_child(pager)
+		pager.setup(recent.size(),6,_rival_history_page.bind(ui,s,id,recent,recent.size(),ru))
+
+static func _rival_history_page(history_parent: VBoxContainer,first: int,last: int,ui,s: Dictionary,id: String,recent: Array,count: int,ru: bool) -> void:
+	for offset in range(first,last):
+		var index:=count-1-offset
+		if index<0 or index>=recent.size() or not recent[index] is Dictionary: continue
+		var entry: Dictionary=recent[index]
 		var match_row := VBoxContainer.new()
 		match_row.add_theme_constant_override("separation",1)
 		history_parent.add_child(match_row)

@@ -27,6 +27,13 @@ const PartySessions = preload("res://scripts/party_sessions.gd")
 const NPCActivity = preload("res://scripts/npc_activity.gd")
 const SharedQueue = preload("res://scripts/shared_faceit_queue.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
+const VirtualHistory=preload("res://scripts/virtual_history_page.gd")
+const MemoryWatch=preload("res://scripts/runtime_memory_watch.gd")
+const MemoryNativeIcons=preload("res://scripts/ui_native_icons.gd")
+const MemoryBrowserArt=preload("res://scripts/browser_site_art.gd")
+const MemoryPortraits=preload("res://scripts/player_portraits.gd")
+const MemoryDMArt=preload("res://scripts/dm_loadout_art.gd")
+var memory_watch: MemoryWatch
 const Respect = preload("res://scripts/player_respect.gd")
 
 const ProStatsUI = preload("res://scripts/pro_stats_ui.gd")
@@ -449,6 +456,9 @@ func _initialize_startup() -> void:
 		return
 	startup_stage = "Ready"
 	startup_complete = true
+	memory_watch=MemoryWatch.new()
+	memory_watch.name="RuntimeMemoryWatch"
+	add_child(memory_watch)
 	next_autosave_ms = Time.get_ticks_msec() + AUTOSAVE_INTERVAL_MS
 	SaveManager.save_finished.connect(_on_save_finished)
 	_refresh_clock()
@@ -792,6 +802,9 @@ func _show_page(page_id: String) -> void:
 		_initialize_career_market()
 	FaceitRules.sync_season(career)
 	var changed_page := active_page != page_id
+	if changed_page and is_instance_valid(memory_watch): memory_watch.note_navigation()
+	# Drop a closed room's transient reference, not career.last_match.
+	if not room_open and not match_busy and room_simulator==null and not room_result.is_empty(): room_result={}
 	# Opening a schedule is a planning action, not consent to advance time.
 	if page_id == "CALENDAR" and changed_page and not activity_busy and not match_busy:
 		clock_running = false
@@ -5110,9 +5123,20 @@ func _request_chat_read_save() -> void:
 	var due:=Time.get_ticks_msec()+1500
 	next_autosave_ms=mini(next_autosave_ms,due) if next_autosave_ms>0 else due
 
+func _sample_runtime_memory() -> void:
+	if not is_instance_valid(memory_watch) or career.is_empty(): return
+	if not memory_watch.wants_sample(int(career.get("day",1))): return
+	var bytes:=0
+	var entries:=0
+	for metric in [VisualAssets.cache_metrics(),VisualKit.cache_metrics(),MemoryNativeIcons.cache_metrics(),MemoryBrowserArt.cache_metrics(),MemoryPortraits.cache_metrics(),MemoryDMArt.cache_metrics()]:
+		bytes+=int(metric.get("estimated_bytes",0))
+		entries+=int(metric.get("entries",0))
+	memory_watch.observe(career,SaveManager.active_slot,active_page,bytes,entries,Chronicle.cache_metrics())
+
 func _periodic_checkpoint() -> void:
 	if not startup_complete or career.is_empty() or closing_career or close_requested:
 		return
+	_sample_runtime_memory()
 	var now := Time.get_ticks_msec()
 	if now < next_autosave_ms and not SaveManager.retry_due():
 		return
@@ -5125,6 +5149,14 @@ func _periodic_checkpoint() -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(Soundtrack): Soundtrack.set_radio_embedded(false)
 	Chronicle.clear_index()
+	NPCActivity.clear_runtime_memos()
+	VisualAssets.clear_cache()
+	VisualKit.clear_cache()
+	MemoryNativeIcons.clear_cache()
+	MemoryBrowserArt.clear_cache()
+	MemoryPortraits.clear_cache()
+	MemoryDMArt.clear_cache()
+	if is_instance_valid(SaveManager): SaveManager.release_runtime_prehistory(career)
 
 func _close_activity_label() -> String:
 	if match_busy:
@@ -6142,6 +6174,7 @@ func _simulate_calendar_days() -> void:
 			planner_cancel = true
 			break
 		activity_progress = clampi(roundi(100.0*float(int(career["day"])-int(before["day"]))/float(days)),0,100)
+		_sample_runtime_memory()
 		# A planner step is fully settled: checkpoint only if the wall-clock timer is due.
 		if not planner_cancel and not close_requested and Time.get_ticks_msec() >= next_autosave_ms:
 			Planner.report(career,before,days,true)
@@ -6331,13 +6364,20 @@ func _build_calendar() -> void:
 	var log := _card(history_page, "ACTIVITY HISTORY", "", 0)
 	if s["history"].is_empty():
 		log.add_child(_label("No activities yet.", 13, MUTED, false))
-	var history_rows := InterfaceUI.bounded_list(log,280,"CalendarActivityHistory")
-	for value in s["history"]:
-		if value is Dictionary:
-			_career_line(history_rows, "%s  ·  %s → %s  ·  %s" % [_t(str(value.get("activity",""))), value.get("start",""), value.get("end",""), value.get("detail","")])
+	var history: Array=s["history"].duplicate()
+	var pager:=VirtualHistory.new()
+	pager.name="CalendarActivityHistory"
+	log.add_child(pager)
+	pager.setup(history.size(),8,_render_calendar_history_page.bind(history))
 	_finish_sections("PLAN")
 	set_meta("calendar_clock_revision",_calendar_clock_revision())
 
+
+func _render_calendar_history_page(rows: VBoxContainer,first: int,last: int,history: Array) -> void:
+	for index in range(first,last):
+		var value: Variant=history[index]
+		if value is Dictionary:
+			_career_line(rows,"%s  ·  %s → %s  ·  %s"%[_t(str(value.get("activity",""))),value.get("start",""),value.get("end",""),value.get("detail","")])
 
 func _open_live_list() -> void:
 	if match_busy or activity_busy or planner_running:

@@ -2,15 +2,23 @@ extends RefCounted
 
 # Small hand-drawn vector glyphs, cached by palette. Keep the native Godot
 # dimensions so replacing artwork never changes the minimum control sizes.
-static var _cache: Dictionary = {}
+const TextureCache=preload("res://scripts/texture_cache.gd")
+static var _cache:=TextureCache.new(160,2*1024*1024)
+
+static func cache_metrics() -> Dictionary:
+	return _cache.metrics()
+
+static func clear_cache() -> void:
+	_cache.clear()
+
 
 static func _texture(width: int, height: int, paths: String) -> Texture2D:
 	var svg := "<svg xmlns='http://www.w3.org/2000/svg' width='%d' height='%d' viewBox='0 0 %d %d'>%s</svg>" % [width,height,width,height,paths]
-	if not _cache.has(svg):
-		var image := Image.new()
-		if image.load_svg_from_string(svg)!=OK: return null
-		_cache[svg]=ImageTexture.create_from_image(image)
-	return _cache[svg]
+	var cached:=_cache.lookup(svg)
+	if cached!=null: return cached
+	var image:=Image.new()
+	if image.load_svg_from_string(svg)!=OK: return null
+	return _cache.store(svg,ImageTexture.create_from_image(image))
 
 static func _hex(color: Color) -> String:
 	return "#"+color.to_html(false)

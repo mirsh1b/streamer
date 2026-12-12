@@ -28,6 +28,13 @@ static func _memo_day(cache: Dictionary,day: int) -> Dictionary:
 	if bucket.size()>=MEMO_PLAYERS: bucket.clear()
 	return bucket
 
+# Clear only main-thread deterministic caches at career boundaries.
+static func clear_runtime_memos() -> void:
+	if OS.get_thread_caller_id()!=OS.get_main_thread_id(): return
+	_day_type_days.clear()
+	_schedule_days.clear()
+	_native_days.clear()
+
 static var _generation_memo_lock := Mutex.new()
 static var _generation_memos: Dictionary = {}
 

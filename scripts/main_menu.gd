@@ -872,6 +872,8 @@ func _create_from_input() -> void:
 		generation_task = null
 		_load_failed("Не удалось начать создание мира.")
 		return
+	# The worker owns the dictionary after successful start.
+	fresh={}
 	# Poll only the immutable progress snapshot. No shared career reads here.
 	while generation_task.running():
 		_update_loading(generation_task.progress())
@@ -888,6 +890,7 @@ func _create_from_input() -> void:
 	await get_tree().process_frame
 	if _menu_closing: return
 	var created := await SaveManager.commit_new_slot_cooperative(slot, generated)
+	generated={}
 	if _menu_closing: return
 	var creation_error := _stop_startup_capture()
 	transitioning = false

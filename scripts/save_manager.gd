@@ -109,6 +109,7 @@ func _new_career() -> Dictionary:
 
 func load_career() -> Dictionary:
 	_finish_autosave(true)
+	_frozen_prehistory={}
 	_migrate_all_combat_history_slots()
 	var selected := _recovery_source(save_path)
 	var parsed: Dictionary=selected.get("data",{})
@@ -452,26 +453,39 @@ func _write_launcher_profile(absolute: String, career: Dictionary) -> void:
 		DirAccess.remove_absolute(temp)
 
 
-# Freeze the completed historical archive once on the main thread. All nested
-# containers become read-only; scalar and packed values retain value semantics.
-# Collect first, so an unexpected mutable Variant in a legacy archive falls
-# back to the ordinary deep copy without partially freezing the source.
-func _collect_prehistory_containers(value: Variant, containers: Array, depth: int) -> bool:
+# Validate before freezing. Two depth-bounded traversals avoid storing a
+# temporary reference to every nested container in the world archive.
+func _prehistory_shape(value: Variant,depth: int=0) -> bool:
 	if depth>32: return false
-	containers.append(value)
 	if value is Dictionary:
 		for key in value:
 			if not key is String and not key is int: return false
-			var child: Variant = value[key]
+			var child: Variant=value[key]
 			if child is Dictionary or child is Array:
-				if not _collect_prehistory_containers(child,containers,depth+1): return false
+				if not _prehistory_shape(child,depth+1): return false
 			elif typeof(child)>TYPE_STRING: return false
-	else:
+	elif value is Array:
 		for child in value:
 			if child is Dictionary or child is Array:
-				if not _collect_prehistory_containers(child,containers,depth+1): return false
+				if not _prehistory_shape(child,depth+1): return false
 			elif typeof(child)>TYPE_STRING: return false
+	else: return false
 	return true
+
+func _freeze_prehistory_tree(value: Variant) -> void:
+	if value is Dictionary:
+		for key in value:
+			var child: Variant=value[key]
+			if child is Dictionary or child is Array: _freeze_prehistory_tree(child)
+	elif value is Array:
+		for child in value:
+			if child is Dictionary or child is Array: _freeze_prehistory_tree(child)
+	value.make_read_only()
+
+# A worker owns its own immutable reference until the write joins.
+func release_runtime_prehistory(career: Dictionary) -> void:
+	if is_same(career.get("world_prehistory",{}),_frozen_prehistory):
+		_frozen_prehistory={}
 
 func _prepare_prehistory(career: Dictionary) -> void:
 	var archive: Variant = career.get("world_prehistory",{})
@@ -485,10 +499,8 @@ func _prepare_prehistory(career: Dictionary) -> void:
 	var count: Variant = archive.get("match_count",-1)
 	if not (count is int or count is float) or not is_finite(float(count)): return
 	if not archive.get("maps") is Array or float(count)!=float(archive["maps"].size()): return
-	var containers: Array = []
-	if not _collect_prehistory_containers(archive,containers,0): return
-	for container in containers:
-		container.make_read_only()
+	if not _prehistory_shape(archive): return
+	_freeze_prehistory_tree(archive)
 	_frozen_prehistory = archive
 
 func _career_snapshot(career: Dictionary) -> Dictionary:

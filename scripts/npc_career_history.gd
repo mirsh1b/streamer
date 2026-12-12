@@ -8,6 +8,11 @@ const VERSION := 2
 static var _indexed_maps: Array = []
 static var _prehistory_index: Dictionary = {}
 static var _indexed_count := -1
+# Hard caps on auxiliary coordinates, not on the retained career history.
+const INDEX_MAX_ROWS:=262144
+const INDEX_MAX_IDENTITIES:=8192
+static var _indexed_rows:=0
+static var _index_complete:=true
 
 static func _packed_samples(raw: Variant) -> PackedInt32Array:
 	if raw is PackedInt32Array:
@@ -147,31 +152,57 @@ static func _history_rows(game: Dictionary) -> Array:
 
 static func _index_prehistory(maps: Array) -> void:
 	if is_same(_indexed_maps,maps) and _indexed_count==maps.size() and maps.is_read_only(): return
+	clear_index()
 	_indexed_maps=maps
 	_indexed_count=maps.size()
-	_prehistory_index.clear()
+	if maps.size()>INDEX_MAX_ROWS:
+		_index_complete=false
+		return
 	for game_index in range(maps.size()):
 		var game: Variant=maps[game_index]
 		if not game is Dictionary: continue
-		var rows := _history_rows(game)
+		var rows:=_history_rows(game)
 		for row_index in range(rows.size()):
 			var row: Variant=rows[row_index]
 			if not row is Dictionary: continue
-			var id := str(row.get("id",""))
+			var id:=str(row.get("id",""))
 			if id.is_empty(): continue
-			if not _prehistory_index.has(id): _prehistory_index[id]=[]
-			var offsets: Array=_prehistory_index[id]
+			if _indexed_rows>=INDEX_MAX_ROWS or (not _prehistory_index.has(id) and _prehistory_index.size()>=INDEX_MAX_IDENTITIES):
+				_prehistory_index.clear()
+				_indexed_rows=0
+				_index_complete=false
+				return
+			var offsets: PackedInt32Array=_prehistory_index.get(id,PackedInt32Array())
+			# Remove the previous reference before extending a packed buffer.
+			_prehistory_index.erase(id)
 			offsets.append(game_index)
 			offsets.append(row_index)
-	# Compact coordinates after building once; packed arrays avoid a nested
-	# allocation and dictionary reference for each of the ten match rows.
-	for id in _prehistory_index.keys():
-		_prehistory_index[id]=PackedInt32Array(_prehistory_index[id])
+			_prehistory_index[id]=offsets
+			_indexed_rows+=1
+
+static func cache_metrics() -> Dictionary:
+	return {"rows":_indexed_rows,"identities":_prehistory_index.size(),"packed_bytes":_indexed_rows*8,"limit_rows":INDEX_MAX_ROWS,"complete":_index_complete}
 
 static func clear_index() -> void:
 	_indexed_maps=[]
 	_indexed_count=-1
 	_prehistory_index.clear()
+	_indexed_rows=0
+	_index_complete=true
+
+static func _collect_pre_row(row: Dictionary,game: Dictionary,pre: Dictionary,best: Array) -> void:
+	var d:=int(row.get("day",game.get("day",0)))
+	if row.has("elo_before") and row.has("elo_after"):
+		if not pre.has(d-1): pre[d-1]=int(row["elo_before"])
+		pre[d]=int(row["elo_after"])
+	var detail:=row.duplicate()
+	if not detail.has("map"): detail["map"]=game.get("map","")
+	if not detail.has("score") and game.has_all(["our_score","enemy_score"]):
+		var side: Variant=row.get("team")
+		if side==0: detail["score"]="%d:%d"%[game["our_score"],game["enemy_score"]]
+		elif side==1: detail["score"]="%d:%d"%[game["enemy_score"],game["our_score"]]
+	if not detail.has("started_at") and game.has("started_at"): detail["started_at"]=game["started_at"]
+	_insert(best,_record(detail,d,"FACEIT"))
 
 # Historical ELO can be reconstructed from real archived prehistory rows.
 # No OVR, salary, club membership or match statistics are guessed for missing years.
@@ -184,25 +215,18 @@ static func report(c: Dictionary,p: Dictionary) -> Dictionary:
 	_index_prehistory(maps)
 	var pre := {}
 	var best: Array = []
-	var offsets: PackedInt32Array=_prehistory_index.get(id,PackedInt32Array())
-	for i in range(0,offsets.size(),2):
-		var game: Dictionary=maps[offsets[i]]
-		var rows := _history_rows(game)
-		var row: Dictionary=rows[offsets[i+1]]
-		var d := int(row.get("day",game.get("day",0)))
-		if row.has("elo_before") and row.has("elo_after"):
-			if not pre.has(d-1): pre[d-1] = int(row["elo_before"])
-			pre[d] = int(row["elo_after"])
-		# Version 2 stores compact scoreboards; derive the map and side score
-		# from the same real match only when the individual row omits them.
-		var detail := row.duplicate()
-		if not detail.has("map"): detail["map"]=game.get("map","")
-		if not detail.has("score") and game.has_all(["our_score","enemy_score"]):
-			var side: Variant=row.get("team")
-			if side==0: detail["score"]="%d:%d"%[game["our_score"],game["enemy_score"]]
-			elif side==1: detail["score"]="%d:%d"%[game["enemy_score"],game["our_score"]]
-		if not detail.has("started_at") and game.has("started_at"): detail["started_at"]=game["started_at"]
-		_insert(best,_record(detail,d,"FACEIT"))
+	if _index_complete:
+		var offsets: PackedInt32Array=_prehistory_index.get(id,PackedInt32Array())
+		for offset in range(0,offsets.size(),2):
+			var game: Dictionary=maps[offsets[offset]]
+			_collect_pre_row(_history_rows(game)[offsets[offset+1]],game,pre,best)
+	else:
+		# Exact fallback for oversized archives. No history is discarded.
+		for game in maps:
+			if not game is Dictionary: continue
+			for row in _history_rows(game):
+				if row is Dictionary and str(row.get("id",""))==id:
+					_collect_pre_row(row,game,pre,best)
 	var keys := pre.keys()
 	keys.sort()
 	for d in keys: points.append([int(d),int(pre[d]),-1])
