@@ -26,6 +26,9 @@ var slot_directory := "user://careers"
 var legacy_path := SAVE_PATH
 var active_slot := 0
 var _slot_summary_cache: Dictionary = {}
+# One-shot owned checkpoint for explicit menu -> career handover. Never
+# retain decoded worlds merely to display slot previews.
+var _prepared_load: Dictionary = {}
 # The menu worker owns only detached decoded slots. The regular writer is joined first.
 var _slot_scan_thread := Thread.new()
 var _autosave_thread := Thread.new()
@@ -119,19 +122,42 @@ func _new_career() -> Dictionary:
 	var fresh: Variant = data.call("fresh_career")
 	return fresh if fresh is Dictionary and _readable(fresh) else {}
 
+# Record actual wall-clock work, not a guessed percentage or ETA.
+func _load_timing(label: String, started: int) -> int:
+	var now := Time.get_ticks_msec()
+	print("SAVE LOAD | ",label," | ",now-started," ms")
+	return now
+
 func load_career() -> Dictionary:
+	var load_started := Time.get_ticks_msec()
 	_finish_autosave(true)
 	ColdArchive.clear_cache()
 	_frozen_prehistory={}
+	# Consume the selected, detached dictionary exactly once. Revalidate the
+	# file signature AND byte digest so a changed checkpoint is never reused.
+	var selected := _prepared_load
+	_prepared_load={}
+	var source_digest := ""
+	if not selected.is_empty() and selected.get("slot_path","")==save_path and selected.get("signature","")==_slot_signature(save_path):
+		var expected := str(selected.get("digest",""))
+		var actual := FileAccess.get_sha256(str(selected.get("path","")))
+		if expected.length()==64 and expected==actual:
+			source_digest=actual
+		else:
+			selected.clear()
+	else:
+		selected.clear()
+	if selected.is_empty():
+		selected=_recovery_source(save_path)
 	# Migrate only the selected career below; unrelated slots stay untouched.
-	var selected := _recovery_source(save_path)
+	var phase_started := _load_timing("checkpoint handover" if not source_digest.is_empty() else "read / decompress / JSON",load_started)
 	var parsed: Dictionary=selected.get("data",{})
 	var source: String=selected.get("path","")
 	selected.clear()
 	# All migration backups below must preserve the same validated checkpoint,
 	# even after normalization mutates the owned dictionary.
 	var backup_source:=ProjectSettings.globalize_path(source) if not source.is_empty() else ""
-	var source_digest:=FileAccess.get_sha256(backup_source) if not backup_source.is_empty() else ""
+	if source_digest.is_empty() and not backup_source.is_empty(): source_digest=FileAccess.get_sha256(backup_source)
 	if parsed.is_empty():
 		if active_slot > 0 or FileAccess.file_exists(save_path) or FileAccess.file_exists(save_path + ".bak") or FileAccess.file_exists(save_path + ".tmp"):
 			push_warning("Selected career is unreadable: " + save_path)
@@ -175,6 +201,7 @@ func load_career() -> Dictionary:
 	# fields or drops damaged records. No UID migration is performed here.
 	if not parsed.is_empty() and migrated and not _protect_identity_before_normalization(parsed,backup_source,source_digest):
 		return {}
+	phase_started=_load_timing("protect migration backups / identity",phase_started)
 	var combat_pending := int(parsed.get("combat_history_recovery_v1",0)) < int(CombatHistoryRecovery.VERSION)
 	parsed = _migrate_combat_history_save(save_path, parsed, backup_source, source_digest)
 	if parsed.is_empty(): return {}
@@ -194,8 +221,10 @@ func load_career() -> Dictionary:
 	if upgrade_pending and not _backup_before_migration(save_path,".pre_earned_world_v1.bak",backup_source,source_digest):
 		push_error("Cannot protect original career before market and stats migration: "+save_path)
 		return {}
+	phase_started=_load_timing("combat history migration / upgrade backup",phase_started)
 	var restored := _with_defaults(parsed)
 	if restored.is_empty(): return {}
+	phase_started=_load_timing("normalize career / NPC histories and relationships",phase_started)
 	if upgrade_pending:
 		var stat_repair := _dependency("res://scripts/combat_stat_reconciliation.gd")
 		var supply := _dependency("res://scripts/skin_supply.gd")
@@ -238,7 +267,9 @@ func load_career() -> Dictionary:
 			push_error("Cannot protect original career before DARKNET migration: "+save_path)
 			return {}
 		services.retire_removed_services(restored,int(restored.get("day",1)))
+	phase_started=_load_timing("market / stats / DARKNET migrations",phase_started)
 	_prepare_prehistory(restored)
+	phase_started=_load_timing("validate / freeze immutable prehistory",phase_started)
 	var recovery := _dependency("res://scripts/faceit_result_recovery.gd")
 	if recovery != null and bool(recovery.call("has_candidates",restored)):
 		if not _backup_before_migration(save_path,".pre_faceit_result_recovery_v1.bak",backup_source,source_digest):
@@ -254,7 +285,10 @@ func load_career() -> Dictionary:
 	# Do this even if the current catalog needs no migration. Never clean up
 	# while the career is unreadable, normalization failed or only a recovery
 	# source is available. The original source may still be needed above.
+	phase_started=_load_timing("result recovery / migration checkpoint",phase_started)
 	_compact_roster_backups_after_load(save_path,source,source_digest)
+	_load_timing("roster backup retention",phase_started)
+	_load_timing("restore total (excluding menu read)",load_started)
 	return restored
 
 
@@ -1086,6 +1120,67 @@ func prime_slot_summaries(only_slot: int=0, read_only: bool=false) -> void:
 		if entry.get("signature","")==_slot_signature(str(path)):
 			_slot_summary_cache[path]=entry
 
+# Large legacy slots without a current launcher summary must not consume
+# seconds and gigabytes merely to draw the career browser. They remain
+# occupied and clickable; explicit opening still validates every byte.
+func slot_preview_is_expensive(slot: int) -> bool:
+	var path := slot_path(slot)
+	if path.is_empty(): return false
+	for suffix in ["",".tmp",".bak",".migration-older-tmp"]:
+		var file := FileAccess.open(path+suffix,FileAccess.READ)
+		if file==null: continue
+		var bytes := file.get_length()
+		var magic := file.get_buffer(4).get_string_from_ascii() if bytes>=4 else ""
+		var raw_bytes := file.get_64() if magic in [Codec.MAGIC,Codec.CHUNK_MAGIC] and bytes>=12 else bytes
+		file.close()
+		if raw_bytes>=64*1024*1024 or bytes>=8*1024*1024: return true
+	return false
+
+# Normal primary loads do a single full JSON decode on the existing disk
+# worker. The original source is validated before/after reading. Recovery
+# paths retain their existing priority, verification and repair behavior.
+func _prepare_primary_load(path: String) -> Dictionary:
+	var started := Time.get_ticks_msec()
+	if _temp_is_newer(path) or not FileAccess.file_exists(path): return {}
+	var signature := _slot_signature(path)
+	var absolute := ProjectSettings.globalize_path(path)
+	var digest := FileAccess.get_sha256(absolute)
+	if digest.length()!=64: return {}
+	var parsed := _read(path)
+	_load_timing("worker read / decompress / JSON",started)
+	if parsed.is_empty(): return {}
+	if signature!=_slot_signature(path) or _temp_is_newer(path) or FileAccess.get_sha256(absolute)!=digest: return {}
+	return {"slot_path":path,"path":path,"signature":signature,"digest":digest,"data":parsed}
+
+func open_slot_for_load(slot: int) -> bool:
+	_prepared_load={}
+	await flush_queued_saves()
+	var path := slot_path(slot)
+	if path.is_empty(): return false
+	# Menu joins its preview first; this is also safe for another caller.
+	if _slot_scan_thread.is_started():
+		return false
+	var error := _slot_scan_thread.start(Callable(self,"_prepare_primary_load").bind(path))
+	if error!=OK: return open_slot(slot)
+	while _slot_scan_thread.is_alive():
+		await get_tree().process_frame
+	var result: Variant = _slot_scan_thread.wait_to_finish()
+	if not result is Dictionary or result.is_empty():
+		# Corrupt/missing primary or newer .tmp: use the established recovery
+		# path rather than accepting an unchecked/stale parsed dictionary.
+		return open_slot(slot)
+	var prepared: Dictionary = result
+	if prepared.get("signature","")!=_slot_signature(path) or _temp_is_newer(path):
+		prepared.clear()
+		return open_slot(slot)
+	_frozen_prehistory={}
+	_stream_checkpoint_cache={}
+	active_slot=slot
+	save_path=path
+	_prepared_load=prepared
+	_write_launcher_profile(ProjectSettings.globalize_path(path),prepared["data"],true)
+	return true
+
 func slot_info(slot: int) -> Dictionary:
 	_finish_autosave(true)
 	var path := slot_path(slot)
@@ -1125,6 +1220,7 @@ func latest_slot() -> int:
 
 
 func open_slot(slot: int) -> bool:
+	_prepared_load={}
 	var info := slot_info(slot)
 	if not bool(info.get("occupied", false)) or bool(info.get("damaged", false)):
 		return false
@@ -1242,6 +1338,7 @@ func delete_slot(slot: int) -> bool:
 
 
 func leave_slot() -> void:
+	_prepared_load={}
 	_finish_autosave(true)
 	ColdArchive.clear_cache()
 	_frozen_prehistory = {}

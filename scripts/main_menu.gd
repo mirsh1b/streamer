@@ -440,6 +440,8 @@ func _refresh_slot_previews() -> void:
 		if transitioning or _menu_closing or current_view!="SLOTS": break
 		var info:=SaveManager.browser_slot_info(slot)
 		if not bool(info.get("unverified",false)): continue
+		# No complete parse of a large world just to render a slot card.
+		if SaveManager.slot_preview_is_expensive(slot): continue
 		# A legacy-only slot is imported only by explicit loading.
 		var path:=SaveManager.slot_path(slot)
 		if not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak") and not FileAccess.file_exists(path+".tmp") and not FileAccess.file_exists(path+".migration-older-tmp"): continue
@@ -842,8 +844,10 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 func _loading_phase(key: String,title: String,detail: String,caption: String="В процессе") -> void:
 	if not is_instance_valid(loading_overlay): return
 	if loading_phase_key!=key:
+		var now := Time.get_ticks_msec()
+		if not loading_phase_key.is_empty(): print("CAREER LOAD | ",loading_phase_key," | ",now-loading_phase_started," ms")
 		loading_phase_key=key
-		loading_phase_started=Time.get_ticks_msec()
+		loading_phase_started=now
 	if not loading_bar.indeterminate: loading_bar.indeterminate=true
 	if loading_percent.text!=caption: loading_percent.text=caption
 	if loading_stage.text!=title: loading_stage.text=title
@@ -866,6 +870,8 @@ func _update_loading(data: Dictionary) -> void:
 		_loading_phase("enter","Подготовка карьеры…","Проверка модулей и восстановление игрового мира.")
 		return
 	if stage=="ready":
+		if not loading_phase_key.is_empty(): print("CAREER LOAD | ",loading_phase_key," | ",Time.get_ticks_msec()-loading_phase_started," ms")
+		print("CAREER LOAD | total | ",Time.get_ticks_msec()-loading_started," ms")
 		loading_phase_key="ready"
 		loading_phase_started=Time.get_ticks_msec()
 		loading_bar.indeterminate=false
@@ -1074,13 +1080,12 @@ func _open_slot(slot: int) -> void:
 		await get_tree().process_frame
 		if _menu_closing: return
 		SaveManager.migrate_legacy()
-	_loading_phase("slot_verify","Проверка выбранного сохранения…","Чтение и проверка доступности контрольной точки.")
-	await SaveManager.prime_slot_summaries(slot,true)
-	if _menu_closing or not is_inside_tree(): return
-	_loading_phase("slot_open","Открытие слота…","Проверка источника и восстановление резервной копии при необходимости.")
-	await get_tree().process_frame
-	if _menu_closing: return
-	if not SaveManager.open_slot(slot):
+	_loading_phase("slot_verify","Чтение сохранения…","Распаковка и проверка файла в отдельном потоке. Повторно читать его при входе не нужно.")
+	var opened := await SaveManager.open_slot_for_load(slot)
+	if _menu_closing or not is_inside_tree():
+		if opened: SaveManager.leave_slot()
+		return
+	if not opened:
 		transitioning = false
 		_hide_loading()
 		status = "Не удалось загрузить этот слот. Исходные файлы сохранены."
@@ -1108,7 +1113,11 @@ func _finish_enter_game() -> void:
 	# Give the loading label an actual draw before blocking resource compilation.
 	await get_tree().process_frame
 	if _menu_closing: return
-	var dependency_errors := await _career_compile_cooperative()
+	# Hold validated script references until the career scene is instantiated.
+	# ResourceLoader uses reference-counted cache entries; dropping each
+	# script during preflight can force another compile during scene loading.
+	var startup_scripts: Array[Script]=[]
+	var dependency_errors := await _career_compile_cooperative(startup_scripts)
 	if _menu_closing: return
 	if not dependency_errors.is_empty():
 		_load_failed("Не удалось скомпилировать модули карьеры. " + dependency_errors + _recent_script_error())
@@ -1122,6 +1131,7 @@ func _finish_enter_game() -> void:
 		_load_failed("Не удалось загрузить сцену карьеры. " + _career_compile_diagnostic() + _recent_script_error())
 		return
 	var node := packed.instantiate()
+	startup_scripts.clear()
 	var candidate := node as Control
 	if candidate == null:
 		if is_instance_valid(node):
@@ -1215,7 +1225,7 @@ func _show_career_startup_phase(step: int) -> void:
 
 # Keep the existing preflight's exact validation coverage. Yield between
 # resources so the user sees measured file counts, not a fictional ETA.
-func _career_compile_cooperative() -> String:
+func _career_compile_cooperative(keepalive: Array[Script]) -> String:
 	var directory:=DirAccess.open("res://scripts")
 	var paths:=PackedStringArray()
 	if directory!=null:
@@ -1231,6 +1241,7 @@ func _career_compile_cooperative() -> String:
 		if _menu_closing: return ""
 		var dependency:=ResourceLoader.load("res://scripts/"+file,"Script") as Script
 		if dependency==null or not dependency.can_instantiate(): failed.append(file)
+		else: keepalive.append(dependency)
 		checked+=1
 		if Time.get_ticks_msec()-slice_started>=12:
 			_loading_phase("compile","Проверка игровых модулей…","Проверено файлов: %d / %d"%[checked,paths.size()])
