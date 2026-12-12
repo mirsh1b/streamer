@@ -72,6 +72,10 @@ jobs:
           New-Item -ItemType Directory -Force $dest | Out-Null
           & $env:NR_GODOT --headless --path . --editor --import --quit 2>&1 | Tee-Object "$dest/import.log"
           if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$dest/import.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw 'CPU import failed' }
+          # Import/export can succeed while a lazily loaded page has a parse error.
+          & $env:NR_GODOT --headless --path . --script res://tests/compile_all.gd -- --scripts-only 2>&1 | Tee-Object "$dest/compile.log"
+          $compileExit = $LASTEXITCODE
+          if ($compileExit -ne 0 -or !(Select-String -Quiet -Path "$dest/compile.log" -SimpleMatch 'PASS: all production scripts loaded') -or !(Select-String -Quiet -Path "$dest/compile.log" -Pattern '^COMPILE REPORT: [1-9][0-9]* scripts; 0 failed$') -or (Select-String -Quiet -Path "$dest/compile.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw 'CPU script compilation failed' }
           & $env:NR_GODOT --headless --path . --export-release 'Windows Desktop' "$dest/NextRound.exe" 2>&1 | Tee-Object "$dest/export.log"
           if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$dest/export.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed')) { throw 'CPU export failed' }
           if (!(Test-Path "$dest/NextRound.exe")) { throw 'Missing CPU EXE' }
@@ -136,6 +140,10 @@ jobs:
           New-Item -ItemType Directory -Force $dest | Out-Null
           & $env:NR_GODOT --headless --path . --editor --import --quit 2>&1 | Tee-Object "$dest/import.log"
           if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$dest/import.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw 'CUDA import failed' }
+          # Import/export can succeed while a lazily loaded page has a parse error.
+          & $env:NR_GODOT --headless --path . --script res://tests/compile_all.gd -- --scripts-only 2>&1 | Tee-Object "$dest/compile.log"
+          $compileExit = $LASTEXITCODE
+          if ($compileExit -ne 0 -or !(Select-String -Quiet -Path "$dest/compile.log" -SimpleMatch 'PASS: all production scripts loaded') -or !(Select-String -Quiet -Path "$dest/compile.log" -Pattern '^COMPILE REPORT: [1-9][0-9]* scripts; 0 failed$') -or (Select-String -Quiet -Path "$dest/compile.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw 'CUDA script compilation failed' }
           & $env:NR_GODOT --headless --path . --export-release 'Windows Desktop' "$dest/NextRound.exe" 2>&1 | Tee-Object "$dest/export.log"
           if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$dest/export.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed')) { throw 'CUDA export failed' }
           if (!(Test-Path "$dest/NextRound.exe")) { throw 'Missing CUDA EXE' }

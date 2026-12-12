@@ -11,6 +11,7 @@ on:
       - 'export_presets.cfg'
       - 'scenes/**'
       - 'scripts/**'
+      - 'tests/compile_all.gd'
       - 'assets/**'
       - 'data/**'
   workflow_dispatch:
@@ -53,6 +54,18 @@ jobs:
           godot --headless --editor --path . --import 2>&1 | tee "$logs/import.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$logs/import.log"; then
             echo "::error::Godot import reported script errors"
+            exit 1
+          fi
+
+      - name: Compile all production scripts (no gameplay or test execution)
+        run: |
+          set -euo pipefail
+          logs="$RUNNER_TEMP/nr-build-only-logs"
+          XDG_DATA_HOME="$RUNNER_TEMP/nr-build-only-data" timeout 480s godot --headless --path . --script res://tests/compile_all.gd -- --scripts-only 2>&1 | tee "$logs/compile.log"
+          grep -F 'PASS: all production scripts loaded' "$logs/compile.log"
+          grep -E '^COMPILE REPORT: [1-9][0-9]* scripts; 0 failed$' "$logs/compile.log"
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$logs/compile.log"; then
+            echo "::error::Godot script compilation reported errors"
             exit 1
           fi
 

@@ -37,8 +37,15 @@ func _run() -> void:
 	if not failed.is_empty():
 		print("\n".join(failed))
 		quit(1)
+	elif checked==0:
+		push_error("No production scripts found")
+		quit(1)
 	elif not _check_mockup_gallery():
 		quit(1)
+	elif "--scripts-only" in OS.get_cmdline_user_args():
+		# Build-only gate: load scripts, never instantiate the game or run fixtures/tests.
+		print("PASS: all production scripts loaded")
+		quit(0)
 	elif not _check_optional_art():
 		quit(1)
 	else:
