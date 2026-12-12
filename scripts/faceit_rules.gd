@@ -1958,6 +1958,8 @@ static func _online_scan(career: Dictionary,players: Array,begin: int,end: int,s
 	var queue: Dictionary=s["queue"]
 	var party: Dictionary=s["party"]
 	var seen: Dictionary=s["seen"]
+	var track:=s.has("members")
+	var members: Dictionary=s.get("members",{})
 	var retired: Dictionary=career.get("npc_generations",{}).get("retired",{})
 	var available:=int(s["available"])
 	var in_match:=int(s["in_match"])
@@ -1970,17 +1972,23 @@ static func _online_scan(career: Dictionary,players: Array,begin: int,end: int,s
 		var id:=Accounts.owner_id(str(p.get("id","")))
 		if id.is_empty() or id=="you" or seen.has(id) or bool(p.get("faceit_no_account",false)) or p.has("retired_day") or bool(p.get("retired",false)) or retired.has(id): continue
 		seen[id]=true
+		var member:=Vector2i.ZERO
 		if live.has(id) or (phase=="PLAYING" and reserved.has(id)):
 			in_match+=1
+			member.x=3
 		elif reserved.has(id):
 			accepting+=1
+			member.x=4
 		elif not Moderation.banned(career,id,day) and Activity.can_play(career,p,day,minute):
 			available+=1
+			member.x=1
 			if queue.has(id) or party.has(id):
 				searching+=1
 				var elo:=int(p.get("elo",650))
+				member=Vector2i(2,elo)
 				elo_bands[queue_elo_band(elo)]+=1
 				queue_levels[level(elo)-1]+=1
+		if track: members[id]=member
 	s["available"]=available
 	s["in_match"]=in_match
 	s["accepting"]=accepting
@@ -1992,8 +2000,8 @@ static func _online_finish(career: Dictionary,s: Dictionary) -> Dictionary:
 	var accepting:=int(s["accepting"])
 	var searching:=int(s["searching"])
 	var phase:=str(s["phase"])
-	var elo_bands: Array=s["queue_elo_bands"]
-	var queue_levels: Array=s["queue_levels"]
+	var elo_bands: Array=s["queue_elo_bands"].duplicate()
+	var queue_levels: Array=s["queue_levels"].duplicate()
 	var self_online:=int(Accounts.signed_in(career))
 	var self_match:=int(self_online>0 and phase=="PLAYING")
 	var self_offer:=int(self_online>0 and phase=="OFFER")
@@ -2027,6 +2035,85 @@ static func queue_elo_band(elo: int) -> int:
 	if elo<2000: return 1
 	if elo<3000: return 2
 	return 3
+
+# A runtime projection for the UI, never saved and never read by matchmaking.
+# Keep the owner contribution, not a second NPC state machine. Queue and lobby
+# events change only affected owners; time-dependent gates are reconciled on
+# committed clock boundaries using exactly the original availability predicate.
+static func _projection_context(career: Dictionary) -> Dictionary:
+	var s:=_online_context(career)
+	# Queue entries are mutable; only membership matters for this projection.
+	s["queue"]=s["queue"].duplicate()
+	s["members"]={}
+	s["roster_size"]=career.get("faceit_players",[]).size()
+	return s
+
+static func online_projection(career: Dictionary) -> Dictionary:
+	var s:=_projection_context(career)
+	var players: Array=career.get("faceit_players",[])
+	_online_scan(career,players,0,players.size(),s)
+	return s
+
+static func online_projection_cooperative(career: Dictionary,tree: SceneTree) -> Dictionary:
+	var s:=_projection_context(career)
+	var players: Array=career.get("faceit_players",[])
+	var started:=Time.get_ticks_usec()
+	for begin in range(0,players.size(),16):
+		_online_scan(career,players,begin,mini(begin+16,players.size()),s)
+		if Time.get_ticks_usec()-started>=4000:
+			await tree.process_frame
+			started=Time.get_ticks_usec()
+	return s
+
+static func projection_population(career: Dictionary,s: Dictionary) -> Dictionary:
+	return _online_finish(career,s)
+
+static func _projection_contribution(s: Dictionary,row: Vector2i,delta: int) -> void:
+	match row.x:
+		1,2:
+			s["available"]+=delta
+			if row.x==2:
+				s["searching"]+=delta
+				s["queue_elo_bands"][queue_elo_band(row.y)]+=delta
+				s["queue_levels"][level(row.y)-1]+=delta
+		3: s["in_match"]+=delta
+		4: s["accepting"]+=delta
+
+# Called after a committed queue/lobby mutation at the same game minute.
+# Membership changes are the event payload. Recheck affected owners with the
+# normal scanner and subtract their previous contribution before adding the new.
+static func online_projection_events(career: Dictionary,previous: Dictionary) -> Dictionary:
+	var s:=_projection_context(career)
+	if previous.is_empty() or int(previous.get("day",-1))!=int(s["day"]) or int(previous.get("minute",-1))!=int(s["minute"]) or int(previous.get("roster_size",-1))!=int(s["roster_size"]):
+		return online_projection(career)
+	var changed: Dictionary={}
+	for field in ["queue","party","reserved","live"]:
+		var old: Dictionary=previous[field]
+		var current: Dictionary=s[field]
+		for id in old:
+			if not current.has(id): changed[id]=true
+		for id in current:
+			if not old.has(id): changed[id]=true
+	if previous["phase"]!=s["phase"]:
+		for id in previous["reserved"]: changed[id]=true
+		for id in s["reserved"]: changed[id]=true
+	# Keep the NPC-only counters; _online_finish adds the signed-in human
+	# and copies the level arrays so repeated reads cannot accumulate the player.
+	for field in ["available","in_match","accepting","searching","queue_elo_bands","queue_levels","members"]:
+		s[field]=previous[field]
+	var members: Dictionary=s["members"]
+	for raw in changed:
+		var id:=str(raw)
+		if id=="you" or id.is_empty(): continue
+		var old_row: Vector2i=members.get(id,Vector2i.ZERO)
+		_projection_contribution(s,old_row,-1)
+		members.erase(id)
+		var person:=Accounts.owner(career,id)
+		if person.is_empty(): continue
+		# A fresh seen set ensures the normal scanner will count this owner
+		# once and reject retired or account-less people just like reconciliation.
+		_online_scan(career,[person],0,1,s)
+	return s
 
 static func online_count(career: Dictionary) -> int:
 	return int(online_snapshot(career)["online"])

@@ -2589,7 +2589,7 @@ func _refresh_queue_count(refresh_population: bool = true) -> void:
 		if queue_count_label.mouse_filter!=Control.MOUSE_FILTER_PASS: queue_count_label.mouse_filter=Control.MOUSE_FILTER_PASS
 	_refresh_search_console()
 	if refresh_population and active_page=="FACEIT":
-		FaceitUI.refresh_online(self)
+		FaceitUI.refresh_online(self,false,true)
 
 func _refresh_search_console() -> void:
 	if queue_console.is_empty(): return
@@ -5708,6 +5708,8 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 	LinkGroups.tick(career,func(id: String) -> String: return str(load("res://scripts/link_private_inbox.gd").presence(career,id)))
 	_prune_guest_party()
 	planner_profile["social_us"] = int(planner_profile.get("social_us",0))+Time.get_ticks_usec()-started
+	if active_page=="FACEIT":
+		await FaceitUI.refresh_online(self,true)
 
 
 func _advance_live_segment(start: int, minutes: int, excluded: Array, tree: SceneTree = null) -> void:
