@@ -2,6 +2,7 @@ extends Control
 signal authenticated(account: String)
 signal manual_update_requested
 const Auth = preload("res://account_auth.gd")
+const Remember = preload("res://remembered_account.gd")
 const U = preload("res://updater.gd")
 const BuildInfo = preload("res://build_info.gd")
 const ReleaseInfo = preload("res://account_release_info.gd")
@@ -26,6 +27,10 @@ var release_info: ReleaseInfo
 var launcher_status: Label
 var manual_update: Button
 var update_locked := false
+var remember_login: CheckButton
+var remember_failed := false
+var saved_session: Dictionary={}
+var restore_attempted := false
 
 func skin(bg: String, border: String, radius: int=12) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -112,6 +117,17 @@ func _ready() -> void:
 	reveal.size=Vector2(290,38)
 	reveal.toggled.connect(func(on: bool): password.secret=not on)
 	right.add_child(reveal)
+	remember_login=CheckButton.new()
+	remember_login.name="RememberAccount"
+	remember_login.text="Запомнить вход"
+	remember_login.position=Vector2(322,458)
+	remember_login.size=Vector2(276,38)
+	remember_login.add_theme_font_size_override("font_size",17)
+	remember_login.button_pressed=Remember.supported()
+	remember_login.disabled=not Remember.supported()
+	remember_login.tooltip_text="Автоматический вход после перезапуска. Данные защищены Windows DPAPI."
+	if not Remember.supported(): remember_login.tooltip_text="Автовход доступен в Windows. Логин сохраняется отдельно."
+	right.add_child(remember_login)
 	submit=Button.new()
 	submit.text="ВОЙТИ  →"
 	submit.position=Vector2(46,527)
@@ -152,6 +168,12 @@ func _ready() -> void:
 	login.text_changed.connect(func(_value: String): _sync_selection())
 	login.text_submitted.connect(func(_value: String): password.grab_focus())
 	password.text_submitted.connect(func(_value: String): _submit())
+	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
+		saved_session=Remember.read_state()
+		var saved_account:=str(saved_session.get("account",""))
+		if saved_account in Auth.ACCOUNTS:
+			login.text=saved_account
+			remember_login.button_pressed=Remember.supported() and not str(saved_session.get("protected","")).is_empty()
 	_focus_login.call_deferred()
 	_sync_selection()
 	if not is_instance_valid(release_info):
@@ -190,6 +212,7 @@ func restore_login(account: String) -> void:
 func lock_for_launcher_update() -> bool:
 	if update_locked or worker!=null or not login.editable or submit.disabled: return false
 	update_locked=true
+	remember_login.disabled=true
 	set_manual_update_enabled(false)
 	submit.disabled=true
 	login.editable=false
@@ -203,6 +226,7 @@ func lock_for_launcher_update() -> bool:
 
 func unlock_launcher_update() -> void:
 	update_locked=false
+	remember_login.disabled=not Remember.supported()
 	submit.disabled=false
 	login.editable=true
 	password.editable=true
@@ -299,7 +323,41 @@ func _refresh_versions() -> void:
 # Preview and fixture login can be removed before the deferred focus runs.
 func _focus_login() -> void:
 	if is_inside_tree() and is_instance_valid(login) and login.is_inside_tree() and login.is_visible_in_tree():
-		login.grab_focus()
+		if login.text.is_empty(): login.grab_focus()
+		else: password.grab_focus()
+
+# Deferred by the parent only after its authentication signal is awaited.
+func restore_session() -> void:
+	if restore_attempted or update_locked or worker!=null or not is_inside_tree(): return
+	restore_attempted=true
+	if not Remember.supported() or str(saved_session.get("protected","")).is_empty(): return
+	if not remember_login.button_pressed: return
+	submit.disabled=true
+	login.editable=false
+	password.editable=false
+	remember_login.disabled=true
+	message.text="Восстанавливаем сохранённый вход…"
+	worker=Thread.new()
+	if worker.start(Callable(Remember,"restore"))!=OK:
+		worker=null
+		_restore_failed()
+		return
+	while worker.is_alive(): await get_tree().process_frame
+	var account: String=worker.wait_to_finish()
+	worker=null
+	if account in Auth.ACCOUNTS:
+		authenticated.emit(account)
+		return
+	_restore_failed()
+
+func _restore_failed() -> void:
+	saved_session={}
+	submit.disabled=false
+	login.editable=true
+	password.editable=true
+	remember_login.disabled=not Remember.supported()
+	message.text="Сохранённый вход недоступен. Введите пароль."
+	password.grab_focus()
 
 func _submit() -> void:
 	if update_locked or worker!=null or Time.get_ticks_msec()<retry_at: return
@@ -313,15 +371,18 @@ func _submit() -> void:
 	login.editable=false
 	password.editable=false
 	message.text="Проверка данных аккаунта…"
+	var keep:=remember_login.button_pressed and Remember.supported()
+	remember_login.disabled=true
 	worker=Thread.new()
-	if worker.start(Callable(Auth,"verify").bind(account,secret))!=OK:
+	if worker.start(Callable(Remember,"authenticate").bind(account,secret,keep))!=OK:
 		worker=null
 		_finish(false,account)
 		return
 	while worker.is_alive(): await get_tree().process_frame
-	var accepted: bool=worker.wait_to_finish()
+	var result: Dictionary=worker.wait_to_finish()
 	worker=null
-	_finish(accepted,account)
+	remember_failed=bool(result.get("accepted",false)) and not bool(result.get("saved",false))
+	_finish(bool(result.get("accepted",false)),account)
 
 func _finish(accepted: bool, account: String) -> void:
 	if accepted:
@@ -336,6 +397,7 @@ func _finish(accepted: bool, account: String) -> void:
 	submit.disabled=false
 	login.editable=true
 	password.editable=true
+	remember_login.disabled=not Remember.supported()
 	password.grab_focus()
 
 func _exit_tree() -> void:

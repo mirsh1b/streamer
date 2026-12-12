@@ -3,6 +3,7 @@ const Login = preload("res://account_login.gd")
 const AccountsPage = preload("res://accounts_page.gd")
 const ReleaseInfo = preload("res://account_release_info.gd")
 const Auth = preload("res://account_auth.gd")
+const Remember = preload("res://remembered_account.gd")
 const BuildInfo = preload("res://build_info.gd")
 const News = preload("res://release_news.gd")
 const Playtime = preload("res://playtime.gd")
@@ -212,6 +213,9 @@ func _ready() -> void:
 		if Auth.verify("demon2",fixture_password): account="demon2"
 	if account.is_empty():
 		preauth_open=true
+		# Do not auto-restore in the isolated CI/headless and preview paths.
+		if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in args and DisplayServer.get_name()!="headless":
+			login_screen.restore_session.call_deferred()
 		if _self_supported() and not OS.has_environment("NR_LAUNCHER_TEST") and DisplayServer.get_name()!="headless":
 			login_screen.set_manual_update_enabled(true)
 			preauth_timer=Timer.new()
@@ -229,6 +233,7 @@ func _ready() -> void:
 			login_screen.set_launcher_status("Вход выполнен · завершаем проверку лаунчера…")
 			while preauth_busy: await get_tree().process_frame
 	if not account in Auth.ACCOUNTS: return
+	var remember_failed:=login_screen.remember_failed
 	if is_instance_valid(preauth_timer): preauth_timer.queue_free()
 	preauth_login_screen=null
 	remove_child(login_screen)
@@ -254,6 +259,8 @@ func _ready() -> void:
 	if U.active_account=="artem666": pinned_commit=""
 	build()
 	refresh()
+	if remember_failed:
+		status.text="Вход выполнен · не удалось сохранить данные входа"
 	if _live_artem():
 		_approved_changed(account_release_info.snapshot())
 		_approved_tick.call_deferred()
@@ -849,6 +856,9 @@ func nav_skin(b: Button, active: bool) -> void:
 
 func switch_account() -> void:
 	if busy or _game_running() or manual_self_pending or patch_self_probe_running or bench_active: return
+	if not Remember.clear():
+		status.text="Не удалось удалить сохранённый вход · повторите попытку"
+		return
 	var args := PackedStringArray()
 	if OS.has_feature("editor"): args=PackedStringArray(["--path",ProjectSettings.globalize_path("res://")])
 	if OS.create_process(OS.get_executable_path(),args)<=0:
@@ -880,7 +890,7 @@ func build() -> void:
 	switch_button=button("Сменить",Rect2(1146,42,85,47),switch_account)
 	switch_button.name="SwitchAccount"
 	switch_button.add_theme_font_size_override("font_size",14)
-	switch_button.tooltip_text="Выйти из "+U.active_account+" и войти в другой аккаунт"
+	switch_button.tooltip_text="Выйти из "+U.active_account+", удалить сохранённый вход и выбрать другой аккаунт"
 	self_version = label(U.active_account+" · "+_self_version_number(),Rect2(1240,28,230,25),16,WHITE,true)
 	self_version.name="LauncherProductVersion"
 	self_version.mouse_filter=Control.MOUSE_FILTER_PASS
