@@ -67,15 +67,19 @@ func _ready() -> void:
 	add_child(refresh_button)
 	_row("demon2",115,ORANGE,"2a201b","644127")
 	_row("artem666",305,BLUE,"182333","3c5371")
-	status_label=_label(self,"Автопроверка каждые 20 сек.",Rect2(24,510,1450,42),17,MUTED)
-	release_info=ReleaseInfo.new()
-	add_child(release_info)
+	status_label=_label(self,"Артём: проверка 5 сек. · MAIN: 20 сек.",Rect2(24,510,1450,42),17,MUTED)
+	if not is_instance_valid(release_info):
+		release_info=ReleaseInfo.new()
+		add_child(release_info)
+	release_info.approved_changed.connect(_live_approved)
+	if not release_info.snapshot().is_empty(): _live_approved(release_info.snapshot())
 	timer=Timer.new()
 	timer.wait_time=20.0
 	timer.timeout.connect(refresh_versions)
 	add_child(timer)
 	# Existing editor fixture/preview paths remain network-free.
 	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in OS.get_cmdline_user_args():
+		release_info.start_live()
 		timer.start()
 		refresh_versions.call_deferred()
 	else:
@@ -110,6 +114,9 @@ func set_version(account: String, manifest: Dictionary, unavailable: String="Н�
 	value.mouse_filter=Control.MOUSE_FILTER_PASS
 	value.add_theme_color_override("font_color",tints[account])
 
+func _live_approved(manifest: Dictionary) -> void:
+	if is_inside_tree(): set_version("artem666",manifest)
+
 func refresh_versions() -> void:
 	if refreshing or not is_inside_tree(): return
 	refreshing=true
@@ -118,11 +125,13 @@ func refresh_versions() -> void:
 	# Fetch sequentially within a single refresh. Closing the page frees its
 	# requests; the timer cannot launch a duplicate refresh.
 	var latest: Dictionary=await release_info.fetch("demon2")
+	if not is_inside_tree(): return
 	set_version("demon2",latest)
 	var approved: Dictionary=await release_info.fetch("artem666")
+	if not is_inside_tree(): return
 	set_version("artem666",approved)
 	var stamp:=Time.get_time_string_from_system()
-	status_label.text=("Проверено в "+stamp if not latest.is_empty() and not approved.is_empty() else "Не все версии доступны · "+stamp)+"  ·  Автопроверка каждые 20 сек."
+	status_label.text=("Проверено в "+stamp if not latest.is_empty() and not approved.is_empty() else "Не все версии доступны · "+stamp)+"  ·  Артём: проверка 5 сек. · MAIN: 20 сек."
 	refresh_button.disabled=false
 	refreshing=false
 

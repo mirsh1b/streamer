@@ -136,9 +136,13 @@ func _ready() -> void:
 	password.text_submitted.connect(func(_value: String): _submit())
 	_focus_login.call_deferred()
 	_sync_selection()
-	release_info=ReleaseInfo.new()
-	add_child(release_info)
+	if not is_instance_valid(release_info):
+		release_info=ReleaseInfo.new()
+		add_child(release_info)
+	release_info.approved_changed.connect(_live_approved)
+	if U.valid(release_info.snapshot()): _live_approved(release_info.snapshot())
 	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in OS.get_cmdline_user_args():
+		release_info.start_live()
 		_refresh_versions.call_deferred()
 	else:
 		for account in account_versions:
@@ -235,16 +239,20 @@ func _set_version(account: String, manifest: Dictionary, unavailable: String="Н
 	version_label.tooltip_text=BuildInfo.tooltip(manifest)
 	detail_label.tooltip_text=version_label.tooltip_text
 
+func _live_approved(manifest: Dictionary) -> void:
+	if is_inside_tree(): _set_version("artem666",manifest)
+
 # Shared read-only lookup used by the signed-in Accounts tab as well.
 func _refresh_versions() -> void:
 	if loading_versions or not is_inside_tree(): return
 	loading_versions=true
 	refresh_versions.disabled=true
-	for account in account_versions:
-		_set_version(account,{},"Проверка…")
+	_set_version("demon2",{},"Проверка…")
 	var latest: Dictionary=await release_info.fetch("demon2")
+	if not is_inside_tree(): return
 	_set_version("demon2",latest)
 	var approved: Dictionary=await release_info.fetch("artem666")
+	if not is_inside_tree(): return
 	_set_version("artem666",approved)
 	loading_versions=false
 	refresh_versions.disabled=false

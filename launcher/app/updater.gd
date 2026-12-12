@@ -211,12 +211,24 @@ static func verify(m: Dictionary, folder: String = "") -> bool:
 		if FileAccess.get_sha256(full) != str(m["files"][n]["sha256"]): return false
 	return true
 
-static func activate(m: Dictionary) -> bool:
-	if not verify(m): return false
-	var old := installed()
-	if valid(old) and old["commit"] != m["commit"] and verify(old):
-		if not atomic_write(state_path("current.bak"),old): return false
+static func prepare_activation(m: Dictionary) -> Dictionary:
+	if not verify(m): return {"ok":false}
+	var old:=installed()
+	var backup: Dictionary={}
+	if valid(old) and old["commit"]!=m["commit"] and verify(old):
+		backup=old
+	return {"ok":true,"backup":backup}
+
+# Only the already verified manifest is committed; no expensive hash pass
+# between the controlled-channel grant check and current.json activation.
+static func commit_activation(m: Dictionary, prepared: Dictionary) -> bool:
+	if not prepared.get("ok",false) or not valid(m): return false
+	var backup: Dictionary=prepared.get("backup",{})
+	if not backup.is_empty() and not atomic_write(state_path("current.bak"),backup): return false
 	return atomic_write(state_path("current.json"),m)
+
+static func activate(m: Dictionary) -> bool:
+	return commit_activation(m,prepare_activation(m))
 
 # Godot standalone footer: little-endian uint64 pack length, then GDPC.
 # The separate package must match its published manifest before activation.

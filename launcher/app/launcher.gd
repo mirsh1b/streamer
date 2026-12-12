@@ -1,6 +1,7 @@
 extends Control
 const Login = preload("res://account_login.gd")
 const AccountsPage = preload("res://accounts_page.gd")
+const ReleaseInfo = preload("res://account_release_info.gd")
 const Auth = preload("res://account_auth.gd")
 const BuildInfo = preload("res://build_info.gd")
 const News = preload("res://release_news.gd")
@@ -20,6 +21,10 @@ const MUTED := Color("a5a6ad")
 const GREEN := Color("55d578")
 var local: Dictionary = {}
 var remote: Dictionary = {}
+var account_release_info: ReleaseInfo
+var artem_last_grant := ""
+var artem_grant_pending := false
+var artem_auto_running := false
 var busy := false
 var online := false
 var auto_update := true
@@ -160,8 +165,15 @@ func _ready() -> void:
 		return
 	get_window().min_size = Vector2i(960,540)
 	get_window().title="From FACEIT to Legend — Вход"
+	account_release_info=ReleaseInfo.new()
+	add_child(account_release_info)
+	account_release_info.approved_changed.connect(_approved_changed)
+	account_release_info.approved_checked.connect(_approved_tick)
 	var login_screen := Login.new()
+	login_screen.release_info=account_release_info
 	add_child(login_screen)
+	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in args and DisplayServer.get_name()!="headless":
+		account_release_info.start_live()
 	# A replacement launcher acknowledges its own boot independently of account
 	# entry. This never grants a session or starts game traffic.
 	var boot_token_index := args.find("--confirm-launcher-update")
@@ -225,8 +237,13 @@ func _ready() -> void:
 	auto_update = bool(settings.get("auto_check",true))
 	auto_self = true # Launcher security/compatibility updates are mandatory.
 	pinned_commit = str(settings.get("pinned_commit",""))
+	# The controlled channel is assigned remotely, not by a local rollback pin.
+	if U.active_account=="artem666": pinned_commit=""
 	build()
 	refresh()
+	if _live_artem():
+		_approved_changed(account_release_info.snapshot())
+		_approved_tick.call_deferred()
 	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in args: _start_gpu_probe()
 	if U.migration_needed():
 		await migrate_installation()
@@ -407,6 +424,56 @@ func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
 	get_tree().quit()
 	return true
 
+func _live_artem() -> bool:
+	return U.active_account=="artem666" and is_instance_valid(account_release_info) and account_release_info.live_enabled
+
+func _approved_changed(manifest: Dictionary) -> void:
+	if not _live_artem() or not is_instance_valid(play): return
+	if U.valid(manifest):
+		var grant:=str(manifest["commit"])
+		if grant!=artem_last_grant:
+			artem_last_grant=grant
+			artem_grant_pending=true
+		remote=manifest.duplicate(true)
+		online=true
+		var feed:=News.snapshot(remote)
+		if feed!=news_cache:
+			news_cache=feed
+			U.atomic_write(U.account_path("release-news.json"),news_cache)
+	else:
+		remote={}
+		online=false
+	# The pointer can change while an older incremental transfer is active.
+	# Pause at a verified chunk boundary, retaining all downloaded bytes.
+	var selected:=account_release_info.approved_commit
+	if patch_active and not selected.is_empty() and pending_patch.get("commit","")!=selected:
+		request_patch_pause()
+	refresh()
+
+func _approved_tick() -> void:
+	if not _live_artem() or not is_instance_valid(play) or artem_auto_running: return
+	if busy or manual_self_pending or patch_self_probe_running or _game_running(): return
+	if not online or not U.valid(remote): return
+	var target:=str(remote["commit"])
+	if artem_grant_pending:
+		artem_grant_pending=false
+		auto_retry_at_ms=0
+		if not pending_patch.is_empty() and pending_patch.get("commit")!=target:
+			var pointer_path:=U.state_path("pending-update.json")
+			if FileAccess.file_exists(pointer_path) and DirAccess.remove_absolute(pointer_path)!=OK:
+				artem_grant_pending=true
+				status.text="Не удалось освободить указатель старого патча"
+				return
+			pending_patch={}
+		status.text="Назначена доступная версия · "+BuildInfo.title(remote)
+		refresh()
+	if not auto_update or not update_available() or Time.get_ticks_msec()<auto_retry_at_ms: return
+	artem_auto_running=true
+	await update_game()
+	artem_auto_running=false
+	auto_retry_at_ms=0 if local.get("commit","")==target else Time.get_ticks_msec()+AUTO_INSTALL_RETRY_MS
+
+
 func periodic_check() -> void:
 	if U.active_account.is_empty() or manual_self_pending: return
 	if _game_running():
@@ -421,7 +488,7 @@ func periodic_check() -> void:
 	# Discover the game pointer first, but never start an automatic game
 	# transfer before giving launcher updates their opportunity.
 	var found := false
-	if auto_update:
+	if auto_update and not _live_artem():
 		found = await check_remote()
 	if busy or manual_self_pending or _game_running(): return
 	if _self_supported() and Time.get_ticks_msec()-last_self_check_ms>=SELF_CHECK_INTERVAL_MS:
@@ -1115,6 +1182,7 @@ func show_tab(tab: int) -> void:
 			refresh_compute_mode()
 		5:
 			var accounts_page := AccountsPage.new()
+			accounts_page.release_info=account_release_info
 			accounts_page.position=Vector2(35,100)
 			overlay.add_child(accounts_page)
 
@@ -2507,7 +2575,11 @@ func check_remote() -> bool:
 	refresh()
 	var expected := ""
 	var result: Array
-	if U.active_account=="artem666":
+	if _live_artem():
+		var approved: Dictionary=await account_release_info.refresh_approved()
+		expected=account_release_info.approved_commit
+		result=[HTTPRequest.RESULT_SUCCESS,200,PackedStringArray(),JSON.stringify(approved).to_utf8_buffer()] if U.valid(approved) else [HTTPRequest.RESULT_CANT_CONNECT,0,PackedStringArray(),PackedByteArray()]
+	elif U.active_account=="artem666":
 		var pointer: Array=await request_manifest(U.ARTEM_POINTER,"Контролируемый канал")
 		if pointer[0]==HTTPRequest.RESULT_SUCCESS and pointer[1]==200:
 			var selector: Variant=JSON.parse_string(pointer[3].get_string_from_utf8())
@@ -2597,7 +2669,15 @@ func update_game() -> void:
 	if not pinned_commit.is_empty():
 		status.text = "Сначала сними фиксацию версии в настройках"
 		return
-	if U.active_account=="artem666" and not online and not await check_remote(): return
+	if _live_artem():
+		# Refresh/coalesce a manual request too, not only the background tick.
+		if not artem_auto_running and not await check_remote(): return
+		if not online or not U.valid(remote): return
+		if not pending_patch.is_empty() and pending_patch.get("commit")!=remote.get("commit"):
+			status.text="Назначение версии изменилось · ожидаю обновление указателя"
+			return
+	elif U.active_account=="artem666" and not online and not await check_remote(): return
+	if busy or _game_running(): return
 	if not pending_patch.is_empty():
 		await install(pending_patch.duplicate(true))
 		return
@@ -2989,7 +3069,19 @@ func install(m: Dictionary) -> bool:
 
 func finish_install(m: Dictionary) -> bool:
 	status.text="Проверка и активация сборки…"
-	if (await run_disk(Callable(U,"activate").bind(m)))!=true:
+	var activated:=false
+	if _live_artem():
+		# Hashing may take time. Verify on the disk worker, then check the
+		# current grant immediately before the short synchronous state write.
+		var prepared: Variant=await run_disk(Callable(U,"prepare_activation").bind(m))
+		if prepared is Dictionary and prepared.get("ok",false):
+			var approved: Dictionary=await account_release_info.refresh_approved(true)
+			if not U.valid(approved) or approved.get("commit")!=m.get("commit") or approved.get("files")!=m.get("files"):
+				return patch_failed("Разрешённая версия изменилась или недоступна · старая установка сохранена")
+			activated=U.commit_activation(m,prepared)
+	else:
+		activated=(await run_disk(Callable(U,"activate").bind(m)))==true
+	if not activated:
 		busy = false
 		status.text = "Не удалось активировать сборку"
 		report_download_error("Проверка файлов или запись current.json не удалась")
