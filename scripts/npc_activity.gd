@@ -1080,7 +1080,7 @@ static func break_recovery(p: Dictionary, day: int, minute: int) -> float:
 
 static func available_fatigue(p: Dictionary, day: int, minute: int) -> float:
 	var condition := Form.ensure(p)
-	return maxf(Form.strain(condition)*0.4,float(condition["fatigue"])-break_recovery(p,day,minute))
+	return maxf(Form.minimum_fatigue(Form.strain(condition)),float(condition["fatigue"])-break_recovery(p,day,minute))
 
 static func recover_break(p: Dictionary, day: int, minute: int) -> void:
 	var s := ledger(p)

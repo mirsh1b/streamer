@@ -60,6 +60,7 @@ const ContractData = preload("res://scripts/career_contract_data.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
+const RecoveryMeter = preload("res://scripts/recovery_meter.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
 const LivingWorld = preload("res://scripts/living_world.gd")
@@ -238,6 +239,8 @@ var calendar_progress_label: Label
 var calendar_energy_bar: ProgressBar
 var calendar_condition_label: Label
 var calendar_fatigue_bar: ProgressBar
+var calendar_strain_meter: VBoxContainer
+var faceit_strain_meter: VBoxContainer
 var calendar_recovery_label: Label
 var calendar_counts_label: Label
 var calendar_week_offset := 0
@@ -1472,6 +1475,8 @@ func _build_faceit_queue(parent: Control) -> void:
 	energy.add_child(meter)
 	fatigue_line.tooltip_text=_t(Calendar.fatigue_label(career))
 	fatigue_line.mouse_filter=Control.MOUSE_FILTER_PASS
+	faceit_strain_meter=RecoveryMeter.build(self,energy,condition,true)
+	faceit_strain_meter.name="FaceitStrain"
 	var streak:=VBoxContainer.new()
 	streak.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	streak.add_theme_constant_override("separation",3)
@@ -1481,7 +1486,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	games_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	games_label.text += "  %d"%used
 	streak.add_child(games_label)
-	if not reason.is_empty() and not match_busy:
+	if not match_busy and (not reason.is_empty() or Form.strain(condition)>=30.0):
 		var recovery := HFlowContainer.new()
 		parent.add_child(recovery)
 		var rest := _button("REST",Callable(self,"_calendar_rest"),false)
@@ -4866,6 +4871,15 @@ func _refresh_cs_updates() -> void:
 	if active_page=="CS_UPDATES" and not match_busy and not activity_busy:
 		_show_page("CS_UPDATES")
 
+func _refresh_strain_meters() -> void:
+	if not is_instance_valid(calendar_strain_meter) and not is_instance_valid(faceit_strain_meter):
+		return
+	var condition := Form.ensure(career)
+	if is_instance_valid(calendar_strain_meter):
+		RecoveryMeter.refresh(self,calendar_strain_meter,condition)
+	if is_instance_valid(faceit_strain_meter):
+		RecoveryMeter.refresh(self,faceit_strain_meter,condition)
+
 func _refresh_clock() -> void:
 	# An incompletely initialized career is not a running clock.
 	if career.is_empty() or not career.has("day"):
@@ -4898,6 +4912,7 @@ func _refresh_clock() -> void:
 		if is_instance_valid(calendar_fatigue_bar):
 			var calendar_fatigue_bar_value: float = float(condition["fatigue"])
 			if calendar_fatigue_bar.value!=calendar_fatigue_bar_value: calendar_fatigue_bar.value=calendar_fatigue_bar_value
+	_refresh_strain_meters()
 	if is_instance_valid(calendar_recovery_label):
 		var calendar_recovery_label_caption: String = "%s · %s %d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
 		if calendar_recovery_label.text!=calendar_recovery_label_caption: calendar_recovery_label.text=calendar_recovery_label_caption
@@ -4962,6 +4977,7 @@ func _refresh_sleep_progress_ui() -> void:
 		if is_instance_valid(calendar_fatigue_bar):
 			var calendar_fatigue_bar_value: float = float(condition["fatigue"])
 			if calendar_fatigue_bar.value!=calendar_fatigue_bar_value: calendar_fatigue_bar.value=calendar_fatigue_bar_value
+	_refresh_strain_meters()
 	if is_instance_valid(calendar_recovery_label):
 		var calendar_recovery_label_caption: String = "%s · %s %d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
 		if calendar_recovery_label.text!=calendar_recovery_label_caption: calendar_recovery_label.text=calendar_recovery_label_caption
@@ -6001,6 +6017,13 @@ func _calendar_rest() -> void:
 	fresh_bar.add_theme_stylebox_override("background",_make_style(Color("#0b1725"),Color("#294b5a"),4))
 	fresh_bar.add_theme_stylebox_override("fill",_make_style(Color("#578dbe"),Color("#79b5d8"),4))
 	recovery_layout.add_child(fresh_bar)
+	var strain_forecast := _label("",13,TEXT,true)
+	strain_forecast.name="RestStrainForecast"
+	strain_forecast.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	recovery_layout.add_child(strain_forecast)
+	var strain_bar := RecoveryMeter.make_bar()
+	strain_bar.name="RestStrainPreview"
+	recovery_layout.add_child(strain_bar)
 	var break_note := _label("",12,MUTED,false)
 	break_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	recovery_layout.add_child(break_note)
@@ -6023,11 +6046,13 @@ func _calendar_rest() -> void:
 		recovery.text=("Энергия: %d → %d  (+%d)")%[current,projected,projected-current]
 		energy_bar.value=projected
 		var condition := Form.ensure(career)
-		var now_fatigue := float(condition["fatigue"])
-		var after_fatigue := maxf(Form.strain(condition)*0.4,now_fatigue-8.0*minutes/60.0)
+		var after_strain := Form.rest_strain(condition,minutes)
+		var after_fatigue := Form.rest_fatigue(condition,minutes)
 		var predicted_freshness := 100.0-clampf(after_fatigue,0.0,100.0)
 		freshness.text=("Свежесть: %.0f%% → ≈%.0f%%")%[Form.freshness(condition),predicted_freshness]
 		fresh_bar.value=predicted_freshness
+		strain_forecast.text=("Переутомление: %.1f → %.1f / 60  (−%.1f)" if ui_language=="ru" else "Overload: %.1f → %.1f / 60  (−%.1f)")%[Form.strain(condition),after_strain,maxf(0.0,Form.strain(condition)-after_strain)]
+		RecoveryMeter.paint_bar(strain_bar,after_strain)
 		break_note.text=("Перерыв сбросит серию матчей.") if minutes>=Calendar.REST_MINUTES else ("Короткая пауза не сбрасывает серию матчей.")
 	slider.value_changed.connect(update_duration)
 	exact.value_changed.connect(update_duration)
@@ -6567,6 +6592,8 @@ func _build_calendar() -> void:
 	summary.add_child(calendar_condition_label)
 	calendar_fatigue_bar = _progress(float(condition["fatigue"]),RED)
 	summary.add_child(calendar_fatigue_bar)
+	calendar_strain_meter=RecoveryMeter.build(self,summary,condition)
+	calendar_strain_meter.name="CalendarStrain"
 	calendar_recovery_label = _label("",12,MUTED,true)
 	calendar_recovery_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.add_child(calendar_recovery_label)

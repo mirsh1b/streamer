@@ -52,9 +52,25 @@ static func _bound(x: float) -> float:
 
 # Persistent overload is separate from the current day's fatigue. Old saves
 # start at zero; invalid values cannot poison a career's condition.
+const STRAIN_MAX := 60.0
+const REST_STRAIN_PER_HOUR := 1.6
+const SLEEP_STRAIN_PER_EIGHT_HOURS := 12.0
+const STRAIN_FATIGUE_FLOOR := 0.20
+
+static func minimum_fatigue(overload: float) -> float:
+	return clampf(overload,0.0,STRAIN_MAX)*STRAIN_FATIGUE_FLOOR
+
+# Shared deterministic recovery preview; neither changes the saved condition nor rolls form.
+static func rest_strain(state: Dictionary, minutes: int) -> float:
+	return snappedf(clampf(strain(state)-REST_STRAIN_PER_HOUR*clampf(float(minutes)/60.0,0.0,4.0),0.0,STRAIN_MAX),0.1)
+
+static func rest_fatigue(state: Dictionary, minutes: int) -> float:
+	var units := clampf(float(minutes)/60.0,0.0,4.0)
+	return _bound(maxf(minimum_fatigue(rest_strain(state,minutes)),float(state.get("fatigue",0.0))-8.0*units))
+
 static func strain(state: Dictionary) -> float:
 	var value: Variant = state.get("strain",0.0)
-	return clampf(float(value),0.0,60.0) if (value is int or value is float) and is_finite(float(value)) else 0.0
+	return clampf(float(value),0.0,STRAIN_MAX) if (value is int or value is float) and is_finite(float(value)) else 0.0
 
 static func label(state: Dictionary) -> String:
 	var v := float(state["form"])
@@ -131,21 +147,23 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 			overload += 2.5*units
 			performance = (1.5 if fatigue<60.0 else -2.0)*units
 		"REST":
-			fatigue -= 8.0*units
+			var duration := 60 if activity_minutes<0 else activity_minutes
+			overload = rest_strain(s,duration)
+			fatigue = rest_fatigue(s,duration)
 			performance = 0.8*units
 			confidence += (50.0-confidence)*(1.0-pow(0.96,units))
 		"SLEEP":
 			var recovery := clampf(float(sleep_minutes) / 480.0, 0.0, 1.125)
 			fatigue -= 48.0 * recovery
-			overload -= 8.0 * recovery
+			overload -= SLEEP_STRAIN_PER_EIGHT_HOURS * recovery
 			performance = 2.0 * recovery
 			confidence += (50.0-confidence)*0.10 * recovery
 		_:
 			fatigue -= 12.0
-	# Short breaks restore acute fatigue, not accumulated overload. Sleep
-	# gradually lowers the floor; days off recover it without a permanent lock.
-	overload = snappedf(clampf(overload,0.0,60.0),0.1)
-	fatigue = maxf(fatigue,overload*0.4)
+	# Real rest and sleep reduce persistent load. Keep a smaller fatigue floor
+	# so the separate direct combat penalty does not double-punish recovery.
+	overload = snappedf(clampf(overload,0.0,STRAIN_MAX),0.1)
+	fatigue = maxf(fatigue,minimum_fatigue(overload))
 	s["strain"] = overload
 	fatigue = _bound(fatigue)
 	# Mean reversion prevents a permanent death spiral or infinite hot streak.
@@ -163,7 +181,7 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 	if npc and action=="TRAIN": ControllerRules.record_training(p,day,fatigue,units)
 	# Every persistent profile keeps its own complete form/fatigue/recovery timeline.
 	var history: Array = s["history"]
-	history.append({"day":day,"action":action,"form":s["form"],"fatigue":fatigue,"confidence":s["confidence"]})
+	history.append({"day":day,"action":action,"form":s["form"],"fatigue":fatigue,"strain":overload,"confidence":s["confidence"]})
 
 # NPCs sleep overnight independently of FACEIT availability or club schedule.
 # The stamp prevents loading a save, an extra world refresh, or catch-up

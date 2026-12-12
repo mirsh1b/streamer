@@ -11,6 +11,7 @@ const Art = preload("res://scripts/visual_assets.gd")
 const Ledger = preload("res://scripts/career_contract_data.gd")
 const DynamicCareer = preload("res://scripts/dynamic_career.gd")
 const FormModel = preload("res://scripts/player_form.gd")
+const RecoveryMeter = preload("res://scripts/recovery_meter.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Clock = preload("res://scripts/career_calendar.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
@@ -152,6 +153,7 @@ static func career_hero(ui, root: Control) -> void:
 	card.get_child(-1).name = "CyberTodayEnergy"
 	Design.meter(ui,card,"FATIGUE",float(FormModel.ensure(c)["fatigue"]),Design.VIOLET)
 	card.get_child(-1).name = "CyberTodayFatigue"
+	RecoveryMeter.build(ui,card,FormModel.ensure(c),true).name="CyberTodayStrain"
 	var recovery: Label = ui._label("%s · %s %d" % [ui._t(Clock.fatigue_label(c)), ui._t("MATCHES WITHOUT BREAK"), int(calendar["matches_since_break"])],11,Design.MUTED,false)
 	recovery.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	recovery.name = "CyberTodayRecovery"
@@ -397,6 +399,7 @@ static func today(ui, parent: Control) -> void:
 	var fatigue := float(FormModel.ensure(c)["fatigue"])
 	Design.meter(ui,card,"FATIGUE",fatigue,Design.PINK)
 	card.get_child(-1).name = "CyberTodayFatigue"
+	RecoveryMeter.build(ui,card,FormModel.ensure(c),true).name="CyberTodayStrain"
 	var recovery: Label = ui._label("%s · %s %d" % [ui._t(Clock.fatigue_label(c)), ui._t("MATCHES WITHOUT BREAK"), int(calendar["matches_since_break"])], 11, Design.MUTED, false)
 	recovery.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	recovery.name = "CyberTodayRecovery"
@@ -440,7 +443,10 @@ static func refresh_clock(ui) -> void:
 	var stamp := card.find_child("CyberTodayStamp",true,false) as Label
 	stamp.text = Clock.display_stamp(c,ui.ui_language)
 	_meter_value(card,"CyberTodayEnergy",float(calendar["energy"]))
-	_meter_value(card,"CyberTodayFatigue",float(FormModel.ensure(c)["fatigue"]))
+	var condition := FormModel.ensure(c)
+	_meter_value(card,"CyberTodayFatigue",float(condition["fatigue"]))
+	var strain_meter := card.find_child("CyberTodayStrain",true,false) as VBoxContainer
+	if strain_meter!=null: RecoveryMeter.refresh(ui,strain_meter,condition)
 	var recovery := card.find_child("CyberTodayRecovery",true,false) as Label
 	recovery.text = "%s · %s %d" % [ui._t(Clock.fatigue_label(c)), ui._t("MATCHES WITHOUT BREAK"), int(calendar["matches_since_break"])]
 	var rest := card.find_child("CyberTodayRest",true,false) as Button
