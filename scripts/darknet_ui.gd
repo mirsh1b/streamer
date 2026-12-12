@@ -780,9 +780,6 @@ func _customer_order() -> void:
 
 func _boost() -> void:
 	_section(root_body,"Буст","Оформляй заказ или конкурируй за работу исполнителем.")
-	var dashboard:=MarketStatus.new()
-	root_body.add_child(dashboard)
-	dashboard.setup(Service.state(c),int(c.get("day",1)),host.ui_language)
 	var tabs:=_flow(root_body)
 	var buy:=_button(tabs,"Заказать буст",_set_boost_mode.bind("customer"),boost_mode=="customer")
 	buy.name="DarknetBoostCustomer"
@@ -793,8 +790,13 @@ func _boost() -> void:
 	var duo:=_button(tabs,"Парный буст",_set_boost_mode.bind("duo"),boost_mode=="duo")
 	duo.name="DarknetBoostDuo"
 	duo.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	if boost_mode=="duo":
+		_duo_work()
+		return
+	var dashboard:=MarketStatus.new()
+	root_body.add_child(dashboard)
+	dashboard.setup(Service.state(c),int(c.get("day",1)),host.ui_language)
 	if boost_mode=="customer": _customer_order()
-	elif boost_mode=="duo": _duo_work()
 	else: _work()
 
 func _set_boost_mode(mode: String) -> void:
@@ -820,6 +822,7 @@ func _duo_work() -> void:
 	var active: Dictionary=s["active"]
 	var day:=int(c.get("day",1))
 	var hero:=_box(root_body,Color("#172538"))
+	hero.name="DarknetDuoPanel"
 	_label(hero,"DUO  /  СОВМЕСТНОЕ ИСПОЛНЕНИЕ",12,MARKET_ACCENT)
 	_label(hero,"Два исполнителя · одна цель",24,TEXT)
 	_label(hero,"Один аккаунт заказчика, один реальный аккаунт напарника. Только совместные матчи засчитываются в договор.",13,MUTED)
@@ -858,6 +861,18 @@ func _duo_work() -> void:
 		_stat(cards,"Доля напарника","$%d"%share,GREEN)
 		_stat(cards,"Матчей засчитано",str(progress.get("maps",0)))
 		_stat(cards,"Дней осталось",str(maxi(0,int(active["deadline"])-day)),AMBER)
+		var goal:=Service.Terms.distance(active)
+		var earned:=clampi(int(progress.get("achieved",0)),0,goal)
+		_label(contract,"Засчитано +%d из +%d ELO"%[earned,goal],13,GREEN)
+		var meter:=ProgressBar.new()
+		meter.name="DarknetDuoEloProgress"
+		meter.max_value=maxi(1,goal)
+		meter.value=earned
+		meter.show_percentage=false
+		meter.custom_minimum_size.y=12
+		meter.add_theme_stylebox_override("background",host._make_style(BG,EDGE,6))
+		meter.add_theme_stylebox_override("fill",host._make_style(GREEN,GREEN,6))
+		contract.add_child(meter)
 		_label(contract,"Выплаты указаны при полном достижении цели. При провале — за реальный прогресс; при бане — возврат.",12,MUTED)
 		if not partner.is_empty():
 			var paired:=_box(root_body,Color("#162a29"))
@@ -876,6 +891,12 @@ func _duo_work() -> void:
 			var join:=_button(paired,"Пригласить в пати" if not is_joined else "Напарник уже в пати",Callable(host,"_toggle_party").bind(true,slot),true)
 			join.name="DarknetDuoJoinParty"
 			join.disabled=is_joined or not available or progress.get("status")!="ACTIVE" or Accounts.active_id(c)!=str(active["slot"]) or not Accounts.signed_in(c)
+			if not is_joined and available and Accounts.active_id(c)==str(active["slot"]):
+				var candidate: Array=host.party_ids.duplicate()
+				candidate.append(slot)
+				if not str(rules.validate_party(c,candidate)).is_empty() or not str(rules.party_invite_reason(c,slot)).is_empty():
+					join.disabled=true
+					_label(paired,"Приглашение пока недоступно: проверь состав пати, рейтинг или паузу после приглашения.",12,AMBER)
 			var release:=_button(paired,"Отказаться от партнёрства до первого матча",_confirm_duo_release)
 			release.name="DarknetDuoRelease"
 			release.disabled=int(active.get("completed_maps",0))>0 or progress.get("status")!="ACTIVE" or Service.actual_busy(c,partner)

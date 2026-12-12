@@ -21,6 +21,7 @@ const Communication = preload("res://scripts/identity_communication.gd")
 const Reciprocity = preload("res://scripts/party_reciprocity.gd")
 const OpponentReactions = preload("res://scripts/opponent_reactions.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
+const DarknetDuo = preload("res://scripts/darknet_duo.gd")
 const RankedContacts = preload("res://scripts/faceit_npc_contacts.gd")
 
 const LEVEL_MAX = [500, 750, 900, 1050, 1200, 1350, 1530, 1750, 2000]
@@ -677,7 +678,7 @@ static func cancel_friend(c: Dictionary, id: String) -> bool:
 # not grant friendship or bypass admission, availability or moderation.
 static func paid_partner(c: Dictionary,id: String) -> bool:
 	var contract: Dictionary=c.get("darknet_service",{}).get("active",{})
-	if contract.is_empty() or id.is_empty() or Accounts.active_id(c)!=str(contract.get("slot","")) or id!=str(contract.get("helper_account","")) or int(c.get("day",1))>int(contract.get("deadline",0)) or int(contract.get("ready_day",0))>0: return false
+	if contract.is_empty() or id.is_empty() or str(contract.get("helper",""))!=Accounts.owner_id(id) or Accounts.active_id(c)!=str(contract.get("slot","")) or id!=str(contract.get("helper_account","")) or int(c.get("day",1))>int(contract.get("deadline",0)) or int(contract.get("ready_day",0))>0: return false
 	var service=load("res://scripts/darknet_service.gd")
 	return bool(service._partner_valid(c,contract))
 
@@ -696,7 +697,7 @@ static func party_reason(c: Dictionary, id: String, incoming: bool = false) -> S
 	var guest: bool = contracted or Dialogue.minute(c) < int(s["requeue_until"].get(id,0)) or (incoming and id in s["invites"] and int(s["requeue_offers"].get(id,-1)) == int(c.get("day",1)))
 	if id == "you" or p.is_empty() or _blocked(s,id) or (not id in s["friends"] and not guest):
 		return "NOT AN ACCEPTED FRIEND"
-	if contracted and (not party_rating_compatible(c,p) or absi(int(c.get("elo",650))-int(p.get("elo",650)))>350):
+	if contracted and (not party_rating_compatible(c,p) or absi(int(c.get("elo",650))-int(p.get("elo",650)))>DarknetDuo.MAX_GAP):
 		return "PARTY ELO GAP TOO LARGE"
 	if not party_rating_compatible(c,p) and not _current_team_mate(c,id) and not mixed_friend_day(c,s,id):
 		return "PARTY ELO GAP TOO LARGE"
