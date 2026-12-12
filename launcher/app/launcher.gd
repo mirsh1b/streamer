@@ -117,6 +117,9 @@ var compute_mode := "cpu"
 var launch_cuda := false
 var cpu_mode_button: Button
 var cuda_mode_button: Button
+var compute_home_status: Label
+var last_compute_result := ""
+var last_compute_commit := ""
 
 
 func _ready() -> void:
@@ -363,13 +366,15 @@ func _read_native_start() -> void:
 func _game_running() -> bool:
 	return launching or direct_game_open or game_pid>0
 
-func _save_settings() -> void:
+func _save_settings() -> bool:
 	settings["auto_check"] = auto_update
 	settings["auto_self"] = auto_self
 	settings["pinned_commit"] = pinned_commit
 	settings["compute_mode"] = compute_mode
 	if not U.atomic_write("user://settings.json",settings):
 		status.text = "Настройки не сохранены на диск"
+		return false
+	return true
 
 func style(bg: Color, border: Color, radius: int = 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -671,7 +676,9 @@ func build() -> void:
 	label("НА ЭТОМ ПК",Rect2(278,6,107,22),12,GREEN,true,save_card)
 	save_shortcut(Rect2(10,32,375,36),"OpenSavesHome",save_card)
 	panel(Rect2(806,700,299,78),"12151a","30343d")
-	label("РЕЖИМ ВЫЧИСЛЕНИЙ",Rect2(824,705,260,25),14,MUTED,true)
+	compute_home_status=label("ВЫЧИСЛЕНИЯ",Rect2(820,705,270,24),13,MUTED,true)
+	compute_home_status.name="ComputeHomeStatus"
+	compute_home_status.mouse_filter=Control.MOUSE_FILTER_PASS
 	cpu_mode_button=button("CPU · Stable",Rect2(818,733,136,35),select_cpu_mode)
 	cpu_mode_button.name="ComputeCPU"
 	cpu_mode_button.add_theme_font_size_override("font_size",14)
@@ -884,12 +891,25 @@ func show_tab(tab: int) -> void:
 			var copy := save_secondary("Копировать путь",Rect2(1220,4,236,32),"CopySavePath",preload("res://save_copy.svg"),copy_save_path,path_panel)
 			copy.tooltip_text="Скопировать полный путь к папке сохранений"
 			refresh_save_controls()
-			label("Игра: "+ProjectSettings.globalize_path(U.root()),Rect2(35,534,1400,35),18,WHITE,false,overlay).tooltip_text=ProjectSettings.globalize_path(U.root())
-			label("Фиксация: " + (pinned_commit.left(12) if not pinned_commit.is_empty() else "отключена"),Rect2(35,572,1400,35),20,ORANGE,false,overlay)
-			var storage_label := label("Проверка диска…",Rect2(35,610,1400,35),19,WHITE,false,overlay)
+			var location := label("Игра: "+ProjectSettings.globalize_path(U.root()),Rect2(35,534,790,35),16,WHITE,false,overlay)
+			location.tooltip_text=ProjectSettings.globalize_path(U.root())
+			location.mouse_filter=Control.MOUSE_FILTER_PASS
+			location.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			label("Фиксация: " + (pinned_commit.left(12) if not pinned_commit.is_empty() else "отключена"),Rect2(35,572,790,35),18,ORANGE,false,overlay)
+			var storage_label := label("Проверка диска…",Rect2(35,610,790,35),16,WHITE,false,overlay)
 			storage_label.name="StorageInfo"
 			show_storage.call_deferred(storage_label)
-			label("Копии создаются перед сменой версии; оригиналы не изменяются.",Rect2(35,650,1400,35),16,MUTED,false,overlay)
+			label("Копии создаются перед сменой версии; оригиналы не изменяются.",Rect2(35,650,790,35),14,MUTED,false,overlay)
+			var compute_card := panel(Rect2(845,534,688,153),"111a19","344a40",overlay)
+			label("ПРОИЗВОДИТЕЛЬНОСТЬ  /  ВЫЧИСЛЕНИЯ",Rect2(16,8,650,24),13,Color("9fc9ad"),true,compute_card)
+			var mode_summary := label("",Rect2(16,34,650,30),20,WHITE,true,compute_card)
+			mode_summary.name="SettingsComputeState"
+			var mode_detail := label("",Rect2(16,65,650,24),14,MUTED,false,compute_card)
+			mode_detail.name="SettingsComputeDetail"
+			var mode_action := button("Выбрать режим · требования",Rect2(16,99,656,40),show_cuda_mode,false,compute_card)
+			mode_action.name="SettingsComputeMode"
+			mode_action.add_theme_font_size_override("font_size",16)
+			refresh_compute_mode()
 
 func news_source() -> Dictionary:
 	if U.valid(remote): return News.snapshot(remote)
@@ -1030,53 +1050,159 @@ func _compute_manifest() -> Dictionary:
 func _has_cuda_payload() -> bool:
 	return _compute_manifest().get("native_cuda")==true
 
+# Show preference separately from availability. A CUDA-containing package
+# does not establish that the current hardware can run its kernels.
+func _compute_availability() -> String:
+	if OS.get_name()!="Windows": return "CUDA в этом лаунчере доступна только на Windows x64"
+	if not U.valid(local): return "Игра ещё не установлена"
+	if not _has_cuda_payload(): return "В установленной версии нет CUDA-модуля"
+	return "CUDA-модуль в сборке есть · проверка GPU при запуске"
+
+func _compute_result_text() -> String:
+	if last_compute_commit!=str(local.get("commit","")) or last_compute_result.is_empty(): return "Проверка совместимости при запуске"
+	return last_compute_result
+
+func _compute_requirements() -> String:
+	var info := _compute_manifest()
+	var arch := str(info.get("native_cuda_arch",""))
+	var targets: Array[String]=[]
+	for raw in arch.split(";",false):
+		var sm := raw.get_slice("-",0)
+		if not sm.is_valid_int() or sm.length()<2 or sm.length()>3: continue
+		var text := sm.left(-1)+"."+sm.right(1)
+		if text not in targets: targets.append(text)
+	var architectures := "SM "+", ".join(targets) if not targets.is_empty() else "SM 7.5 / 8.0 / 8.6 / 8.9 / 9.0"
+	var minimum: Variant=info.get("native_cuda_min_driver",0)
+	var driver := "Актуальный драйвер NVIDIA"
+	if (minimum is int or minimum is float) and is_finite(float(minimum)) and minimum>=1000 and minimum<=99999:
+		var api := int(minimum)
+		driver="Драйвер с CUDA API %d.%d+"%[floori(float(api)/1000.0),floori(float(api%1000)/10.0)]
+	return architectures+" · "+driver
+
+func _compute_adapter() -> String:
+	if DisplayServer.get_name()=="headless": return "Адаптер отрисовки не определён"
+	var adapter := RenderingServer.get_video_adapter_name().strip_edges()
+	return adapter if not adapter.is_empty() else "Адаптер отрисовки не определён"
+
 func refresh_compute_mode() -> void:
 	if not is_instance_valid(cpu_mode_button) or not is_instance_valid(cuda_mode_button): return
 	var locked := busy or _game_running()
+	var cuda_available := _has_cuda_payload() and OS.get_name()=="Windows"
+	var cuda_chosen := compute_mode=="cuda"
 	cpu_mode_button.disabled=locked
 	cuda_mode_button.disabled=locked
-	var cuda_ready := compute_mode=="cuda" and _has_cuda_payload()
-	cpu_mode_button.text="● CPU Stable" if not cuda_ready else "CPU · Stable"
-	cuda_mode_button.text="● CUDA Beta" if cuda_ready else "CUDA · Beta"
+	cpu_mode_button.text="● CPU Stable" if not cuda_chosen else "CPU · Stable"
+	cuda_mode_button.text="● CUDA Beta" if cuda_chosen else "CUDA · Beta"
 	for item in [cpu_mode_button,cuda_mode_button]:
-		var chosen: bool=(item==cuda_mode_button and cuda_ready) or (item==cpu_mode_button and not cuda_ready)
-		item.add_theme_stylebox_override("normal",style(Color("163627") if chosen else Color("191b20"),Color("55d578") if chosen else Color("343740")))
-	cuda_mode_button.tooltip_text=("CUDA-пакет установлен" if _has_cuda_payload() else "В установленной версии CUDA-пакета нет")+" · только совместимые NVIDIA; нажми для требований."
+		var chosen: bool=(item==cuda_mode_button and cuda_chosen) or (item==cpu_mode_button and not cuda_chosen)
+		var key := "cuda" if chosen and item==cuda_mode_button else "cpu" if chosen else "normal"
+		# refresh() also runs during patch progress; do not allocate styleboxes
+		# again unless the selection changed.
+		if item.get_meta("compute_skin","")!=key:
+			item.set_meta("compute_skin",key)
+			var border := Color("55d578") if key=="cpu" else Color("8cab51") if key=="cuda" else Color("343740")
+			var fill := Color("163627") if key=="cpu" else Color("29341c") if key=="cuda" else Color("191b20")
+			item.add_theme_stylebox_override("normal",style(fill,border,7))
+	if is_instance_valid(compute_home_status):
+		compute_home_status.text="ВЫЧИСЛЕНИЯ · "+("CUDA BETA" if cuda_chosen else "CPU STABLE")
+		compute_home_status.tooltip_text=_compute_availability()
+	cuda_mode_button.tooltip_text=_compute_availability()+" · Нажми для требований"
+	if selected_tab==4 and is_instance_valid(overlay):
+		var summary := overlay.find_child("SettingsComputeState",true,false) as Label
+		var detail := overlay.find_child("SettingsComputeDetail",true,false) as Label
+		var action := overlay.find_child("SettingsComputeMode",true,false) as Button
+		if is_instance_valid(summary): summary.text="CUDA Beta · выбрана" if cuda_chosen else "CPU Stable · выбран"
+		if is_instance_valid(detail):
+			detail.text=_compute_result_text() if cuda_available else _compute_availability()
+			detail.tooltip_text=detail.text
+			detail.mouse_filter=Control.MOUSE_FILTER_PASS
+		if is_instance_valid(action): action.disabled=locked
+
+# Failed settings writes leave the previous preference intact. A hardware
+# fallback remains CPU-safe in memory even if its own disk write fails.
+func _commit_compute_mode(value: String) -> bool:
+	var previous := compute_mode
+	compute_mode=value
+	if not _save_settings():
+		compute_mode=previous
+		settings["compute_mode"]=previous
+		details.text="Режим не изменён · проверь доступ к настройкам"
+		refresh()
+		return false
+	last_compute_result=""
+	last_compute_commit=""
+	return true
 
 func select_cpu_mode() -> void:
 	if busy or _game_running(): return
-	compute_mode="cpu"
-	_save_settings()
-	status.text="Выбран старый режим CPU · Stable"
+	if not _commit_compute_mode("cpu"): return
+	status.text="Выбран CPU · Stable"
 	details.text="Вычисления симуляции на процессоре; CUDA отключена"
 	refresh()
 
 func show_cuda_mode() -> void:
 	if busy or _game_running(): return
-	var dialog := ConfirmationDialog.new()
+	var existing := get_node_or_null("CudaComputeMode") as AcceptDialog
+	if is_instance_valid(existing):
+		existing.popup_centered()
+		return
+	var dialog := AcceptDialog.new()
 	dialog.name="CudaComputeMode"
 	dialog.theme=dialog_theme()
-	dialog.title="Новый режим на CUDA · экспериментальный"
-	var availability := "CUDA-модуль присутствует в установленной сборке." if _has_cuda_payload() else "CUDA-модуль в установленной версии не подтверждён. Нужна сборка с CUDA."
-	dialog.dialog_text="ТОЛЬКО NVIDIA  /  Windows x64\n\n"+availability+"\nПоддерживаемые архитектуры: SM 7.5 / 8.0 / 8.6 / 8.9 / 9.0 и совместимые более новые. RTX 3070 поддерживается по архитектуре. AMD и Intel — только CPU.\nДля CUDA 12.8 рекомендуем драйвер 572.61 или новее. CUDA Toolkit игроку не нужен.\n\nFACEIT и DM: GPU обрабатывает подходящие пакеты, CPU — остальные. Игра сама проверяет драйвер и GPU; при несовместимости остаётся CPU.\nРежим экспериментальный: ускорение и точное совпадение ещё не подтверждены."
-	dialog.ok_button_text="Выбрать CUDA" if _has_cuda_payload() else "Понятно"
-	dialog.cancel_button_text="Оставить текущий режим"
-	dialog.confirmed.connect(func(): dialog.queue_free(); enable_cuda_mode())
+	dialog.title="Режим вычислений"
+	dialog.ok_button_text="Закрыть"
+	var content := Control.new()
+	content.custom_minimum_size=Vector2(790,370)
+	dialog.add_child(content)
+	label("ПРОИЗВОДИТЕЛЬНОСТЬ",Rect2(4,0,782,26),13,Color("f3ab7d"),true,content)
+	label("Выбери, где игра рассчитывает симуляцию",Rect2(4,26,782,35),23,WHITE,true,content)
+	var hardware := label("Адаптер отрисовки: "+_compute_adapter(),Rect2(4,64,782,24),14,MUTED,false,content)
+	hardware.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	hardware.tooltip_text=hardware.text+" · Вычислительная NVIDIA может быть другой (например, на ноутбуке)."
+	hardware.mouse_filter=Control.MOUSE_FILTER_PASS
+	var cpu_chosen := compute_mode=="cpu"
+	var cuda_available := OS.get_name()=="Windows" and U.valid(local) and _has_cuda_payload()
+	var cpu_card := panel(Rect2(0,99,389,192),"141e1d","557763" if cpu_chosen else "34423e",content)
+	var gpu_card := panel(Rect2(401,99,389,192),"1b2017","91b85c" if not cpu_chosen else "424a35",content)
+	label("01 / STABLE",Rect2(14,9,355,23),12,GREEN,true,cpu_card)
+	label("CPU · Стабильный",Rect2(14,33,355,32),22,WHITE,true,cpu_card)
+	label("Все вычисления на CPU; прежние правила.",Rect2(14,69,355,24),14,WHITE,false,cpu_card)
+	label("Любая видеокарта, включая AMD / Intel.",Rect2(14,95,355,24),14,MUTED,false,cpu_card)
+	label("Рекомендуется для обычной игры.",Rect2(14,119,355,23),14,GREEN,false,cpu_card)
+	var cpu_action := button("●  Выбран" if cpu_chosen else "Выбрать CPU",Rect2(14,151,361,31),func(): dialog.queue_free(); select_cpu_mode(),false,cpu_card)
+	cpu_action.name="ChooseComputeCPU"
+	cpu_action.disabled=cpu_chosen
+	cpu_action.add_theme_font_size_override("font_size",15)
+	label("02 / BETA",Rect2(14,9,355,23),12,Color("b8da89"),true,gpu_card)
+	label("CUDA · Гибрид CPU/GPU",Rect2(14,33,355,32),21,WHITE,true,gpu_card)
+	label("Подходящие пакеты FACEIT / DM — на GPU.",Rect2(14,69,355,24),14,WHITE,false,gpu_card)
+	label("NVIDIA GTX 16 / RTX 20 и новее*.",Rect2(14,95,355,24),14,MUTED,false,gpu_card)
+	label("Эксперимент · возможен прирост скорости.",Rect2(14,119,355,23),14,Color("b8da89"),false,gpu_card)
+	var gpu_action := button("●  Выбран" if not cpu_chosen else ("Выбрать CUDA" if cuda_available else "Нет CUDA-пакета"),Rect2(14,151,361,31),func(): dialog.queue_free(); enable_cuda_mode(),false,gpu_card)
+	gpu_action.name="ChooseComputeCUDA"
+	gpu_action.disabled=not cpu_chosen or not cuda_available
+	gpu_action.add_theme_font_size_override("font_size",15)
+	var requirements := label("* "+_compute_requirements(),Rect2(4,296,782,22),13,MUTED,false,content)
+	requirements.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	requirements.mouse_filter=Control.MOUSE_FILTER_PASS
+	requirements.tooltip_text=requirements.text
+	var available := label(_compute_availability(),Rect2(4,320,782,22),14,GREEN if cuda_available else Color("f3ab7d"),true,content)
+	available.name="ComputePackageStatus"
+	label("Toolkit не нужен · при несовместимости — CPU · перед включением создаётся копия карьеры.",Rect2(4,342,782,23),13,MUTED,false,content)
+	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(850,420))
+	dialog.popup_centered(Vector2i(850,460))
 
 func enable_cuda_mode() -> void:
-	if busy or _game_running(): return
+	if busy or _game_running() or compute_mode=="cuda": return
 	if OS.get_name()!="Windows" or not _has_cuda_payload():
-		compute_mode="cpu"
-		_save_settings()
-		status.text="CUDA недоступна · CPU Stable"
-		details.text="Дождись версии с CUDA-пакетом и используй совместимую NVIDIA"
+		status.text="CUDA недоступна · режим не изменён"
+		details.text=_compute_availability()
 		refresh()
 		return
-	# Same game revision and same save path. Preserve a career snapshot before
-	# the first experimental launch; never change save formats or install paths.
+	# Keep the existing verified snapshot before opting into experimental
+	# gameplay. Merely opening the chooser never copies careers.
 	busy=true
 	refresh()
 	if not await backup_career("cuda-mode"):
@@ -1084,10 +1210,9 @@ func enable_cuda_mode() -> void:
 		refresh()
 		return
 	busy=false
-	compute_mode="cuda"
-	_save_settings()
-	status.text="Выбран новый режим CUDA · Beta"
-	details.text="Совместимость проверит сама игра при запуске"
+	if not _commit_compute_mode("cuda"): return
+	status.text="Выбран CUDA · Beta"
+	details.text="Игра проверит GPU и драйвер при запуске; при несовместимости — CPU"
 	refresh()
 
 func update_available() -> bool:
@@ -1944,10 +2069,13 @@ func launch_installed(force_direct: bool=false) -> void:
 	# Give the pressed/disabled button a rendered frame before disk work.
 	await get_tree().process_frame
 	var manifest := local.duplicate(true)
+	last_compute_result=""
+	last_compute_commit=str(manifest.get("commit",""))
 	launch_cuda=compute_mode=="cuda" and _has_cuda_payload() and not force_direct
 	if compute_mode=="cuda" and not launch_cuda:
 		compute_mode="cpu"
 		_save_settings()
+		last_compute_result="CUDA-пакет отсутствует · запуск CPU"
 		log_download("CUDA-пакет недоступен в текущей версии; запуск CPU")
 	log_download("Запуск установленной сборки "+str(manifest.get("commit",""))+" · "+("CUDA experimental" if launch_cuda else "CPU"))
 	launch_worker=Thread.new()
@@ -1993,6 +2121,7 @@ func launch_installed(force_direct: bool=false) -> void:
 		compute_mode="cpu"
 		_save_settings()
 		launching=false
+		last_compute_result="CUDA не запустилась · следующий запуск CPU"
 		status.text="CUDA не запустилась · выбран CPU Stable"
 		details.text="Нажми «Играть» для безопасного запуска"
 		refresh()
@@ -2451,16 +2580,25 @@ func _process(_delta: float) -> void:
 				game_ready=true
 				status.text="Игра запущена · главное меню готово"
 				details.text="Установленная версия · CPU"
+				if last_compute_result.is_empty(): last_compute_result="Последний запуск · CPU Stable"
 				if launch_cuda:
-					var launch_log := FileAccess.get_file_as_string(GAME_LOG) if FileAccess.file_exists(GAME_LOG) else ""
-					if launch_log.contains("CUDA AUTO: device"):
-						details.text="CUDA выбрана · гибрид CPU/GPU (Beta)"
-					elif launch_log.contains("CUDA AUTO: CPU fallback") or launch_log.contains("CUDA AUTO: runtime unavailable"):
+					# CUDA startup messages precede the menu. Read a bounded prefix,
+					# not the whole game log (which can grow during long sessions).
+					var launch_log := ""
+					var log_file := FileAccess.open(GAME_LOG,FileAccess.READ)
+					if log_file!=null:
+						launch_log=log_file.get_buffer(mini(log_file.get_length(),131072)).get_string_from_utf8()
+						log_file.close()
+					if launch_log.contains("CUDA AUTO: CPU fallback") or launch_log.contains("CUDA AUTO: runtime unavailable"):
 						details.text="CUDA недоступна · игра работает на CPU"
 						compute_mode="cpu"
+						launch_cuda=false
 						_save_settings()
+					elif launch_log.contains("CUDA AUTO: device"):
+						details.text="CUDA инициализирована · задачи выбирает планировщик"
 					else:
-						details.text="CUDA запрошена · фактический режим см. в логах"
+						details.text="CUDA запрошена · фактический режим не подтверждён"
+					last_compute_result=details.text
 				var ready_source := str(WindowsGameProcess.read(launch_session+".ready").get("source","game-log")) if not launch_session.is_empty() else "game-log"
 				log_download("Запуск: MENU READY · "+ready_source)
 				refresh()
@@ -2500,6 +2638,7 @@ func _process(_delta: float) -> void:
 			status.text="Запуск отменён · можно повторить" if was_cancelled else ("Игра закрыта · готов к запуску" if was_ready and code==0 else "Игра завершилась с ошибкой" if was_ready else "Игра закрылась до главного меню")
 			details.text="Можно играть без обновления" if was_cancelled or (was_ready and code==0) else (failure if not failure.is_empty() else "Код %d · нажми «Логи»"%code)
 			if cuda_failed:
+				last_compute_result="Запуск CUDA завершился ошибкой · выбран CPU"
 				status.text="CUDA завершилась с ошибкой · выбран CPU Stable"
 				details.text="Следующий запуск будет на CPU; причины в логах"
 			details.tooltip_text=details.text
