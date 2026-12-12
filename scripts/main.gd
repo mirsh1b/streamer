@@ -241,7 +241,7 @@ var cyber_layout_band := -1
 var cyber_resize_queued := false
 var calendar_status_label: Label
 var calendar_progress_label: Label
-var calendar_energy_bar: ProgressBar
+var calendar_energy_bar: Range
 var calendar_condition_label: Label
 var calendar_fatigue_bar: ProgressBar
 var calendar_strain_meter: VBoxContainer
@@ -6217,6 +6217,7 @@ func _draw_morning_clock(force: bool = false) -> void:
 	_refresh_global_time_status(minute,false,minute>=Calendar.NIGHT or minute<Calendar.MORNING,day)
 	if is_instance_valid(calendar_status_label):
 		calendar_status_label.text=Calendar.display_date(day,ui_language)+"  ·  "+Calendar.clock_text(minute)
+		_calendar_dashboard_time_rail(minute)
 	if is_instance_valid(calendar_progress_label):
 		calendar_progress_label.text=_t(activity_name)+"  ·  %d%%"%activity_progress
 
@@ -6650,16 +6651,92 @@ func _calendar_dashboard_bar(parent: Control, ink: Color) -> ProgressBar:
 	parent.add_child(bar)
 	return bar
 
+# Open typography rather than a second layer of individual bordered cards.
 func _calendar_dashboard_metric(parent: Control, key: String, caption: String, ink: Color = Color("#e8f1ff")) -> void:
-	var tile := _calendar_dashboard_card(parent,Color("#142235"),Color("#2a405a"),128)
-	_calendar_dashboard_text(tile,caption,12,Color("#a3b8d2"))
-	var value := _calendar_dashboard_text(tile,"—",21,ink,true)
+	var tile := VBoxContainer.new()
+	tile.custom_minimum_size.x=125
+	tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	tile.add_theme_constant_override("separation",3)
+	parent.add_child(tile)
+	var value := _calendar_dashboard_text(tile,"—",24,ink,true)
 	if key!="state": value.autowrap_mode=TextServer.AUTOWRAP_OFF
 	calendar_dashboard[key]=value
+	_calendar_dashboard_text(tile,caption,12,Color("#a3b8d2"))
+
+func _calendar_dashboard_rule(parent: Control, ink: Color = Color("#26394f")) -> void:
+	var rule := ColorRect.new()
+	rule.color=ink
+	rule.custom_minimum_size.y=1
+	rule.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(rule)
+
+func _calendar_dashboard_svg(body: String, dimension: int) -> Texture2D:
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>'%[dimension,dimension,dimension,dimension,body]
+	var image := Image.new()
+	if image.load_svg_from_string(svg)!=OK: return null
+	return ImageTexture.create_from_image(image)
+
+func _calendar_dashboard_icon(key: String) -> Texture2D:
+	var shape := ""
+	match key:
+		"CalendarRest": shape='<path d="M3 16h18M5 16v4m14-4v4M5 16v-6a2 2 0 0 1 4 0v2h9a3 3 0 0 1 3 3v1M9 12H5"/>'
+		"CalendarSleep": shape='<path d="M20 15.4A9 9 0 0 1 8.6 4a8.6 8.6 0 1 0 11.4 11.4Z"/>'
+		"CalendarOpenTraining": shape='<circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1"/>'
+		"CalendarOpenFaceit": shape='<path d="M3 17h9l8-10v10l-8 4Z" fill="#ff7a28" stroke="none"/>'
+	return _calendar_dashboard_svg('<g fill="none" stroke="#d3e6fb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+shape+'</g>',24)
+
+func _calendar_dashboard_ring(parent: Control) -> void:
+	var ring := TextureProgressBar.new()
+	ring.name="CalendarEnergyRing"
+	ring.custom_minimum_size=Vector2(152,152)
+	ring.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	ring.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	ring.max_value=100
+	ring.fill_mode=TextureProgressBar.FILL_CLOCKWISE
+	ring.texture_under=_calendar_dashboard_svg('<circle cx="76" cy="76" r="66" fill="#101c2c" stroke="#293d53" stroke-width="10"/><circle cx="76" cy="76" r="55" fill="none" stroke="#26394f" stroke-width="1" stroke-dasharray="2 8"/>',152)
+	ring.texture_progress=_calendar_dashboard_svg('<circle cx="76" cy="76" r="66" fill="none" stroke="#65c8ff" stroke-width="10"/>',152)
+	ring.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(ring)
+	calendar_energy_bar=ring
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ring.add_child(center)
+	var stack := VBoxContainer.new()
+	stack.alignment=BoxContainer.ALIGNMENT_CENTER
+	stack.add_theme_constant_override("separation",0)
+	stack.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	center.add_child(stack)
+	var value := _calendar_dashboard_text(stack,"—",39,Color("#eaf5ff"),true)
+	value.autowrap_mode=TextServer.AUTOWRAP_OFF
+	value.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	calendar_dashboard["energy"]=value
+	var maximum := _calendar_dashboard_text(stack,"ИЗ 100",11,Color("#8db3d6"),true)
+	maximum.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+
+func _calendar_dashboard_header(parent: Control) -> void:
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation",14)
+	parent.add_child(header)
+	var art := TextureRect.new()
+	art.texture=load("res://assets/ui/workspaces/calendar.svg") as Texture2D
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size=Vector2(92,56)
+	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	header.add_child(art)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation",2)
+	header.add_child(text)
+	_calendar_dashboard_text(text,"КАРЬЕРА / КАЛЕНДАРЬ",11,Color("#83b9e8"),true)
+	_calendar_dashboard_text(text,"Календарь карьеры",28,Color("#f0f5ff"),true)
+	_calendar_dashboard_text(text,"Тренировки, матчи и отдых занимают игровое время. Клубные матчи — в 18:00.",12,Color("#a3b8d2"))
+	_calendar_dashboard_rule(parent)
 
 func _calendar_dashboard_condition(parent: Control, key: String, caption: String, ink: Color) -> ProgressBar:
 	var heading := HBoxContainer.new()
-	heading.custom_minimum_size.y=44
+	heading.custom_minimum_size.y=38
 	heading.add_theme_constant_override("separation",12)
 	parent.add_child(heading)
 	var title := _calendar_dashboard_text(heading,caption,14,Color("#dbe8f8"),true)
@@ -6681,12 +6758,18 @@ func _calendar_dashboard_condition(parent: Control, key: String, caption: String
 func _calendar_dashboard_action(parent: Control, caption: String, callback: Callable, primary: bool, node_name: String, disabled: bool) -> Button:
 	var button := _button(caption,callback,false)
 	button.name=node_name
-	button.custom_minimum_size=Vector2(170,48)
+	button.custom_minimum_size=Vector2(154,54)
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size",14)
+	button.add_theme_font_size_override("font_size",15)
+	button.add_theme_font_override("font",InterfaceUI.strong_font(InterfaceUI.make_theme().default_font))
+	button.icon=_calendar_dashboard_icon(node_name)
+	button.expand_icon=true
+	button.add_theme_constant_override("icon_max_width",24)
+	button.add_theme_constant_override("h_separation",10)
 	var accent := Color("#ff8a40")
-	var fill := Color("#b94c12") if primary else Color("#1c3049")
-	var edge := accent if primary else Color("#466587")
+	var fill := Color("#b94c12") if primary else (Color("#20374a") if node_name=="CalendarRest" else Color("#172536"))
+	var edge := accent if primary else (Color("#50877e") if node_name=="CalendarRest" else Color("#3d536c"))
+	if primary: button.custom_minimum_size.x=238
 	button.add_theme_stylebox_override("normal",_calendar_dashboard_skin(fill,edge,10))
 	button.add_theme_stylebox_override("hover",_calendar_dashboard_skin(fill.lightened(0.15),accent if primary else Color("#87b8ef"),10))
 	button.add_theme_stylebox_override("pressed",_calendar_dashboard_skin(fill.darkened(0.2),edge,10))
@@ -6705,65 +6788,114 @@ func _calendar_dashboard_action(parent: Control, caption: String, callback: Call
 
 func _build_calendar_dashboard(parent: Control, s: Dictionary) -> void:
 	calendar_dashboard.clear()
-	var ru: bool=ui_language=="ru"
 	var root := VBoxContainer.new()
 	root.name="CalendarTodayDashboard"
-	root.add_theme_constant_override("separation",10)
+	root.add_theme_constant_override("separation",14)
 	parent.add_child(root)
 	calendar_dashboard["root"]=root
-	var top := _calendar_dashboard_flow(root)
-	var date := _calendar_dashboard_card(top,Color("#172940"),Color("#375473"),278)
-	_calendar_dashboard_text(date,"СЕГОДНЯ" if ru else "TODAY",13,Color("#9ebddd"),true)
-	calendar_status_label=_calendar_dashboard_text(date,"",25,Color("#f0f5ff"),true)
+
+	# Date and game-time rail: no separate decorative card for every value.
+	var date_row := _calendar_dashboard_flow(root)
+	var date := VBoxContainer.new()
+	date.custom_minimum_size.x=310
+	date.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	date.add_theme_constant_override("separation",3)
+	date_row.add_child(date)
+	_calendar_dashboard_text(date,"СЕГОДНЯ",12,Color("#83b9e8"),true)
+	calendar_status_label=_calendar_dashboard_text(date,"",30,Color("#f0f5ff"),true)
+	calendar_status_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 	calendar_progress_label=_calendar_dashboard_text(date,"",13,Color("#a9c7e9"),true)
-	var energy := _calendar_dashboard_card(top,Color("#142b45"),Color("#3a79ad"),278)
-	_calendar_dashboard_text(energy,"ЭНЕРГИЯ" if ru else "ENERGY",13,Color("#9acaff"),true)
-	var energy_row := HBoxContainer.new()
-	energy_row.add_theme_constant_override("separation",16)
-	energy_row.custom_minimum_size.y=48
-	energy.add_child(energy_row)
-	var energy_value := _calendar_dashboard_text(energy_row,"",28,Color("#eaf5ff"),true)
-	energy_value.autowrap_mode=TextServer.AUTOWRAP_OFF
-	energy_value.custom_minimum_size.x=124
-	energy_value.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	calendar_dashboard["energy"]=energy_value
-	calendar_energy_bar=_calendar_dashboard_bar(energy_row,Color("#50b7f5"))
-	calendar_energy_bar.custom_minimum_size=Vector2(65,14)
-	calendar_energy_bar.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var time_rail := VBoxContainer.new()
+	time_rail.custom_minimum_size.x=270
+	time_rail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	time_rail.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	time_rail.add_theme_constant_override("separation",5)
+	date_row.add_child(time_rail)
+	_calendar_dashboard_text(time_rail,"ХОД ИГРОВОГО ДНЯ",11,Color("#83b9e8"),true)
+	var day_bar := _calendar_dashboard_bar(time_rail,Color("#4f96d0"))
+	day_bar.max_value=1440.0
+	day_bar.custom_minimum_size.y=6
+	calendar_dashboard["day_bar"]=day_bar
+	var ticks := HBoxContainer.new()
+	time_rail.add_child(ticks)
+	for mark in ["00:00","06:00","12:00","18:00","24:00"]:
+		var tick := _calendar_dashboard_text(ticks,mark,11,Color("#98adc4"),false)
+		tick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tick.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT if mark=="24:00" else HORIZONTAL_ALIGNMENT_LEFT
+	_calendar_dashboard_rule(root)
+
+	# Asymmetric readiness and recovery zones. Flow wraps on smaller windows.
 	var body := _calendar_dashboard_flow(root)
-	var physical := _calendar_dashboard_card(body,Color("#142235"),Color("#2d435f"),320)
-	calendar_condition_label=_calendar_dashboard_text(physical,"ФОРМА И СОСТОЯНИЕ" if ru else "FORM & CONDITION",16,Color("#e8f1ff"),true)
+	var physical := _calendar_dashboard_card(body,Color("#132235"),Color("#304b66"),485)
+	var physical_panel := physical.get_parent() as PanelContainer
+	physical_panel.size_flags_stretch_ratio=1.6
+	var physical_skin := _calendar_dashboard_skin(Color("#132235"),Color("#304b66"),18,9)
+	physical_skin.border_width_top=3
+	physical_panel.add_theme_stylebox_override("panel",physical_skin)
+	calendar_condition_label=_calendar_dashboard_text(physical,"ГОТОВНОСТЬ К ИГРЕ",18,Color("#e8f1ff"),true)
 	calendar_condition_label.name="CalendarCondition"
-	_calendar_dashboard_condition(physical,"form","Форма" if ru else "Form",Color("#82c5ff"))
-	calendar_fatigue_bar=_calendar_dashboard_condition(physical,"fatigue","Усталость" if ru else "Fatigue",Color("#f27c83"))
-	_calendar_dashboard_condition(physical,"confidence","Уверенность" if ru else "Confidence",Color("#ac9af4"))
-	var recovery := VBoxContainer.new()
-	recovery.custom_minimum_size.x=320
-	recovery.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	recovery.add_theme_constant_override("separation",9)
-	body.add_child(recovery)
-	var warning := _calendar_dashboard_card(recovery,Color("#252334"),Color("#75505a"))
+	var readiness := _calendar_dashboard_flow(physical)
+	var energy := VBoxContainer.new()
+	energy.custom_minimum_size.x=162
+	energy.add_theme_constant_override("separation",4)
+	readiness.add_child(energy)
+	var energy_title := _calendar_dashboard_text(energy,"ЭНЕРГИЯ",12,Color("#9acaff"),true)
+	energy_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_calendar_dashboard_ring(energy)
+	var conditions := VBoxContainer.new()
+	conditions.custom_minimum_size.x=250
+	conditions.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	conditions.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	conditions.add_theme_constant_override("separation",5)
+	readiness.add_child(conditions)
+	_calendar_dashboard_condition(conditions,"form","Форма",Color("#82c5ff"))
+	calendar_fatigue_bar=_calendar_dashboard_condition(conditions,"fatigue","Усталость",Color("#f27c83"))
+	_calendar_dashboard_condition(conditions,"confidence","Уверенность",Color("#ac9af4"))
+	_calendar_dashboard_rule(physical)
+	var readiness_note := _calendar_dashboard_text(physical,"",13,Color("#a3b8d2"))
+	calendar_dashboard["readiness_note"]=readiness_note
+
+	var warning := _calendar_dashboard_card(body,Color("#252334"),Color("#75505a"),300)
 	var warning_panel := warning.get_parent() as PanelContainer
-	warning_panel.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	warning_panel.size_flags_stretch_ratio=1.0
 	calendar_dashboard["strain_panel"]=warning_panel
-	_calendar_dashboard_text(warning,"НАКОПЛЕННАЯ НАГРУЗКА" if ru else "ACCUMULATED LOAD",13,Color("#c1cee0"),true)
+	_calendar_dashboard_text(warning,"ВОССТАНОВЛЕНИЕ",18,Color("#e8f1ff"),true)
 	calendar_strain_meter=RecoveryMeter.build(self,warning,Form.ensure(career),true)
 	calendar_strain_meter.name="CalendarStrain"
 	var strain_bar := calendar_strain_meter.get_node("StrainBar") as ProgressBar
-	strain_bar.custom_minimum_size.y=12
+	strain_bar.custom_minimum_size.y=10
 	var strain_reading := calendar_strain_meter.get_node("StrainReading") as Label
 	strain_reading.add_theme_font_size_override("font_size",18)
-	var effects := _calendar_dashboard_flow(recovery)
-	_calendar_dashboard_metric(effects,"penalty","Штраф к OVR" if ru else "OVR penalty",Color("#f27c83"))
-	_calendar_dashboard_metric(effects,"floor","Минимум усталости" if ru else "Fatigue floor")
-	_calendar_dashboard_metric(effects,"state","Состояние" if ru else "Condition")
-	var daily := _calendar_dashboard_flow(root)
-	_calendar_dashboard_metric(daily,"streak","Матчи без перерыва" if ru else "Matches without break")
-	_calendar_dashboard_metric(daily,"sleep","Последний сон" if ru else "Last sleep")
-	_calendar_dashboard_metric(daily,"training","Тренировки" if ru else "Training")
-	_calendar_dashboard_metric(daily,"matches","Матчи" if ru else "Matches")
-	var actions := _calendar_dashboard_card(root,Color("#101e30"),Color("#2b405b"))
-	_calendar_dashboard_text(actions,"ДЕЙСТВИЯ" if ru else "QUICK ACTIONS",13,Color("#a5bdd9"),true)
+	_calendar_dashboard_rule(warning,Color("#534453"))
+	var effects := _calendar_dashboard_flow(warning)
+	_calendar_dashboard_metric(effects,"penalty","Штраф к OVR",Color("#f27c83"))
+	_calendar_dashboard_metric(effects,"floor","Минимум усталости")
+	var state_row := HBoxContainer.new()
+	state_row.add_theme_constant_override("separation",10)
+	warning.add_child(state_row)
+	var state_title := _calendar_dashboard_text(state_row,"Состояние",12,Color("#a3b8d2"))
+	state_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	state_title.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	calendar_dashboard["state"]=_calendar_dashboard_text(state_row,"—",17,Color("#e8f1ff"),true)
+	var advice := _calendar_dashboard_text(warning,"",12,Color("#a3b8d2"))
+	calendar_dashboard["recovery_note"]=advice
+
+	# One open daily activity strip; use alignment and a single rule as grouping.
+	var daily := VBoxContainer.new()
+	daily.add_theme_constant_override("separation",8)
+	root.add_child(daily)
+	_calendar_dashboard_text(daily,"АКТИВНОСТЬ ЗА СЕГОДНЯ",13,Color("#9ebddd"),true)
+	var numbers := _calendar_dashboard_flow(daily)
+	_calendar_dashboard_metric(numbers,"training","Тренировки",Color("#82c5ff"))
+	_calendar_dashboard_metric(numbers,"matches","Сыграно матчей")
+	_calendar_dashboard_metric(numbers,"streak","Матчи без перерыва")
+	_calendar_dashboard_metric(numbers,"sleep","Последний сон",Color("#ac9af4"))
+	_calendar_dashboard_rule(daily)
+
+	var actions := VBoxContainer.new()
+	actions.add_theme_constant_override("separation",8)
+	root.add_child(actions)
+	_calendar_dashboard_text(actions,"БЫСТРЫЕ ДЕЙСТВИЯ",13,Color("#9ebddd"),true)
 	var controls := _calendar_dashboard_flow(actions)
 	var busy := activity_busy or match_busy or planner_running
 	var rest := _calendar_dashboard_action(controls,"REST",Callable(self,"_calendar_rest"),false,"CalendarRest",busy or not Calendar.reason(career,"REST").is_empty())
@@ -6789,7 +6921,8 @@ func _refresh_calendar_dashboard(s: Dictionary, settled_date: bool = true) -> vo
 	if is_instance_valid(calendar_progress_label):
 		var caption := _t(activity_name)+"  ·  %d%%"%activity_progress if activity_busy else (_faceit_busy_status() if match_busy else _t("TIME RUNNING" if clock_running else "TIME PAUSED"))
 		if calendar_progress_label.text!=caption: calendar_progress_label.text=caption
-	_calendar_dashboard_value("energy","%d / 100"%int(s["energy"]))
+	_calendar_dashboard_value("energy",str(int(s["energy"])))
+	if settled_date: _calendar_dashboard_time_rail(int(s["minute"]))
 	if is_instance_valid(calendar_energy_bar) and calendar_energy_bar.value!=float(s["energy"]):
 		calendar_energy_bar.value=float(s["energy"])
 	var condition := Form.ensure(career)
@@ -6799,6 +6932,8 @@ func _refresh_calendar_dashboard(s: Dictionary, settled_date: bool = true) -> vo
 		var bar := calendar_dashboard.get(key+"_bar") as ProgressBar
 		if is_instance_valid(bar) and bar.value!=value: bar.value=value
 	var strain := Form.strain(condition)
+	_calendar_dashboard_value("readiness_note","Текущее самочувствие: "+_t(Calendar.fatigue_label(career)))
+	_calendar_dashboard_value("recovery_note","Отдых и сон снижают накопленную нагрузку." if strain>=15.0 else "Нагрузка остаётся низкой.")
 	_calendar_dashboard_value("penalty","−%.1f"%(strain*0.10))
 	_calendar_dashboard_value("floor","%.1f%%"%Form.minimum_fatigue(strain))
 	_calendar_dashboard_value("state",_t(Calendar.fatigue_label(career)))
@@ -6811,13 +6946,18 @@ func _refresh_calendar_dashboard(s: Dictionary, settled_date: bool = true) -> vo
 		var ink := RecoveryMeter.tint(strain)
 		if panel.get_meta("calendar_strain_tint",Color.TRANSPARENT)!=ink:
 			panel.set_meta("calendar_strain_tint",ink)
-			var skin := _calendar_dashboard_skin(Color("#142235").lerp(ink,0.13),Color("#35465d").lerp(ink,0.65),12)
+			var skin := _calendar_dashboard_skin(Color("#111e2c").lerp(ink,0.09),Color("#35465d").lerp(ink,0.65),16,9)
 			skin.border_width_left=3
 			panel.add_theme_stylebox_override("panel",skin)
 
+func _calendar_dashboard_time_rail(minute: int) -> void:
+	if not is_instance_valid(calendar_dashboard.get("root")): return
+	var bar := calendar_dashboard.get("day_bar") as ProgressBar
+	if is_instance_valid(bar) and bar.value!=float(minute): bar.value=float(minute)
+
 func _build_calendar() -> void:
 	planner_day = clampi(planner_day,int(career["day"]),Calendar.Dates.month_bounds(int(career["day"])).y)
-	_add_page_header("CAREER / CALENDAR", "Календарь карьеры" if ui_language=="ru" else "Career calendar", "Планируй занятия, следи за восстановлением и управляй игровыми днями." if ui_language=="ru" else "Plan activities, manage recovery and advance your career.")
+	_calendar_dashboard_header(page_container)
 	_section_bar("CALENDAR",[["PLAN","План дня","Day planner"],["WEEK","Месяц","Month"],["TODAY","Сегодня","Today"],["HISTORY","История","History"]],"PLAN")
 	var plan_page := _section_content("PLAN")
 	var today_page := _section_content("TODAY")
