@@ -94,14 +94,14 @@ static func inventory(c: Dictionary, owner: String) -> Array:
 		for key in s["own"]:
 			var row: Dictionary=s["own"][key]
 			var data: Dictionary=Accounts._capture(c) if key==s["active"] else row.get("data",{}).duplicate(true)
-			result.append({"slot":str(key),"uid":str(row.get("account_uid","faceit_you_"+str(key))),"name":str(row["name"]),"created":int(row.get("created",1)),"data":data,"locked":bool(row.get("locked",false))})
+			result.append({"slot":str(key),"uid":str(row.get("account_uid","faceit_you_"+str(key))),"name":str(row["name"]),"created":int(row.get("created",1)),"data":data,"locked":bool(row.get("locked",false)),"darknet_contract":bool(row.get("darknet_contract",false))})
 		return result
 	var p:=person(c,owner)
 	if p.is_empty() or p.has("retired_day"): return result
 	if not bool(p.get("faceit_no_account",false)):
-		result.append({"slot":owner,"uid":str(p.get("faceit_account_uid","faceit_primary_"+owner)),"name":str(p.get("faceit_name",p.get("name",owner))),"created":int(p.get("faceit_account_created",p.get("debut_day",1))),"data":_payload(p),"locked":bool(p.get("locked",false))})
+		result.append({"slot":owner,"uid":str(p.get("faceit_account_uid","faceit_primary_"+owner)),"name":str(p.get("faceit_name",p.get("name",owner))),"created":int(p.get("faceit_account_created",p.get("debut_day",1))),"data":_payload(p),"locked":bool(p.get("locked",false)),"darknet_contract":bool(p.get("darknet_contract",false))})
 	for row in Accounts.aliases_for(c,owner):
-		result.append({"slot":str(row["id"]),"uid":str(row.get("account_uid",row["id"])),"name":str(row["name"]),"created":int(row.get("created",1)),"data":_payload(row),"locked":bool(row.get("locked",false))})
+		result.append({"slot":str(row["id"]),"uid":str(row.get("account_uid",row["id"])),"name":str(row["name"]),"created":int(row.get("created",1)),"data":_payload(row),"locked":bool(row.get("locked",false)),"darknet_contract":bool(row.get("darknet_contract",false))})
 	return result
 
 static func find(c: Dictionary, owner: String, uid: String) -> Dictionary:
@@ -140,7 +140,7 @@ static func can_transfer(c: Dictionary,owner: String,a: Dictionary) -> bool:
 	return true
 
 static func publish(c: Dictionary, owner: String, uid: String, price: int, day: int, confirmed: bool=false) -> bool:
-	if c.get("darknet_service",{}).get("posted_uids",{}).has(uid): return false
+	if LoanLedger.posted_uid_claimed(c.get("darknet_service",{}),uid): return false
 	if owner=="you" and not c.get("darknet_service",{}).get("active",{}).is_empty(): return false
 	if uid.is_empty() or price<1 or price>MAX_PRICE or not eligible(c,owner,day) or busy(c,owner): return false
 	var a:=find(c,owner,uid)
@@ -317,7 +317,7 @@ static func _give(c: Dictionary, owner: String, a: Dictionary) -> void:
 	move_account_graph(c,a,id)
 
 static func can_purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_price: int=-1) -> bool:
-	if c.get("darknet_service",{}).get("posted_uids",{}).has(uid): return false
+	if LoanLedger.posted_uid_claimed(c.get("darknet_service",{}),uid): return false
 	var row: Dictionary=state(c)["listings"].get(uid,{})
 	if row.is_empty(): return false
 	var seller:=str(row["seller"])

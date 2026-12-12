@@ -20,7 +20,16 @@ func _initialize()->void:
 	assert(Fans.set_follow(c,"you:main","npc_0995",true,4))
 	var uid:=Trade.slot_uid(c,"npc_0994","npc_0994")
 	assert(not Trade.publish(c,"npc_0995",uid,20000,21))
+	seller["darknet_contract"]=true
+	assert(not Trade.publish(c,"npc_0994",uid,20000,21))
+	seller.erase("darknet_contract")
+	c["darknet_service"]={"posted":{"legacy":{"uid":uid}}}
+	assert(not Trade.publish(c,"npc_0994",uid,20000,21))
+	c.erase("darknet_service")
 	assert(Trade.publish(c,"npc_0994",uid,20000,21))
+	c["darknet_service"]={"posted":{"legacy":{"uid":uid}}}
+	assert(not Trade.can_purchase(c,"you",uid,21))
+	c.erase("darknet_service")
 	var lot:=Trade.public_lot(Trade.state(c)["listings"][uid])
 	var before:=JSON.stringify(c)
 	assert(not Trade.action(c,"buy",lot,20000,_reject))
@@ -37,6 +46,9 @@ func _initialize()->void:
 	assert(Trade.find(c,"you",uid)["data"]["faceit_history"][0]["kills"]==20)
 	assert(not Trade.action(c,"buy",lot,20000,_persist))
 	var bought:=Trade.find(c,"you",uid)
+	Accounts.state(c)["own"][bought["slot"]]["darknet_contract"]=true
+	assert(not Trade.publish(c,"you",uid,1000,21,true))
+	Accounts.state(c)["own"][bought["slot"]].erase("darknet_contract")
 	assert(Accounts.sign_in(c,str(bought["slot"])))
 	assert(c["elo"]==3500)
 	var key: String=Fans.key(c,"you")
@@ -66,6 +78,11 @@ func _initialize()->void:
 	assert(Trade.purchase(c,"npc_0994",uid,22))
 	assert(Trade.find(c,"you",uid).is_empty())
 	assert(Trade.find(c,"npc_0994",uid)["data"]["elo"]==3500)
+	var acquired:=Trade.find(c,"npc_0994",uid)
+	var alias: Dictionary=Accounts.state(c)["npc"][acquired["slot"]]
+	alias["darknet_contract"]=true
+	assert(not Trade.publish(c,"npc_0994",uid,1000,22))
+	alias.erase("darknet_contract")
 	assert(c["elo"]==800 and not Accounts.signed_in(c))
 	assert(not Trade.publish(c,"you",original,100,22))
 	assert(Trade.publish(c,"you",original,100,22,true))

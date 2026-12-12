@@ -34,6 +34,19 @@ static func posted_valid(s: Dictionary,id: String) -> bool:
 		if not other is Dictionary or other.get("id")==id or other.get("client")==client or other.get("uid")==uid: return false
 	return true
 
+# A missing reverse index must not free a posted account for sale. Even a
+# disputed posting remains a claim until it can be safely resolved.
+static func posted_uid_claimed(s: Variant,uid: String) -> bool:
+	if uid.is_empty(): return false
+	if not s is Dictionary: return true
+	var indexes: Variant=s.get("posted_uids",{})
+	var rows: Variant=s.get("posted",{})
+	if not indexes is Dictionary or not rows is Dictionary: return true
+	if indexes.has(uid): return true
+	for row in rows.values():
+		if row is Dictionary and row.get("uid")==uid: return true
+	return false
+
 static func reserve(s: Dictionary,wallet: Dictionary,row: Dictionary) -> bool:
 	if not row.get("id") is String or not row.get("client") is String or not row.get("uid") is String: return false
 	var id: String=row["id"]
