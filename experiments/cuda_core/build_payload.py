@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -27,9 +28,10 @@ def main():
     parser.add_argument("--cpu-payload", type=Path, required=True, help="CPU payload from the same commit")
     parser.add_argument("--output", type=Path, required=True, help="New separate payload directory")
     parser.add_argument("--project", type=Path, default=REPO)
-    parser.add_argument("--arch", default="86")
+    parser.add_argument("--arch", default="75-real;80-real;86-real;89-real;90-real;90-virtual")
     parser.add_argument("--qualified", action="store_true", help="Only after approved exact parity and performance qualification")
-    parser.add_argument("--activate-experimental", action="store_true", help="Explicit experimental active GPU default for this separate package; not a qualification result")
+    parser.add_argument("--activate-experimental", action="store_true", help="Compatibility alias; automatic device detection is now the default")
+    parser.add_argument("--default-off", action="store_true", help="Disable automatic GPU activation for this package")
     args = parser.parse_args()
     godot = str(args.godot.resolve(strict=True))
     project = args.project.resolve(strict=True)
@@ -74,6 +76,15 @@ def main():
                         f"-DCMAKE_CUDA_ARCHITECTURES={args.arch}",
                         f"-DNR_GODOT_ABI_INCLUDE_DIR={tmp}",
                         f"-DNR_CUDA_QUALIFIED={'ON' if args.qualified else 'OFF'}"], check=True)
+        compiler_files = list(build.glob("CMakeFiles/*/CMakeCUDACompiler.cmake"))
+        versions = set()
+        for config in compiler_files:
+            match = re.search(r'set\(CMAKE_CUDA_COMPILER_VERSION "([0-9]+)\.([0-9]+)(?:\.[0-9]+)?"\)', config.read_text(encoding="utf-8"))
+            if match:
+                versions.add(int(match[1])*1000 + int(match[2])*10)
+        if len(versions) != 1:
+            raise SystemExit("Cannot determine the actual CUDA compiler/driver version")
+        min_driver = versions.pop()
         subprocess.run(["cmake", "--build", str(build), "--target", "nr_round", "--config", "Release"], check=True)
         name = "nr_round.dll" if target == "Windows" else "nr_round.so"
         matches = list(build.rglob(name))
@@ -89,7 +100,8 @@ def main():
         manifest.pop(key, None)
     manifest.update(round=sha(round_data), round_cpu=sha(cpu_round), cuda_experimental=True,
                     cuda_qualified=args.qualified, cuda_arch=args.arch,
-                    cuda_default_mode="hybrid-experimental" if args.activate_experimental else "off")
+                    cuda_min_driver=min_driver,
+                    cuda_default_mode="off" if args.default_off else "auto")
     output.mkdir(parents=True, exist_ok=False)
     (output / "core.bin").write_bytes(core)
     (output / "round.bin").write_bytes(round_data)

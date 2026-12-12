@@ -3,6 +3,7 @@ extends Node
 # Only load our exact build, and never trust a previously extracted DLL blindly.
 const PAYLOAD := "res://generated/native_runtime/"
 const Cuda = preload("res://scripts/cuda_hybrid.gd")
+const CudaDevice = preload("res://scripts/cuda_device_select.gd")
 var _cuda_frame_at := 0
 var _cuda_sample_at := 0
 var _cuda_log_at := 0
@@ -28,18 +29,29 @@ func _init() -> void:
 		var class_name_: String = "NRNativeCoreV1" if id=="core" else "NRNativeRoundV1"
 		if ClassDB.class_exists(class_name_): continue
 		if id=="round" and manifest.get("cuda_experimental",false)==true:
-			# The original CPU module is included in this local experimental
-			# package. No CUDA DLL is loaded at all in ordinary CPU mode.
-			# Only the separately built opt-in package selects an active default.
-			if not OS.has_environment("NR_CUDA_MODE") and manifest.get("cuda_default_mode","")=="hybrid-experimental":
-				OS.set_environment("NR_CUDA_MODE","hybrid-experimental")
-			var requested:=OS.get_environment("NR_CUDA_MODE") in ["shadow","hybrid","hybrid-experimental"]
-			var loaded:=false
-			if requested:
-				loaded=_load_payload("round",str(manifest.get("round","")),platform)
-				if loaded and OS.get_environment("NR_CUDA_MODE")=="hybrid-experimental":
-					if not OS.has_environment("NR_ENABLE_NATIVE_DM"): OS.set_environment("NR_ENABLE_NATIVE_DM","1")
-					if not OS.has_environment("NR_CUDA_WAVES"): OS.set_environment("NR_CUDA_WAVES","1")
+			# A unified package includes both modules. Never load CUDA just
+			# because the renderer reports NVIDIA (Optimus can render on Intel).
+			var request := OS.get_environment("NR_CUDA_MODE") if OS.has_environment("NR_CUDA_MODE") else str(manifest.get("cuda_default_mode","auto"))
+			var loaded := false
+			if request in ["auto","shadow","hybrid","hybrid-experimental"] and ClassDB.class_exists(&"NRNativeCoreV1") and ClassDB.class_has_method(&"NRNativeCoreV1",&"cuda_driver_probe"):
+				var devices: Variant=ClassDB.class_call_static(&"NRNativeCoreV1",&"cuda_driver_probe")
+				var selected: Dictionary=CudaDevice.select(manifest,devices) if devices is PackedFloat64Array else {}
+				if not selected.is_empty():
+					OS.set_environment("NR_CUDA_DEVICE",str(selected["ordinal"]))
+					OS.set_environment("NR_CUDA_MODE","hybrid-experimental" if request=="auto" else request)
+					loaded=_load_payload("round",str(manifest.get("round","")),platform)
+					if loaded:
+						Cuda.initialize()
+						if Cuda.mode!=0:
+							print("CUDA AUTO: device ",selected["ordinal"]," SM ",selected["cc"]," driver ",selected["driver"]," mode ",Cuda.mode)
+						else:
+							print("CUDA AUTO: runtime unavailable, using native CPU calculations")
+						if Cuda.mode==2:
+							if not OS.has_environment("NR_ENABLE_NATIVE_DM"): OS.set_environment("NR_ENABLE_NATIVE_DM","1")
+							if not OS.has_environment("NR_CUDA_WAVES"): OS.set_environment("NR_CUDA_WAVES","1")
+			if not loaded:
+				OS.set_environment("NR_CUDA_MODE","off")
+				print("CUDA AUTO: CPU fallback (disabled, unavailable or incompatible device/driver/payload)")
 			if not loaded and not ClassDB.class_exists(&"NRNativeRoundV1"):
 				loaded=_load_payload("round",str(manifest.get("round_cpu","")),platform,"round_cpu")
 			if not loaded and not ClassDB.class_exists(&"NRNativeRoundV1"): ready=false

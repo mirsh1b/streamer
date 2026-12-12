@@ -33,6 +33,20 @@ constexpr int MIN_BATCH[2]={8,4};
 // FACEIT: seven models + mixed; DM: event tier x roster tier x ranked.
 constexpr int PROFILE_COUNT=32;
 
+int selected_device(){
+#ifdef _WIN32
+    char buffer[32]{};
+    const DWORD len=GetEnvironmentVariableA("NR_CUDA_DEVICE",buffer,DWORD(sizeof(buffer)));
+    if(!len)return 0;
+    if(len>=sizeof(buffer))return -1;
+    const char* value=buffer;
+#else
+    const char* value=std::getenv("NR_CUDA_DEVICE");
+    if(!value)return 0;
+#endif
+    char* end=nullptr;const long ordinal=std::strtol(value,&end,10);
+    return end!=value&&*end=='\0'&&ordinal>=0&&ordinal<64?int(ordinal):-1;
+}
 int configured_mode(){
 #ifdef _WIN32
     // Godot may set the process environment after its own CRT initialized.
@@ -45,6 +59,7 @@ int configured_mode(){
     const char* mode=std::getenv("NR_CUDA_MODE");
     if(!mode)return 0;
 #endif
+    if(std::strcmp(mode,"off")==0||!nr_cuda_device_compatible(selected_device()))return 0;
     if(std::strcmp(mode,"shadow")==0)return 1;
     // Explicit owner/developer opt-in, not offline qualification.
     // Exact shadow, profitability and quarantine gates remain mandatory.
@@ -287,7 +302,7 @@ class Scheduler {
     }
     void loop(){
         // Only this thread creates CUDA contexts, buffers and streams.
-        if(nr_cuda_abi_version()!=2||nr_cuda_device_count()<=0){
+        if(nr_cuda_abi_version()!=2||!nr_cuda_select_device(selected_device())){
             std::deque<JobPtr> pending;
             {
                 std::lock_guard<std::mutex> g(lock_);

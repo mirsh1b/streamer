@@ -516,6 +516,16 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
 
 }
 extern "C" int nr_cuda_device_count(){int n=0;return cudaGetDeviceCount(&n)==cudaSuccess?n:0;}
+extern "C" int nr_cuda_device_compatible(int ordinal){
+    int n=0,driver=0,runtime=0;cudaDeviceProp props{};
+    return ordinal>=0&&cudaGetDeviceCount(&n)==cudaSuccess&&ordinal<n&&
+        cudaDriverGetVersion(&driver)==cudaSuccess&&cudaRuntimeGetVersion(&runtime)==cudaSuccess&&
+        driver>=runtime&&cudaGetDeviceProperties(&props,ordinal)==cudaSuccess&&
+        props.computeMode!=cudaComputeModeProhibited&&props.major>0;
+}
+extern "C" int nr_cuda_select_device(int ordinal){
+    return nr_cuda_device_compatible(ordinal)&&cudaSetDevice(ordinal)==cudaSuccess;
+}
 extern "C" int nr_cuda_faceit_batch(const double* in,const uint64_t* states,int jobs,double* out,int* lengths,uint64_t* next){return run(true,in,nullptr,states,jobs,out,lengths,next);}
 extern "C" int nr_cuda_dm_batch(const double* in,const int* in_lengths,const uint64_t* states,int jobs,double* out,int* lengths,uint64_t* next){return run(false,in,in_lengths,states,jobs,out,lengths,next);}
 

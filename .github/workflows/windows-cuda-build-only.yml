@@ -115,11 +115,11 @@ jobs:
           # Ninja uses the explicit CUDA compiler + MSVC host environment.
           Remove-Item Env:CMAKE_GENERATOR_PLATFORM -ErrorAction SilentlyContinue
           Remove-Item Env:CMAKE_GENERATOR_TOOLSET -ErrorAction SilentlyContinue
-          python experiments/cuda_core/build_payload.py --godot $env:NR_GODOT --cpu-payload generated/native_runtime --output "$env:RUNNER_TEMP/nr-cuda-payload" --arch 86 --activate-experimental
+          python experiments/cuda_core/build_payload.py --godot $env:NR_GODOT --cpu-payload generated/native_runtime --output "$env:RUNNER_TEMP/nr-cuda-payload"
           if ($LASTEXITCODE -ne 0) { throw 'CUDA compilation failed' }
       - uses: actions/upload-artifact@v4
         with:
-          name: NextRound-CUDA-payload-sm86-${{ github.sha }}
+          name: NextRound-CUDA-payload-unified-${{ github.sha }}
           path: ${{ runner.temp }}/nr-cuda-payload/
           if-no-files-found: error
           retention-days: 7

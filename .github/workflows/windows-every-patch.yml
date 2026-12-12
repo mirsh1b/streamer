@@ -49,6 +49,9 @@ permissions:
 
 env:
   GODOT_VERSION: '4.8'
+  # Existing automated checks stay on CPU even on CUDA-equipped build hosts.
+  # This is not embedded in the exported game's runtime environment.
+  NR_CUDA_MODE: 'off'
   # Archive and template paths use 4.8; setup-godot requires full semver 4.8.0.
   GODOT_SETUP_VERSION: '4.8.0'
 
@@ -374,10 +377,15 @@ jobs:
       - name: Restore native payload cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: generated/native_runtime
-          key: nr-native-v3-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_VERSION }}-${{ hashFiles('experiments/native_core/**', 'tools/build_native_payload.py') }}
+          path: .godot/native_cpu_cache
+          key: nr-native-cpu-v4-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_VERSION }}-${{ hashFiles('experiments/native_core/**', 'tools/build_native_payload.py') }}
           restore-keys: |
-            nr-native-v3-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_VERSION }}-
+            nr-native-cpu-v4-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_VERSION }}-
+      - name: Restore optional CUDA compiler payload cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .godot/native_cuda_cache
+          key: nr-cuda-unified-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_VERSION }}-${{ hashFiles('experiments/cuda_core/**', 'experiments/native_core/**', 'scripts/match_simulator.gd', 'tools/package_native_runtime.py') }}
       - name: Restore Godot imported resources
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -427,8 +435,10 @@ jobs:
           $phase = [Diagnostics.Stopwatch]::StartNew()
           $bin = Join-Path $env:MINGW_ROOT 'ucrt64/bin'
           $env:PATH = "$bin;$env:PATH"
-          python tools/build_native_payload.py --godot $godot --platform Windows --cxx (Join-Path $bin 'g++.exe')
+          python tools/build_native_payload.py --godot $godot --platform Windows --cxx (Join-Path $bin 'g++.exe') --output .godot/native_cpu_cache
           if ($LASTEXITCODE -ne 0) { throw 'Windows native payload build failed' }
+          python tools/package_native_runtime.py --godot $godot --cpu-payload .godot/native_cpu_cache --output generated/native_runtime --cache .godot/native_cuda_cache
+          if ($LASTEXITCODE -ne 0) { throw 'Native runtime packaging failed' }
           "Native payload: $([Math]::Round($phase.Elapsed.TotalSeconds,2)) s" | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
           $phase.Restart()
 
@@ -486,6 +496,8 @@ jobs:
               f.seek(0)
               digest = hashlib.file_digest(f, "sha256").hexdigest()
           manifest = {"commit": os.environ["GITHUB_SHA"], "run": int(os.environ["GITHUB_RUN_NUMBER"]), "build_number": int(os.environ["GITHUB_RUN_NUMBER"]), "build_run_id": int(os.environ["GITHUB_RUN_ID"]), "built_at": os.environ["NR_BUILT_AT"], "channel": "patch", "standalone": True, "files": {"NextRound.exe": {"size": exe.stat().st_size, "sha256": digest}}}
+          native = json.loads(pathlib.Path("generated/native_runtime/manifest.json").read_text(encoding="utf-8"))
+          manifest["native_cuda"] = bool(native.get("cuda_experimental", False))
           (dest/"manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
           '@ | python -
           if ($LASTEXITCODE -ne 0) { throw 'EXE or build manifest validation failed' }

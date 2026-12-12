@@ -110,7 +110,7 @@ def main():
                         continue
             except (OSError, ValueError, TypeError, AttributeError):
                 pass
-            subprocess.run([args.cxx, *flags, str(source), "-o", str(binary)], check=True, timeout=120)
+            subprocess.run([args.cxx, *flags, str(source), "-o", str(binary), *(["-ldl"] if args.platform == "Linux" and name == "core" else [])], check=True, timeout=120)
             data = binary.read_bytes()
             if not is_x86_64_payload(data, args.platform):
                 raise SystemExit(f"Incorrect native target: {name}")

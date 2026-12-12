@@ -16,6 +16,9 @@ extern "C" {
  * Calls are synchronous; use a dedicated coordinator, not the UI thread.
  */
 NR_CUDA_API int nr_cuda_device_count(void);
+/* Metadata-only compatibility query; device selection belongs to the worker. */
+NR_CUDA_API int nr_cuda_device_compatible(int ordinal);
+NR_CUDA_API int nr_cuda_select_device(int ordinal);
 NR_CUDA_API int nr_cuda_abi_version(void);
 /* out: resident device buffer bytes, successful batches, H2D bytes, D2H bytes. */
 NR_CUDA_API int nr_cuda_memory_stats(uint64_t *out, int count);

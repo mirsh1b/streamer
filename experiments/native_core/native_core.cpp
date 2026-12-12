@@ -7,6 +7,7 @@
 #include <string_view>
 #include <initializer_list>
 #include "cpu_dispatch.inc"
+#include "cuda_driver_probe.inc"
 
 namespace {
 using V=GDExtensionVariantType;
@@ -424,6 +425,17 @@ void call_growth_dict(void*,GDExtensionClassInstancePtr,const GDExtensionConstVa
     }
     Value empty(F64);destroy(ret);from_type(F64)(ret,empty.ptr());
 }
+void call_cuda_probe(void*,GDExtensionClassInstancePtr,const GDExtensionConstVariantPtr*,GDExtensionInt argc,GDExtensionVariantPtr ret,GDExtensionCallError*error){
+    error->error=GDEXTENSION_CALL_OK;Value result(F64);
+    if(argc==0){
+        std::array<double,257> devices{};
+        const int n=nr_cuda_probe::enumerate(devices);
+        if(n>0&&resize(result.ptr(),n)){
+            if(auto* dest=f_write(result.ptr(),0))std::copy_n(devices.data(),n,dest);
+        }
+    }
+    destroy(ret);from_type(F64)(ret,result.ptr());
+}
 void init(void*,GDExtensionInitializationLevel level){
     if(level!=GDEXTENSION_INITIALIZATION_SCENE)return;
 #define LOAD(var,T,key) var=proc<T>(key);if(!var)return
@@ -462,6 +474,9 @@ void init(void*,GDExtensionInitializationLevel level){
     GDExtensionPropertyInfo growth_args[]={prop(DICT,attr_name),prop(DICT,caps_name),prop(F64,param_name)};
     GDExtensionClassMethodArgumentMetadata growth_meta[]={GDEXTENSION_METHOD_ARGUMENT_METADATA_NONE,GDEXTENSION_METHOD_ARGUMENT_METADATA_NONE,GDEXTENSION_METHOD_ARGUMENT_METADATA_NONE};
     mi.name=grow.ptr();mi.call_func=call_growth_dict;mi.argument_count=3;mi.arguments_info=growth_args;mi.arguments_metadata=growth_meta;
+    register_method(library,class_name.ptr(),&mi);
+    Name probe("cuda_driver_probe");
+    mi.name=probe.ptr();mi.call_func=call_cuda_probe;mi.argument_count=0;mi.arguments_info=nullptr;mi.arguments_metadata=nullptr;
     register_method(library,class_name.ptr(),&mi);dtor(STR)(hint.ptr());
 }
 void deinit(void*,GDExtensionInitializationLevel level){if(level==GDEXTENSION_INITIALIZATION_SCENE&&registered){proc<GDExtensionInterfaceClassdbUnregisterExtensionClass>("classdb_unregister_extension_class")(library,class_name.ptr());dtor(SN)(class_name.ptr());for(int i=0;i<initialized_keys;++i)destroy(attribute_keys[i].ptr());initialized_keys=0;registered=false;}}
