@@ -33,7 +33,7 @@ def main():
     replacements = (
         ("void simulate_slice(const double*p,const RoundRng&r,double*out){",
          "void simulate_slice(const double*p,const RoundRng&r,double*out,double*cache){"),
-        ("    std::array<double,MAX_N*MAX_N> cache;\\n", ""),
+        ("    std::array<double,MAX_N*MAX_N> cache;\n", ""),
         ("std::fill_n(cache.data(),n*n,-1.0);", "std::fill_n(cache,n*n,-1.0);"),
     )
     for old, new in replacements:
