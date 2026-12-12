@@ -242,7 +242,7 @@ func _score(g: Dictionary) -> int:
 	match sort.selected:
 		1: return -int(g["avg"])
 		2: return -g["players"].size()
-		3: return int(g["left"])
+		3: return int(g["left"]) if str(g.get("phase","OPEN"))=="OPEN" else 2147483647
 		_: return absi(int(g["avg"])-int(own.get("elo",0)))
 
 func _target(g: Dictionary) -> int:
@@ -266,7 +266,10 @@ func _render() -> void:
 			3: if avg<1500 or avg>=2000: continue
 			4: if avg<2000: continue
 			5: if not bool(g.get("compatible",allowed)): continue
-		if role.selected>0 and str(g.get("wanted",""))!=wanted and not g["players"].any(func(p): return str(p.get("role",""))==wanted): continue
+		if role.selected>0:
+			if _can_join(g) or (str(g.get("phase",""))=="OPEN" and int(g["players"].size())<_target(g)):
+				if str(g.get("wanted",""))!=wanted: continue
+			elif not g["players"].any(func(p): return str(p.get("role",""))==wanted): continue
 		if not term.is_empty() and not g["players"].any(func(p): return str(p["name"]).to_lower().contains(term)): continue
 		eligible+=int(allowed)
 		result.append(g)
@@ -322,6 +325,8 @@ func _card(g: Dictionary) -> void:
 	var phase:=str(g.get("phase","OPEN"))
 	var format := "Дуо" if target==2 else "Трио"
 	var state_text: String={"OPEN":"ищет участников","QUEUED":"в очереди","BREAK":"готовится к игре","FRIENDS":"возможный состав друзей"}.get(phase,"не ищет участников")
+	if phase=="OPEN" and int(g["players"].size())>=target: state_text="состав собран"
+	elif phase=="OPEN" and reason=="Набор в трио завершён.": state_text="набор завершён"
 	_label(details,format+" · "+state_text,16,INK,true)
 	_label(details,"%d из %d участников"%[g["players"].size(),target],13,MUTED)
 	_label(details,"%d ELO · средний"%int(g["avg"]),15,ORANGE,true)

@@ -66,8 +66,9 @@ static func _repair_groups(s: Dictionary,now: int) -> void:
 
 static func locked(c: Dictionary) -> Dictionary:
 	var out: Dictionary={}
+	var now:=_now(c)
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
-		if not _valid_row(row): continue
+		if not _valid_row(row) or now>=int(row.get("until",0)): continue
 		for id in row["members"]: out[str(id)]=row
 	return out
 
@@ -179,7 +180,7 @@ static func prune(c: Dictionary,entries: Dictionary,now: int) -> void:
 		if members.is_empty() or members.size()>target_size(row) or now>=int(row.get("until",0)):
 			_drop(s,str(key),now)
 			continue
-		if phase in ["OPEN","QUEUED"] and not members.all(func(id): return entries.has(id)):
+		if phase in ["OPEN","QUEUED"] and not members.all(func(id): return entries.has(id) and now<int(entries[id].get("until",0))):
 			var remaining: Array=members.filter(func(id): return entries.has(id) and now<int(entries[id].get("until",0)))
 			# One declined offer or real departure should not destroy an
 			# otherwise intact trio. The remaining two make a fresh agreement.
@@ -213,7 +214,7 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 	var aliases:=Accounts.aliases_by_owner(c)
 	for p in c.get("faceit_players",[]):
 		var id:=str(p.get("id",""))
-		if entries.has(id) and _available(c,p,day,aliases): by_id[id]=p
+		if entries.has(id) and now<int(entries[id].get("until",0)) and _available(c,p,day,aliases): by_id[id]=p
 	# Resolve the preference once per eligible account for this refresh.
 	var targets: Dictionary={}
 	for id in by_id: targets[id]=desired_size(str(id),day,minute)
@@ -232,6 +233,9 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 				_drop(s,str(key),now)
 			continue
 		if phase!="OPEN": continue
+		if not _valid_group(members.map(func(id): return by_id[id])):
+			_drop(s,str(key),now)
+			continue
 		# Repair old complete OPEN rows before recruitment; never overfill a duo.
 		if members.size()>=target_size(row):
 			row["phase"]="BREAK"
@@ -289,6 +293,9 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 				var remaining_roles := ROLES.duplicate()
 				for member in members: remaining_roles.erase(str(by_id[member].get("preferred_role","RIFLER")))
 				if not remaining_roles.is_empty(): row["role"]=remaining_roles[posmod(("%s/%d/next-role"%[key,tick]).hash(),remaining_roles.size())]
+				# Give a partial trio a bounded recruitment window; it may fall
+				# back to a real duo before the original queue entry expires.
+				row["recruit_until"]=mini(now+Decisions.recruitment_budget(str(members[0])),int(row["until"])-15)
 			s["cooldown"][best]=now+POST_COOLDOWN
 	# Small, rank-neutral supply cap: no reserved elite slots and no fake
 	# low-Elo accounts. Each advert needs one full queue tick for replies.
@@ -350,13 +357,15 @@ static func listing_rows(c: Dictionary) -> Array:
 
 # Only an open vacancy is a public advertisement, including legacy rows.
 static func public_rows(c: Dictionary) -> Array:
-	return listing_rows(c).filter(func(row): return row["phase"]=="OPEN" and row["members"].size()<target_size(row))
+	var now:=_now(c)
+	return listing_rows(c).filter(func(row): return row["phase"]=="OPEN" and row["members"].size()<target_size(row) and not (row["members"].size()==2 and target_size(row)==3 and now>=int(row.get("recruit_until",int(row["until"])-15))))
 
 static func join_target_reason(c: Dictionary,ids: Array) -> String:
 	for row in listing_rows(c):
 		if row["members"]!=ids: continue
 		if ids.size()>=target_size(row): return "Пати уже укомплектована."
 		if row["phase"]!="OPEN": return "Пати не ищет участников."
+		if ids.size()==2 and target_size(row)==3 and _now(c)>=int(row.get("recruit_until",int(row["until"])-15)): return "Набор в трио завершён."
 		return ""
 	return "NO AVAILABLE NPC PARTY"
 
@@ -392,12 +401,18 @@ static func ready_groups(c: Dictionary,pool: Array,at: int=-2147483648) -> Array
 			if _valid_group(group): out.append(group)
 	return out
 
-static func transfer(c: Dictionary,id: String,now: int) -> void:
+static func transfer(c: Dictionary,id: String,now: int,expected: Array=[]) -> void:
+	var offer:=advert(c,id)
+	var ids: Array=offer.get("members",[])
+	if ids.is_empty() or (not expected.is_empty() and ids!=expected) or not join_target_reason(c,ids).is_empty(): return
 	var s:=state(c)
+	# Remove every conflicting legacy copy, not whichever dictionary key
+	# happens to come first. Unrelated reservations must remain untouched.
 	for key in s["groups"].keys():
-		if id in s["groups"][key]["members"]:
-			_drop(s,str(key),now)
-			return
+		var row: Variant=s["groups"][key]
+		if not row is Dictionary or not row.get("members",null) is Array: continue
+		if row["members"].any(func(member): return member in ids): s["groups"].erase(key)
+	for member in ids: s["cooldown"][member]=maxi(now+30,int(s["cooldown"].get(member,0)))
 
 # Last-line offer guard shared by manual and autonomous rooms. Group marks
 # alone are insufficient: both actual IDs must be on the same recorded side.
@@ -413,7 +428,7 @@ static func invalid_members(c: Dictionary,lobby: Dictionary,at: int=-2147483648)
 		selected[Accounts.owner_id(id)]=true
 		ratings[id]=int(p.get("elo",650))
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
-		if not _valid_row(row): continue
+		if not _valid_row(row) or now>=int(row.get("until",0)): continue
 		var ids: Array=row["members"]
 		if not ids.any(func(id): return selected.has(id)): continue
 		var same_side:=ids.all(func(id): return id in ours) or ids.all(func(id): return id in theirs)
@@ -434,7 +449,7 @@ static func claim(c: Dictionary,lobby: Dictionary,at: int=-2147483648) -> void:
 	var theirs:=Parties.ids(lobby.get("theirs",[]))
 	var s:=state(c)
 	for row in s["groups"].values():
-		if not _valid_row(row) or str(row["phase"])!="QUEUED": continue
+		if not _valid_row(row) or str(row["phase"])!="QUEUED" or now<int(row.get("ready_at",0)) or now>=int(row.get("until",0)): continue
 		var ids: Array=row["members"]
 		if not ids.all(func(id): return id in ours) and not ids.all(func(id): return id in theirs): continue
 		for group in lobby.get("party_groups",[]):
@@ -547,6 +562,8 @@ static func resume_npc_duo(c: Dictionary,ids: Array,played: int,pressure: Dictio
 static func recruitment_candidates(c: Dictionary,existing: Array) -> Array:
 	var entries: Dictionary=c.get("shared_faceit_queue",{}).get("entries",{})
 	var taken:=locked(c)
+	var human: Dictionary=c.get("shared_faceit_queue",{}).get("human",{})
+	for raw in human.get("ids",[])+human.get("party",[]): taken[Accounts.owner_id(str(raw))]=true
 	var day:=int(c.get("day",1))
 	var now:=_now(c)
 	var aliases:=Accounts.aliases_by_owner(c)

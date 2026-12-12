@@ -1200,6 +1200,10 @@ static func join_party_reason(c: Dictionary, members: Array,_public_lfg: bool = 
 		low=mini(low,int(p["elo"]))
 		high=maxi(high,int(p["elo"]))
 	if not SharedQueue.LFG.compatible_elo(low,high): return "PARTY ELO GAP TOO LARGE"
+	# Reject an advertisement whose existing members no longer fit one another.
+	var people: Array=[]
+	for raw in members: people.append(Accounts.owner(c,str(raw)))
+	if not SharedQueue.LFG._valid_group(people): return "NO AVAILABLE NPC PARTY"
 	var s := social(c)
 	var original: Dictionary = s["requeue_until"]
 	var temporary := original.duplicate()
@@ -1265,6 +1269,8 @@ static func request_join_party(c: Dictionary, members: Array,public_lfg: bool = 
 # outgoing initiative is credited to the player for a captain's invite.
 static func request_npc_led_recruit(c: Dictionary,id: String,members: Array) -> String:
 	if members.size()!=1 or id in members: return "PARTY FULL"
+	var eligible: bool=SharedQueue.LFG.recruitment_candidates(c,members).any(func(row): return str(row["id"])==id)
+	if not eligible: return "PLAYER UNAVAILABLE"
 	var now:=Dialogue.minute(c)
 	if now<int(npc_party_review(c,id).get("until",0)): return "PARTY INVITATION DECLINED"
 	var s:=social(c)

@@ -7,6 +7,7 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Dialogue = preload("res://scripts/social_dialogue.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Parties = preload("res://scripts/npc_parties.gd")
+const Queue = preload("res://scripts/shared_faceit_queue.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const SPONSOR_COOLDOWN := 30
@@ -131,9 +132,10 @@ static func mix_reason(c: Dictionary,invite: Dictionary) -> String:
 	if not str(members[1]) in contacts(c,s,str(members[0])) or Moderation.banned(c,"you"):
 		return "INVITATION UNAVAILABLE"
 	var live := Rules.live_owners(c)
+	var locked:=Queue.LFG.locked(c)
 	for raw in members:
 		var id := str(raw)
-		if live.has(id) or not Rules.available(c,id,int(c["day"]),int(c.get("calendar",{}).get("minute",Rules.queue_hour(c)*60))):
+		if locked.has(Accounts.owner_id(id)) or not Rules.availability_reason(c,id).is_empty() or live.has(id) or not Rules.available(c,id,int(c["day"]),int(c.get("calendar",{}).get("minute",Rules.queue_hour(c)*60))):
 			return "PLAYER UNAVAILABLE"
 	# Validate using temporary guest permissions; preview never grants access.
 	var old: Dictionary = s["requeue_until"].duplicate(true)
@@ -156,6 +158,7 @@ static func accept_mix(c: Dictionary,invite: Dictionary) -> Array:
 		var id := str(raw)
 		if not id in s["friends"]:
 			s["requeue_until"][id] = Dialogue.minute(c)+180
+		Queue.leave(c,id,Dialogue.minute(c))
 	current["status"] = "ACCEPTED"
 	n["mix_joined"] = int(n["mix_joined"])+1
 	return members

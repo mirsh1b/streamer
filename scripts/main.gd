@@ -2144,8 +2144,9 @@ func _request_join_npc_party(id: String,_public_lfg: bool = true,expected_member
 			if social_notice=="JOINED NPC PARTY":
 				var now := _npc_party_now()
 				var target := SharedQueue.LFG.target_size(advert)
-				SharedQueue.LFG.transfer(career,id,now)
+				SharedQueue.LFG.transfer(career,id,now,members)
 				party_ids=members.duplicate()
+				PartySessions.sync_idle(career,party_ids,party_idle)
 				var leader := str(members[0])
 				var ready := now+SharedQueue.LFG.captain_delay(leader,now)
 				var inherited: Dictionary=advert.get("pressure",{}).duplicate(true)
@@ -2315,8 +2316,9 @@ func _npc_party_after_match(result: Dictionary) -> void:
 	for id in party_ids.duplicate():
 		if not id in survivors:
 			party_ids.erase(id)
-			social["requeue_until"].erase(id)
+			PartySessions.clear_departed(career,[id])
 	party_ids=survivors.duplicate()
+	PartySessions.sync_idle(career,party_ids,party_idle,true)
 	npc_party_host["members"]=survivors.duplicate()
 	npc_party_host["leader"]=str(survivors[0])
 	leader=str(survivors[0])
@@ -2367,6 +2369,7 @@ func _npc_party_recruit(now: int) -> bool:
 			break
 		SharedQueue.leave(career,id,now)
 		party_ids.append(id)
+		PartySessions.sync_idle(career,party_ids,party_idle)
 		npc_party_host["members"]=party_ids.duplicate()
 		npc_party_host.erase("recruit_until")
 		_npc_party_schedule(now+SharedQueue.LFG.captain_delay(str(npc_party_host["leader"]),now))
@@ -5245,6 +5248,7 @@ func _mail_action(action: String,id: int) -> void:
 						var members := CareerNetwork.accept_mix(career,active)
 						if not members.is_empty():
 							party_ids=members
+							PartySessions.sync_idle(career,party_ids,party_idle)
 							ok=true
 							joined_mix=true
 					elif action=="decline":
