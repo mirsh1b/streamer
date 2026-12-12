@@ -27,11 +27,48 @@ static func gap(elo: int) -> int:
 static func compatible_elo(a: int,b: int) -> bool:
 	return Parties.rating_compatible(a,b)
 
+# Old or interrupted saves may contain duplicate agreements. Keep the
+# already-playing group first, then the most advanced valid reservation.
+static func _valid_row(row: Variant) -> bool:
+	if not row is Dictionary or not row.get("members",null) is Array: return false
+	if not str(row.get("phase","")) in ["OPEN","BREAK","QUEUED","PLAYING"]: return false
+	var members: Array=row["members"]
+	if members.is_empty() or members.size()>target_size(row): return false
+	if row["phase"] in ["QUEUED","PLAYING"] and members.size()!=target_size(row): return false
+	var owners: Dictionary={}
+	for raw in members:
+		if not raw is String: return false
+		var id:=str(raw)
+		if id.is_empty() or id=="you" or Accounts.owner_id(id)!=id or owners.has(id): return false
+		owners[id]=true
+	return true
+
+static func _repair_groups(s: Dictionary,now: int) -> void:
+	var groups: Dictionary=s["groups"]
+	var occupied: Dictionary={}
+	var keys:=groups.keys()
+	keys.sort()
+	for key in keys:
+		if not _valid_row(groups[key]): groups.erase(key)
+	for phase in ["PLAYING","QUEUED","BREAK","OPEN"]:
+		for key in keys:
+			if not groups.has(key): continue
+			var row: Dictionary=groups[key]
+			if row["phase"]!=phase: continue
+			if now>=int(row.get("until",0)):
+				_drop(s,str(key),now)
+				continue
+			if row["members"].any(func(id): return occupied.has(id)):
+				# Do not impose cooldown on the valid surviving reservation.
+				groups.erase(key)
+				continue
+			for id in row["members"]: occupied[id]=true
+
 static func locked(c: Dictionary) -> Dictionary:
 	var out: Dictionary={}
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
-		if not row is Dictionary or str(row.get("phase",""))=="PLAYING": continue
-		for id in row.get("members",[]): out[str(id)]=row
+		if not _valid_row(row): continue
+		for id in row["members"]: out[str(id)]=row
 	return out
 
 # A preparation is not a solo search. The normal arrival pass must not
@@ -39,7 +76,7 @@ static func locked(c: Dictionary) -> Dictionary:
 static func preparing(c: Dictionary,now: int) -> Dictionary:
 	var out: Dictionary={}
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
-		if not row is Dictionary or row.get("phase","")!="BREAK" or now>=int(row.get("until",0)): continue
+		if not _valid_row(row) or row.get("phase","")!="BREAK" or now>=int(row.get("until",0)): continue
 		for id in row.get("members",[]): out[str(id)]=true
 	return out
 
@@ -51,7 +88,7 @@ static func ready_continuations(c: Dictionary,day: int,minute: int,busy: Diction
 	var seen: Dictionary={}
 	var aliases:=Accounts.aliases_by_owner(c)
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
-		if not row is Dictionary or row.get("phase","")!="BREAK" or now<int(row.get("ready_at",0)) or now>=int(row.get("until",0)): continue
+		if not _valid_row(row) or row.get("phase","")!="BREAK" or now<int(row.get("ready_at",0)) or now>=int(row.get("until",0)): continue
 		var ids: Array=row.get("members",[])
 		if ids.size()<2 or ids.size()>target_size(row): continue
 		var people: Array=[]
@@ -68,6 +105,22 @@ static func ready_continuations(c: Dictionary,day: int,minute: int,busy: Diction
 		seen.merge(owners)
 		ready.append(ids.duplicate())
 	return ready
+
+# Promote only the exact agreement admitted by SharedQueue. The queue
+# writes all member timestamps in the same synchronous transaction.
+static func activate_continuation(c: Dictionary,ids: Array,now: int,deadline: int) -> bool:
+	for row in state(c)["groups"].values():
+		if not _valid_row(row) or row["phase"]!="BREAK" or row["members"]!=ids: continue
+		if now<int(row.get("ready_at",0)) or now>=int(row.get("until",0)): return false
+		row["phase"]="QUEUED" if ids.size()==target_size(row) else "OPEN"
+		row["posted"]=now
+		row["ready_at"]=now
+		row["until"]=deadline
+		row.erase("recruit_until")
+		if ids.size()==2 and target_size(row)==3:
+			row["recruit_until"]=mini(now+Decisions.recruitment_budget(str(ids[0])),deadline-15)
+		return true
+	return false
 
 static func _roll(key: String) -> float:
 	return float(posmod(key.hash(),10000))/10000.0
@@ -118,6 +171,7 @@ static func _drop(s: Dictionary,key: String,now: int) -> void:
 # Fast same-tick cleanup only. A timeout is a real departure, not a match.
 static func prune(c: Dictionary,entries: Dictionary,now: int) -> void:
 	var s:=state(c)
+	_repair_groups(s,now)
 	for key in s["groups"].keys():
 		var row: Dictionary=s["groups"][key]
 		var members: Array=row.get("members",[])
@@ -169,20 +223,7 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 		var row: Dictionary=s["groups"][key]
 		var members: Array=row["members"]
 		var phase:=str(row["phase"])
-		if phase=="PLAYING": continue
-		if phase=="BREAK":
-			if now>=int(row.get("ready_at",0)) and members.all(func(id): return by_id.has(id)):
-				if _valid_group(members.map(func(id): return by_id[id])):
-					row["phase"]="QUEUED" if members.size()==target_size(row) else "OPEN"
-					row["posted"]=now
-					row["ready_at"]=now
-					var deadline := now+90
-					for id in members: deadline=mini(deadline,int(entries[id]["until"]))
-					row["until"]=deadline
-					if members.size()==2 and target_size(row)==3:
-						row["recruit_until"]=mini(now+Decisions.recruitment_budget(str(members[0])),deadline-15)
-				else: _drop(s,str(key),now)
-			continue
+		if phase in ["PLAYING","BREAK"]: continue
 		if not members.all(func(id): return by_id.has(id)):
 			_drop(s,str(key),now)
 			continue
@@ -281,8 +322,10 @@ static func public_rows(c: Dictionary) -> Array:
 	var entries: Dictionary=c.get("shared_faceit_queue",{}).get("entries",{})
 	var now:=(int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
 	var out: Array=[]
+	var reserved: Array=c.get("shared_faceit_queue",{}).get("human",{}).get("ids",[])
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
-		if not row is Dictionary or str(row.get("phase","")) not in ["OPEN","QUEUED"] or now>=int(row.get("until",0)): continue
+		if not _valid_row(row) or str(row.get("phase","")) not in ["OPEN","QUEUED"] or now>=int(row.get("until",0)): continue
+		if row["members"].any(func(id): return id in reserved): continue
 		if row.has("target") and row["members"].size()>=target_size(row): continue
 		var members: Array=row.get("members",[])
 		if not members.is_empty() and members.all(func(id): return entries.has(id) and now<int(entries[id].get("until",0))): out.append(row.duplicate(true))
@@ -311,14 +354,15 @@ static func members(c: Dictionary,id: String) -> Array:
 static func _now(c: Dictionary) -> int:
 	return (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
 
-static func ready_groups(c: Dictionary,pool: Array) -> Array:
+static func ready_groups(c: Dictionary,pool: Array,at: int=-2147483648) -> Array:
+	var now:=_now(c) if at==-2147483648 else at
 	var by_id: Dictionary={}
 	var indexed := false
 	var out: Array=[]
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
-		if str(row.get("phase",""))!="QUEUED": continue
+		if not _valid_row(row) or str(row.get("phase",""))!="QUEUED": continue
 		var ids: Array=row["members"]
-		if ids.size()!=target_size(row) or int(row.get("ready_at",0))>_now(c): continue
+		if ids.size()!=target_size(row) or int(row.get("ready_at",0))>now or now>=int(row.get("until",0)): continue
 		# Most pools have no complete LFG reservation. Index only on demand,
 		# preserving the original last-row rule and group iteration order.
 		if not indexed:
@@ -338,7 +382,8 @@ static func transfer(c: Dictionary,id: String,now: int) -> void:
 
 # Last-line offer guard shared by manual and autonomous rooms. Group marks
 # alone are insufficient: both actual IDs must be on the same recorded side.
-static func invalid_members(c: Dictionary,lobby: Dictionary) -> Array:
+static func invalid_members(c: Dictionary,lobby: Dictionary,at: int=-2147483648) -> Array:
+	var now:=_now(c) if at==-2147483648 else at
 	var invalid: Array=[]
 	var ours:=Parties.ids(lobby.get("ours",[]))
 	var theirs:=Parties.ids(lobby.get("theirs",[]))
@@ -349,40 +394,47 @@ static func invalid_members(c: Dictionary,lobby: Dictionary) -> Array:
 		selected[Accounts.owner_id(id)]=true
 		ratings[id]=int(p.get("elo",650))
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
-		var ids: Array=row.get("members",[])
+		if not _valid_row(row): continue
+		var ids: Array=row["members"]
 		if not ids.any(func(id): return selected.has(id)): continue
-		if str(row.get("phase",""))=="PLAYING": continue
 		var same_side:=ids.all(func(id): return id in ours) or ids.all(func(id): return id in theirs)
-		var marked: bool=lobby.get("party_groups",[]).any(func(group): return ids.all(func(id): return id in group))
+		var marked: bool=lobby.get("party_groups",[]).any(func(group): return group is Array and group.size()==ids.size() and ids.all(func(id): return id in group))
 		var rating_ok: bool=ids.size()==target_size(row) and ids.all(func(id): return ratings.has(id))
 		if rating_ok:
 			for a in ids:
 				for b in ids:
 					if not compatible_elo(int(ratings[a]),int(ratings[b])): rating_ok=false
-		if row.get("phase","")!="QUEUED" or int(row.get("ready_at",0))>_now(c) or not same_side or not marked or not rating_ok:
+		if row.get("phase","")!="QUEUED" or int(row.get("ready_at",0))>now or now>=int(row.get("until",0)) or not same_side or not marked or not rating_ok:
 			for id in ours+theirs:
 				if Accounts.owner_id(str(id)) in ids: invalid.append(id)
 	return invalid
 
-static func claim(c: Dictionary,lobby: Dictionary) -> void:
+static func claim(c: Dictionary,lobby: Dictionary,at: int=-2147483648) -> void:
+	var now:=_now(c) if at==-2147483648 else at
+	var ours:=Parties.ids(lobby.get("ours",[]))
+	var theirs:=Parties.ids(lobby.get("theirs",[]))
 	var s:=state(c)
 	for row in s["groups"].values():
-		if str(row["phase"])!="QUEUED": continue
+		if not _valid_row(row) or str(row["phase"])!="QUEUED": continue
+		var ids: Array=row["members"]
+		if not ids.all(func(id): return id in ours) and not ids.all(func(id): return id in theirs): continue
 		for group in lobby.get("party_groups",[]):
-			if row["members"].all(func(id): return id in group):
+			if group is Array and group.size()==ids.size() and ids.all(func(id): return id in group):
 				row["phase"]="PLAYING"
-				row["until"]=int(c.get("day",1)-1)*1440+int(c.get("calendar",{}).get("minute",0))+360
+				row["until"]=now+360
 				break
 
-static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary,board: Array=[]) -> void:
+static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary,board: Array=[],at: int=-2147483648) -> void:
 	var s:=state(c)
-	var now:=(int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
+	var now:=_now(c) if at==-2147483648 else at
 	var ours:=Parties.ids(lobby.get("ours",[]))
+	var theirs:=Parties.ids(lobby.get("theirs",[]))
 	for key in s["groups"].keys():
 		var row: Dictionary=s["groups"][key]
-		if str(row["phase"])!="PLAYING": continue
+		if not _valid_row(row) or str(row["phase"])!="PLAYING": continue
 		var ids: Array=row["members"]
-		if not lobby.get("party_groups",[]).any(func(group): return ids.all(func(id): return id in group)): continue
+		if not ids.all(func(id): return id in ours) and not ids.all(func(id): return id in theirs): continue
+		if not lobby.get("party_groups",[]).any(func(group): return group is Array and group.size()==ids.size() and ids.all(func(id): return id in group)): continue
 		row["matches"]=int(row.get("matches",0))+1
 		var victory: bool = won == (ids[0] in ours)
 		var leader := str(ids[0])

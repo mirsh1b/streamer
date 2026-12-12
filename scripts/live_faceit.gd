@@ -426,7 +426,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			registered=[]
 			explicit_groups=[]
 		else:
-			Queue.consume(career,invitation)
+			Queue.consume(career,invitation,absolute)
 		for person in selected:
 			var owner := Accounts.owner_id(str(person["id"]))
 			busy[owner]=true

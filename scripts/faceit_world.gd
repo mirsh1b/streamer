@@ -860,7 +860,7 @@ static func ranked_anchors(career: Dictionary, candidates: Array, duo_loans: Arr
 	var paid_owners: Dictionary = {}
 	for group in paid_pairs:
 		for p in group: paid_owners[Accounts.owner_id(str(p["id"]))]=true
-	for group in LFG.ready_groups(career,candidates):
+	for group in LFG.ready_groups(career,candidates,now):
 		if group.any(func(p):
 			var owner := Accounts.owner_id(str(p["id"]))
 			return paid_owners.has(owner) or explicit_owners.has(owner)): continue
@@ -933,7 +933,7 @@ static func assemble_ranked(career: Dictionary, fixed: Array, pool: Array, picke
 	# Registered LFG duos are indivisible. Other NPC friend groups retain
 	# their existing selection logic. Never silently fill with half a duo.
 	var locked:=LFG.locked(career) if queued_only else {}
-	var registered:=LFG.ready_groups(career,pool) if queued_only else []
+	var registered:=LFG.ready_groups(career,pool,Queue.stamp(day,minute)) if queued_only else []
 	var explicit_owners := explicit_ranked_owners(explicit_groups)
 	registered=registered.filter(func(group):
 		return not group.any(func(person): return explicit_owners.has(Accounts.owner_id(str(person["id"])))))
@@ -1207,7 +1207,7 @@ static func ranked_pack_registered(career: Dictionary, fixed: Array, pool: Array
 		if group.size()>1:
 			for person in group: locked[Accounts.owner_id(str(person["id"]))]=true
 	var explicit_owners := explicit_ranked_owners(explicit_groups)
-	var lfg_groups := LFG.ready_groups(career,pool).filter(func(group):
+	var lfg_groups := LFG.ready_groups(career,pool,now).filter(func(group):
 		return not group.any(func(person): return explicit_owners.has(Accounts.owner_id(str(person["id"])))))
 	var groups: Array=[]
 	var assigned: Dictionary={}
@@ -1900,7 +1900,7 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 			anchors=ranked_anchors(career,players,duo_loans,now)
 			cursor=0
 			continue
-		Queue.consume(career,queue_lobby)
+		Queue.consume(career,queue_lobby,now)
 		var selected: Dictionary = {}
 		for p in group: selected[Accounts.owner_id(str(p["id"]))]=true
 		players=players.filter(func(p): return not selected.has(Accounts.owner_id(str(p["id"]))))
@@ -2143,7 +2143,7 @@ static func live_ids(career: Dictionary) -> Array:
 	return ids
 
 
-static func _record_party_social(career: Dictionary, lobby: Dictionary, won: bool, rng: RandomNumberGenerator, by_id: Dictionary, board: Array=[]) -> void:
+static func _record_party_social(career: Dictionary, lobby: Dictionary, won: bool, rng: RandomNumberGenerator, by_id: Dictionary, board: Array=[],at: int=-2147483648) -> void:
 	# The settlement already indexed the active roster. Reuse it for both
 	# social passes, including aliases resolved to their owner.
 	var teams := [[],[]]
@@ -2155,7 +2155,7 @@ static func _record_party_social(career: Dictionary, lobby: Dictionary, won: boo
 	if not teams[0].is_empty() and not teams[1].is_empty():
 		Life.social_match(teams[0],teams[1],won,rng,career)
 	Life.party_match(career,lobby,won,rng,by_id)
-	LFG.finish(career,lobby,won,by_id,board)
+	LFG.finish(career,lobby,won,by_id,board,at)
 
 static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1, roster_index: Dictionary = {},started_at: int=Activity.LifeTime.NONE) -> bool:
 	var day := int(career["day"]) if end_day < 0 else end_day
@@ -2235,7 +2235,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	social_rng.seed = int(result.get("seed",day*739391))
 	Chemistry.record(career,result,day)
 	RankedContacts.record(career,result,day)
-	_record_party_social(career,result.get("lobby",{}),bool(result["won"]),social_rng,by_id,result.get("scoreboard",[]))
+	_record_party_social(career,result.get("lobby",{}),bool(result["won"]),social_rng,by_id,result.get("scoreboard",[]),Queue.stamp(day,minute))
 	Moderation.observe_result(career, result, false, day)
 	LinkChannels.observe(career,str(match_id),result,by_id,day,minute)
 	return true

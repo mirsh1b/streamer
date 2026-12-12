@@ -877,11 +877,13 @@ static func send_message(c: Dictionary,id: String,value: String,party: Array = [
 	return sent
 
 static func party_accept_reason(c: Dictionary, id: String) -> String:
+	if SharedQueue.LFG.locked(c).has(Accounts.owner_id(id)): return "Игрок уже договорился играть в другой пати."
 	if Dialogue.minute(c)<int(npc_party_review(c,id).get("until",0)): return "Этот игрок пока не хочет снова играть с тобой."
 	var reason := party_reason(c,id,true)
 	return availability_reason(c,id) if reason.is_empty() else reason
 
-static func party_invite_reason(c: Dictionary, id: String) -> String:
+static func party_invite_reason(c: Dictionary, id: String,allow_group_join: bool=false) -> String:
+	if not allow_group_join and SharedQueue.LFG.locked(c).has(Accounts.owner_id(id)): return "Игрок уже договорился играть в другой пати."
 	if Dialogue.minute(c)<int(npc_party_review(c,id).get("until",0)): return "Этот игрок пока не хочет снова играть с тобой."
 	var reason := party_reason(c,id)
 	if not reason.is_empty():
@@ -1015,7 +1017,7 @@ static func _party_acceptance_chance(c: Dictionary,id: String,cold: bool,public_
 
 # NPC consent is independent of chat cooldown and cannot be rerolled by reopening the UI.
 static func request_party(c: Dictionary, id: String, online: bool, busy: bool, emit_message: bool = true, cold: bool = false, record_initiative: bool = true, public_lfg: bool = false, party_members: Array = []) -> String:
-	var reason := party_invite_reason(c,id)
+	var reason := party_invite_reason(c,id,public_lfg and id in party_members and SharedQueue.LFG.members(c,id)==party_members)
 	if not reason.is_empty():
 		return reason
 	var s := social(c)
@@ -1102,7 +1104,7 @@ static func join_party_reason(c: Dictionary, members: Array,public_lfg: bool = f
 	var reason := validate_party(c,members)
 	if reason.is_empty():
 		for raw in members:
-			reason=party_invite_reason(c,str(raw))
+			reason=party_invite_reason(c,str(raw),public_lfg)
 			if not reason.is_empty():
 				break
 	s["requeue_until"]=original

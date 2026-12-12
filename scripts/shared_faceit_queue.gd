@@ -147,6 +147,17 @@ static func _leave_owner(s: Dictionary, owner: String, now: int, cooldown: int =
 		if not s.get("cooldown",{}) is Dictionary: s["cooldown"]={}
 		s["cooldown"][owner] = now+cooldown
 
+static func _admit_ready_parties(c: Dictionary,s: Dictionary,busy: Dictionary,day: int,minute: int) -> void:
+	var now:=stamp(day,minute)
+	var entries: Dictionary=s["entries"]
+	LFG.prune(c,entries,now)
+	for ids in LFG.ready_continuations(c,day,minute,busy,s["cooldown"]):
+		if not LFG.activate_continuation(c,ids,now,now+MAX_WAIT_MINUTES): continue
+		for raw in ids:
+			var id:=Accounts.owner_id(str(raw))
+			if not entries.has(id): s["joined"]=int(s["joined"])+1
+			entries[id]={"since":now,"until":now+MAX_WAIT_MINUTES}
+
 static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], excluded: Array = [], tree: SceneTree = null, profile: Dictionary = {}) -> void:
 	var published := state(c)
 	# Keep readers on the last complete queue during a cooperative refresh.
@@ -180,6 +191,8 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	# Immediate exclusion even between arrival ticks. Pending invitations
 	# remain queued until claimed; in ordinary play the clock is paused.
 	var human: Dictionary = s["human"]
+	if human.get("phase","")=="SEARCHING":
+		for id in human.get("party",[]): busy[Accounts.owner_id(str(id))]=true
 	var pending: Array = reservations if human.get("phase","")=="OFFER" else []
 	var preparing := LFG.preparing(c,now)
 	for group in [busy,preparing]:
@@ -199,7 +212,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 			var person := Accounts.owner(c,str(id))
 			if Moderation.banned(c,str(id),day) or not Activity.can_play(c,person,day,minute):
 				_leave_owner(s,str(id),now)
-		LFG.prune(c,entries,now)
+		_admit_ready_parties(c,s,busy,day,minute)
 		return
 	if int(s["tick"])>tick:
 		entries.clear()
@@ -280,13 +293,8 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	# Joint intentions enter the same registry, with the ordinary search
 	# deadline. Run only after the cooperative snapshot is committed.
 	var committed := state(c)
-	var live_entries: Dictionary=committed["entries"]
-	for ids in LFG.ready_continuations(c,day,minute,busy,committed["cooldown"]):
-		for raw in ids:
-			var id:=Accounts.owner_id(str(raw))
-			if not live_entries.has(id): committed["joined"]=int(committed["joined"])+1
-			live_entries[id]={"since":now,"until":now+MAX_WAIT_MINUTES}
-	LFG.refresh(c,live_entries,day,minute,tick)
+	_admit_ready_parties(c,committed,busy,day,minute)
+	LFG.refresh(c,committed["entries"],day,minute,tick)
 	# Only publish observations for the queue refresh that actually committed.
 	for id in observations:
 		DarknetWork.observe(contracts[id],str(id),tick,str(observations[id]))
@@ -295,7 +303,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 # cannot reroll the same offer. Human-party members already agreed to queue.
 static func invite(c: Dictionary, lobby: Dictionary, day: int, minute: int, require_queue: bool = true, entry_view: Variant = null) -> Array:
 	if require_queue:
-		var invalid:=LFG.invalid_members(c,lobby)
+		var invalid:=LFG.invalid_members(c,lobby,stamp(day,minute))
 		if not invalid.is_empty(): return invalid
 	var s := state(c)
 	var now := stamp(day,minute)
@@ -324,8 +332,8 @@ static func invite(c: Dictionary, lobby: Dictionary, day: int, minute: int, requ
 	if not rejected.is_empty(): LFG.prune(c,s["entries"],now)
 	return rejected
 
-static func consume(c: Dictionary, lobby: Dictionary) -> void:
-	LFG.claim(c,lobby)
+static func consume(c: Dictionary, lobby: Dictionary,at: int=-2147483648) -> void:
+	LFG.claim(c,lobby,at)
 	var s := state(c)
 	for person in lobby.get("ours",[])+lobby.get("theirs",[]):
 		var id := Accounts.owner_id(str(person.get("id","")))
