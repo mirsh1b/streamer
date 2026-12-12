@@ -166,6 +166,8 @@ func _collect(retry: bool = true) -> Array:
 func run(jobs: Array, parallel: bool = true, detailed: bool = false) -> Array:
 	if jobs.is_empty() or not _prepare(jobs,detailed):
 		return []
+	if parallel and not collect_worker_metrics and _job_count>=8 and Scheduler.generation_coordinator():
+		_wave_results=CudaWaves.run_sync(_jobs,_workers())
 	if parallel and _workers()>1 and jobs.size()>1:
 		Scheduler.run_sync(Callable(self,"_execute"),_job_count,_workers(),Scheduler.world_priority(),"Full NPC match simulation")
 	else:

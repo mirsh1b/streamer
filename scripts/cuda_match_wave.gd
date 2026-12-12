@@ -17,78 +17,136 @@ static func available_script() -> Script:
 	var engine:=load(WAVE) as Script
 	return engine if engine!=null and engine.can_instantiate() else null
 
+# One session owns all private engines in a wave. Both drivers reuse these
+# stages; the generation driver runs on its registered non-UI coordinator.
+class WaveSession:
+	var engine: Script
+	var jobs: Array
+	var offset: int
+	var count: int
+	var lock:=Mutex.new()
+	var sims: Array=[]
+	var active: Array[int]=[]
+	var prepared: Array=[]
+	var candidates: Array=[]
+	var packets: Array=[]
+	var slots: Array[int]=[]
+	var completed: Array=[]
+	var observations: Array=[]
+
+	func _init(script: Script,source_jobs: Array,start: int,size: int) -> void:
+		engine=script
+		jobs=source_jobs
+		offset=start
+		count=size
+		sims.resize(count)
+
+	func init_job(i: int) -> void:
+		var item: Dictionary=jobs[offset+i]
+		var sim=engine.new()
+		sim.start_match({},str(item["map"]),int(item["seed"]),item["lobby"])
+		if not Cuda.npc_only(sim.result.get("scoreboard",[])): return
+		lock.lock()
+		sims[i]=sim
+		lock.unlock()
+
+	func begin_round() -> bool:
+		active.clear()
+		for i in range(count):
+			if sims[i]!=null and not sims[i].finished: active.append(i)
+		if active.is_empty(): return false
+		prepared=[]
+		prepared.resize(active.size())
+		candidates=[]
+		candidates.resize(active.size())
+		packets.clear()
+		slots.clear()
+		completed=[]
+		completed.resize(active.size())
+		observations.clear()
+		return true
+
+	func prepare_job(i: int) -> void:
+		var data: Dictionary=sims[active[i]].prepare_cuda_round()
+		lock.lock()
+		prepared[i]=data
+		lock.unlock()
+
+	func gather() -> void:
+		for i in range(active.size()):
+			candidates[i]={}
+			if not prepared[i] is Dictionary or prepared[i].is_empty():
+				sims[active[i]]=null
+				continue
+			var input: PackedFloat64Array=prepared[i]["input"]
+			if input.size()==934:
+				packets.append(prepared[i])
+				slots.append(i)
+
+	func dispatch(_i: int=0) -> void:
+		if Cuda.mode!=2 or packets.is_empty(): return
+		var returned:=Cuda.offer_wave(Cuda.FACEIT,packets)
+		if returned.size()==slots.size():
+			for i in range(slots.size()): candidates[slots[i]]=returned[i]
+
+	func finish_job(i: int) -> void:
+		var sim=sims[active[i]]
+		if sim==null: return
+		var output: Dictionary=sim.complete_cuda_round(candidates[i])
+		lock.lock()
+		completed[i]=output
+		lock.unlock()
+
+	func collect() -> void:
+		for i in range(active.size()):
+			if not completed[i] is Dictionary or completed[i].is_empty():
+				sims[active[i]]=null
+				continue
+			var observation: Dictionary=completed[i].get("observation",{})
+			if not observation.is_empty(): observations.append(observation)
+
+	func observe(_i: int=0) -> void:
+		if not observations.is_empty(): Cuda.observe_wave(Cuda.FACEIT,observations)
+
+	func publish(results: Array) -> void:
+		for i in range(count):
+			if sims[i]!=null and sims[i].finished: results[offset+i]=sims[i].result
+
 static func run(jobs: Array,workers: int,tree: SceneTree) -> Array:
 	var engine:=available_script()
 	if engine==null or tree==null or OS.get_thread_caller_id()!=OS.get_main_thread_id(): return []
 	var results: Array=[]
 	results.resize(jobs.size())
-	var lock:=Mutex.new()
 	for offset in range(0,jobs.size(),MAX_WAVE):
-		var count:=mini(MAX_WAVE,jobs.size()-offset)
-		var sims: Array=[]
-		sims.resize(count)
-		var init_job:=func(i: int):
-			var item: Dictionary=jobs[offset+i]
-			var sim=engine.new()
-			sim.start_match({},str(item["map"]),int(item["seed"]),item["lobby"])
-			if not Cuda.npc_only(sim.result.get("scoreboard",[])): return
-			lock.lock()
-			sims[i]=sim
-			lock.unlock()
-		await Scheduler.run_cooperative(init_job,count,workers,tree,Scheduler.WORLD,"CUDA match initialization")
-		while true:
-			var active: Array[int]=[]
-			for i in range(count):
-				if sims[i]!=null and not sims[i].finished: active.append(i)
-			if active.is_empty(): break
-			var prepared: Array=[]
-			prepared.resize(active.size())
-			var prep_job:=func(i: int):
-				var data: Dictionary=sims[active[i]].prepare_cuda_round()
-				lock.lock()
-				prepared[i]=data
-				lock.unlock()
-			await Scheduler.run_cooperative(prep_job,active.size(),workers,tree,Scheduler.WORLD,"CUDA round preparation")
-			var packets: Array=[]
-			var slots: Array[int]=[]
-			var candidates: Array=[]
-			candidates.resize(active.size())
-			for i in range(active.size()):
-				candidates[i]={}
-				if not prepared[i] is Dictionary or prepared[i].is_empty():
-					sims[active[i]]=null
-					continue
-				var input: PackedFloat64Array=prepared[i]["input"]
-				if input.size()==934:
-					packets.append(prepared[i])
-					slots.append(i)
-			if Cuda.mode==2 and not packets.is_empty():
-				var box: Array=[[]]
-				var dispatch:=func(_i: int): box[0]=Cuda.offer_wave(Cuda.FACEIT,packets)
-				await Scheduler.run_cooperative(dispatch,1,1,tree,Scheduler.WORLD,"CUDA combat wave")
-				var returned: Array=box[0]
-				if returned.size()==slots.size():
-					for i in range(slots.size()): candidates[slots[i]]=returned[i]
-			var completed: Array=[]
-			completed.resize(active.size())
-			var finish_job:=func(i: int):
-				var sim=sims[active[i]]
-				if sim==null: return
-				var output: Dictionary=sim.complete_cuda_round(candidates[i])
-				lock.lock()
-				completed[i]=output
-				lock.unlock()
-			await Scheduler.run_cooperative(finish_job,active.size(),workers,tree,Scheduler.WORLD,"CUDA round settlement")
-			var observations: Array=[]
-			for i in range(active.size()):
-				if not completed[i] is Dictionary or completed[i].is_empty():
-					sims[active[i]]=null
-					continue
-				var observation: Dictionary=completed[i].get("observation",{})
-				if not observation.is_empty(): observations.append(observation)
-			if not observations.is_empty():
-				var observe:=func(_i: int): Cuda.observe_wave(Cuda.FACEIT,observations)
-				await Scheduler.run_cooperative(observe,1,1,tree,Scheduler.WORLD,"CUDA reference wave")
-		for i in range(count):
-			if sims[i]!=null and sims[i].finished: results[offset+i]=sims[i].result
+		var wave:=WaveSession.new(engine,jobs,offset,mini(MAX_WAVE,jobs.size()-offset))
+		await Scheduler.run_cooperative(wave.init_job,wave.count,workers,tree,Scheduler.WORLD,"CUDA match initialization")
+		while wave.begin_round():
+			await Scheduler.run_cooperative(wave.prepare_job,wave.active.size(),workers,tree,Scheduler.WORLD,"CUDA round preparation")
+			wave.gather()
+			if Cuda.mode==2 and not wave.packets.is_empty():
+				await Scheduler.run_cooperative(wave.dispatch,1,1,tree,Scheduler.WORLD,"CUDA combat wave")
+			await Scheduler.run_cooperative(wave.finish_job,wave.active.size(),workers,tree,Scheduler.WORLD,"CUDA round settlement")
+			wave.collect()
+			if not wave.observations.is_empty():
+				await Scheduler.run_cooperative(wave.observe,1,1,tree,Scheduler.WORLD,"CUDA reference wave")
+		wave.publish(results)
+	return results
+
+static func run_sync(jobs: Array,workers: int) -> Array:
+	if OS.get_thread_caller_id()==OS.get_main_thread_id() or not Scheduler.can_dispatch() or not Scheduler.generation_coordinator(): return []
+	var engine:=available_script()
+	if engine==null: return []
+	var results: Array=[]
+	results.resize(jobs.size())
+	for offset in range(0,jobs.size(),MAX_WAVE):
+		var wave:=WaveSession.new(engine,jobs,offset,mini(MAX_WAVE,jobs.size()-offset))
+		Scheduler.run_sync(wave.init_job,wave.count,workers,Scheduler.GENERATION,"CUDA match initialization")
+		while wave.begin_round():
+			Scheduler.run_sync(wave.prepare_job,wave.active.size(),workers,Scheduler.GENERATION,"CUDA round preparation")
+			wave.gather()
+			wave.dispatch()
+			Scheduler.run_sync(wave.finish_job,wave.active.size(),workers,Scheduler.GENERATION,"CUDA round settlement")
+			wave.collect()
+			wave.observe()
+		wave.publish(results)
 	return results
