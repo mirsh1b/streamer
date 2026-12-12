@@ -70,6 +70,7 @@ var installed_label: Label
 var available_label: Label
 var installed_exe_label: Label
 var available_exe_label: Label
+var artem_available_label: Label
 var connection: Label
 var news_title: Label
 var news_body: Label
@@ -485,7 +486,24 @@ func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
 func _live_artem() -> bool:
 	return U.active_account=="artem666" and is_instance_valid(account_release_info) and account_release_info.live_enabled
 
+func _refresh_artem_available(manifest: Dictionary) -> void:
+	if not is_instance_valid(artem_available_label): return
+	var explanation := "Версия, разрешённая аккаунту artem666. Не подтверждает установку на другом ПК."
+	if U.valid(manifest):
+		var stable:=int(BuildInfo.metadata(manifest)["stable_number"])
+		artem_available_label.text="Stable №%d"%stable if stable>0 else BuildInfo.title(manifest)
+		artem_available_label.add_theme_color_override("font_color",Color("87b6f9"))
+		artem_available_label.tooltip_text=explanation+"\n"+BuildInfo.tooltip(manifest)
+	else:
+		var waiting: bool=is_instance_valid(account_release_info) and account_release_info.polling
+		artem_available_label.text="Проверка…" if waiting else "Не подтверждена"
+		artem_available_label.add_theme_color_override("font_color",MUTED)
+		artem_available_label.tooltip_text=explanation+"\nНет подтверждённого манифеста."
+
 func _approved_changed(manifest: Dictionary) -> void:
+	# Presentation is independent of the authenticated account. Only Artem's
+	# own session is allowed to change its game updater state below.
+	_refresh_artem_available(manifest)
 	if not _live_artem() or not is_instance_valid(play): return
 	if U.valid(manifest):
 		var grant:=str(manifest["commit"])
@@ -509,6 +527,7 @@ func _approved_changed(manifest: Dictionary) -> void:
 	refresh()
 
 func _approved_tick() -> void:
+	if is_instance_valid(account_release_info): _refresh_artem_available(account_release_info.snapshot())
 	if not _live_artem() or not is_instance_valid(play) or artem_auto_running: return
 	if busy or manual_self_pending or patch_self_probe_running or _game_running(): return
 	if not online or not U.valid(remote): return
@@ -947,29 +966,37 @@ func build() -> void:
 	var history_action := button("История патчей",Rect2(914,480,181,48),show_tab.bind(1))
 	history_action.name="PatchHistory"
 	set_button_icon(history_action,preload("res://nav_news.svg"),18)
-	var version_card := panel(Rect2(40,553,1065,140),"12151a","30343d")
+	var version_card := panel(Rect2(40,550,1065,147),"12151a","30343d")
 	version_card.name="LauncherVersionCard"
-	panel(Rect2(52,558,466,89),"0e1014","252933")
+	panel(Rect2(52,554,466,110),"0e1014","252933")
 	panel(Rect2(525,558,569,94),"0e1014","252933")
-	label("Установлена",Rect2(64,560,143,20),16,MUTED)
-	installed_exe_label=label("",Rect2(64,580,147,20),14,WHITE,true)
+	label("Установлена",Rect2(64,556,143,20),16,MUTED)
+	installed_exe_label=label("",Rect2(64,576,147,20),14,WHITE,true)
 	installed_exe_label.name="InstalledGameExeBuild"
 	installed_exe_label.mouse_filter=Control.MOUSE_FILTER_PASS
-	installed_label = label("Не установлена",Rect2(217,560,292,40),14,WHITE,true)
+	installed_label = label("Не установлена",Rect2(217,556,292,40),14,WHITE,true)
 	installed_label.name = "InstalledGameBuild"
-	label("Доступна",Rect2(64,607,143,20),16,MUTED)
-	available_exe_label=label("",Rect2(64,627,147,20),14,ORANGE,true)
+	label("Доступна",Rect2(64,603,143,20),16,MUTED)
+	available_exe_label=label("",Rect2(64,623,147,20),14,ORANGE,true)
 	available_exe_label.name="AvailableGameExeBuild"
 	available_exe_label.mouse_filter=Control.MOUSE_FILTER_PASS
-	available_label = label("—",Rect2(217,607,292,40),14,ORANGE,true)
+	available_label = label("—",Rect2(217,603,292,40),14,ORANGE,true)
 	available_label.name = "AvailableGameBuild"
 	for build_label in [installed_label,available_label]:
 		build_label.clip_text=true
 		build_label.add_theme_constant_override("line_spacing",0)
-	check_button = button("Проверить обновления",Rect2(64,654,220,30),check_remote.bind(true))
+	var artem_row := panel(Rect2(58,643,454,20),"151f2c","2d405b")
+	artem_row.name="ArtemAvailableRow"
+	artem_row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	label("Artem · доступна",Rect2(7,0,145,20),13,Color("87b6f9"),true,artem_row)
+	artem_available_label=label("Проверка…",Rect2(159,0,285,20),14,MUTED,true,artem_row)
+	artem_available_label.name="ArtemAvailableBuild"
+	artem_available_label.mouse_filter=Control.MOUSE_FILTER_PASS
+	artem_available_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	check_button = button("Проверить обновления",Rect2(64,666,220,28),check_remote.bind(true))
 	check_button.name = "CheckUpdates"
 	check_button.add_theme_font_size_override("font_size",14)
-	discard_patch = button("Выбрать новый патч",Rect2(293,654,220,30),discard_pending)
+	discard_patch = button("Выбрать новый патч",Rect2(293,666,220,28),discard_pending)
 	discard_patch.name = "DiscardPatch"
 	discard_patch.add_theme_font_size_override("font_size",14)
 	status = label("Готов к проверке",Rect2(539,562,458,32),17,WHITE,true)
@@ -2062,6 +2089,7 @@ func refresh_hero_state(installed_ok: bool, remote_ok: bool, same_build: bool) -
 	hero_state_card.add_theme_stylebox_override("panel",style(Color("171c21"),tint.darkened(0.60),7))
 
 func refresh() -> void:
+	if is_instance_valid(account_release_info): _refresh_artem_available(account_release_info.snapshot())
 	# Build numbers are presentation only; equality still uses the complete SHA.
 	var installed_ok := U.valid(local)
 	var remote_ok := online and U.valid(remote)
@@ -2635,6 +2663,10 @@ func download_self_asset(url: String, path: String, size: int, digest: String) -
 
 func check_remote(force_channel: bool=false) -> bool:
 	if U.active_account.is_empty() or busy or _game_running(): return false
+	# Manual home-page refresh also checks Artem's grant when signed in as
+	# demon2. The shared resolver coalesces overlapping background requests.
+	if force_channel and U.active_account=="demon2" and is_instance_valid(account_release_info) and account_release_info.live_enabled:
+		account_release_info.refresh_approved(true)
 	checking_remote = true
 	busy = true
 	var before_launch := launch_serial
