@@ -24,10 +24,8 @@ const FEED_GAP := 3
 const TOPIC_FILTERS := ["STREAMERS","FACEIT_RECORDS","PRO_RECORDS","DM_RECORDS","AIM_NEWS","TRANSFERS","UPDATES"]
 const SCOPE_FILTERS := ["PERSONAL","CONTACTS","SCENE","ALL"]
 const JOURNAL_FILTERS := ["UNREAD","SAVED","ARCHIVE"]
-const ClubData = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const MatchArchive = preload("res://scripts/profile_match_archive.gd")
-static var _club_names: Dictionary = {}
 
 static func _dict(value: Variant) -> Dictionary:
 	return Data._dict(value)
@@ -48,10 +46,6 @@ static func _t(ui, ru: String, en: String) -> String:
 static func _club_name(ui, tag: String) -> String:
 	if tag.is_empty() or tag=="FREE":
 		return _t(ui,"Свободный агент","Free agent")
-	if _club_names.is_empty():
-		for division in ClubData.scene_rosters():
-			for club in division["teams"]:
-				_club_names[str(club["tag"])]=str(club["name"])
 	return ClubNames.club_display_name(tag)
 
 static func _post_kind(ui,kind: String) -> String:

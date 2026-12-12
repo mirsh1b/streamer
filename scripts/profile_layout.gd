@@ -51,11 +51,7 @@ static func club_tag(c: Dictionary, p: Dictionary) -> String:
 	return str(p.get("career_life",{}).get("club",""))
 
 static func club_name(tag: String) -> String:
-	for division in Data.scene_rosters():
-		for club in division["teams"]:
-			if club["tag"] == tag:
-				return str(club["name"])
-	return tag
+	return Data.club_display_name(tag) if not tag.is_empty() else ""
 
 static func color(value: float) -> Color:
 	return GREEN if value >= 75.0 else (CYAN if value >= 55.0 else (GOLD if value >= 35.0 else RED))
@@ -817,7 +813,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		var crest_center:=CenterContainer.new()
 		crest.add_child(crest_center)
 		crest_center.add_child(Art.view(Art.logo(tag),Vector2(42,42)))
-		crest.tooltip_text=club_name(tag)+" · "+tag
+		crest.tooltip_text=club_name(tag)
 		team_row.add_child(crest)
 		var team_identity:=VBoxContainer.new()
 		team_identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -831,11 +827,11 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		team_link.add_theme_font_size_override("font_size",15)
 		team_link.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		team_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open or ui.role_selecting or ui.dm_waiting
-		team_link.tooltip_text=localized_text(ui,"Open club profile","Открыть страницу команды")+" · "+tag
+		team_link.tooltip_text=localized_text(ui,"Open club profile","Открыть страницу команды")+" · "+club_name(tag)
 		TeamBackdrops.button(team_link,tag)
 		team_link.add_theme_color_override("font_hover_color",team_tint)
 		team_identity.add_child(team_link)
-		var club_tag_label:=label(ui,team_identity,localized_text(ui,"OFFICIAL CLUB  /  ","ОФИЦИАЛЬНАЯ КОМАНДА  /  ")+tag,10,team_tint,true)
+		var club_tag_label:=label(ui,team_identity,localized_text(ui,"OFFICIAL CLUB","ОФИЦИАЛЬНАЯ КОМАНДА"),10,team_tint,true)
 		club_tag_label.name="ProfileTeamTag"
 		club_tag_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	else:

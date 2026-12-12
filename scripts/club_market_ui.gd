@@ -105,7 +105,7 @@ static func _button(ui,parent: Control,title: String,action: Callable,tint: Colo
 static func _club_name(ui,tag: String) -> String:
 	if tag=="FREE": return "Свободный агент"
 	if tag.is_empty(): return "—"
-	return str(Pro.team(tag).get("name",tag))
+	return ClubNames.club_display_name(tag)
 
 static func _choose_club(ui,tag: String) -> void:
 	ui.set_meta("market_selected_club",tag)

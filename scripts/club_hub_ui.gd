@@ -425,7 +425,7 @@ static func events(ui,parent: Control,tag: String,archive: bool,preview: bool=fa
 		for m in e.get("matches",[]):
 			if tag not in [str(m.get("a","")),str(m.get("b",""))]: continue
 			var won: bool=(str(m.get("a",""))==tag and int(m.get("a_maps",0))>int(m.get("b_maps",0))) or (str(m.get("b",""))==tag and int(m.get("b_maps",0))>int(m.get("a_maps",0)))
-			var text_value: String="%s  %d:%d  %s  ·  %s  ↗"%[str(m.get("a","")),int(m.get("a_maps",0)),int(m.get("b_maps",0)),str(m.get("b","")), "ПОБЕДА" if won else "РЕЗУЛЬТАТ"]
+			var text_value: String="%s  %d:%d  %s  ·  %s  ↗"%[ClubNames.club_display_name(str(m.get("a",""))),int(m.get("a_maps",0)),int(m.get("b_maps",0)),ClubNames.club_display_name(str(m.get("b",""))), "ПОБЕДА" if won else "РЕЗУЛЬТАТ"]
 			_cup_link(ui,parent,e,text_value,D.GREEN if won else D.RED)
 	if archive:
 		for e in state["archive"]:
@@ -436,6 +436,6 @@ static func events(ui,parent: Control,tag: String,archive: bool,preview: bool=fa
 			for m in e.get("matches",[]):
 				if tag not in [str(m.get("a","")),str(m.get("b",""))]: continue
 				var won: bool=(str(m.get("a",""))==tag and int(m.get("a_maps",0))>int(m.get("b_maps",0))) or (str(m.get("b",""))==tag and int(m.get("b_maps",0))>int(m.get("a_maps",0)))
-				var archived_match: String="%s  %d:%d  %s  ↗"%[str(m.get("a","")),int(m.get("a_maps",0)),int(m.get("b_maps",0)),str(m.get("b",""))]
+				var archived_match: String="%s  %d:%d  %s  ↗"%[ClubNames.club_display_name(str(m.get("a",""))),int(m.get("a_maps",0)),int(m.get("b_maps",0)),ClubNames.club_display_name(str(m.get("b","")))]
 				_cup_link(ui,parent,e,archived_match,D.GREEN if won else D.RED)
 	if count==0: line(ui,parent,"Пока нет турнирных записей")

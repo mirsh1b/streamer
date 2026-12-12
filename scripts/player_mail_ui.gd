@@ -36,7 +36,10 @@ static func subject(ui,m: Dictionary) -> String:
 
 static func sender(ui,m: Dictionary) -> String:
 	var name := str(m.get("sender",""))
-	return "Карьерный центр" if name=="Career office" else name
+	if name=="Career office": return "Карьерный центр"
+	if str(m.get("kind","")) in ["OFFER","TRIAL"]:
+		return preload("res://scripts/game_data.gd").club_display_name(name)
+	return name
 
 static func status_text(ui,m: Dictionary,active: Dictionary) -> String:
 	if not active.is_empty(): return "Ожидает ответа"

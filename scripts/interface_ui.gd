@@ -1594,7 +1594,7 @@ static func career_status(value: String, _language: String = "ru") -> String:
 	if divider >= 0:
 		var suffix := value.substr(divider+3)
 		if suffix in ["STARTER","BENCHED"]:
-			return value.substr(0,divider+3)+("ОСНОВА" if suffix=="STARTER" else "ЗАПАС")
+			return ClubNames.club_display_name(value.substr(0,divider))+" / "+("ОСНОВА" if suffix=="STARTER" else "ЗАПАС")
 	return translate(value,language)
 
 
