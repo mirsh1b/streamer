@@ -111,7 +111,7 @@ static func _hero(ui,parent: Control) -> void:
 	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	copy.add_theme_constant_override("separation",2)
 	row.add_child(copy)
-	copy.add_child(ui._label("COUNTER-STRIKE 2  /  OFFICIAL DATA",10,BLUE,true))
+	copy.add_child(ui._label("COUNTER-STRIKE 2  /  ОФИЦИАЛЬНЫЕ ДАННЫЕ",10,BLUE,true))
 	var brand: Label=ui._label("HLTV · ПРОФЕССИОНАЛЬНАЯ СТАТИСТИКА",18 if compact else 22,WHITE,true)
 	brand.autowrap_mode=TextServer.AUTOWRAP_OFF
 	brand.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -1047,7 +1047,7 @@ static func _broadcast_team(ui,body: Control,opts: Dictionary,m: Dictionary,side
 	team_name.tooltip_text=tag+" · Открыть историю команды"
 	TeamBackdrops.button(team_name,tag)
 	team_header.add_child(team_name)
-	team_header.add_child(ui._label("TEAM A" if side==0 else "TEAM B",10,tint,true))
+	team_header.add_child(ui._label("КОМАНДА А" if side==0 else "КОМАНДА Б",10,tint,true))
 	var header_panel := PanelContainer.new()
 	header_panel.add_theme_stylebox_override("panel",ui._make_style(Color("#22313d"),tint,1))
 	stack.add_child(header_panel)
@@ -1136,7 +1136,7 @@ static func _broadcast_killfeed(ui,body: VBoxContainer,opts: Dictionary,m: Dicti
 	margin.add_child(stack)
 	var heading := HBoxContainer.new()
 	stack.add_child(heading)
-	var caption: Label=ui._label("KILLFEED · R%d" % round_number,10,BROADCAST_MUTED,true)
+	var caption: Label=ui._label("ЖУРНАЛ УБИЙСТВ · РАУНД %d" % round_number,10,BROADCAST_MUTED,true)
 	caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading.add_child(caption)
 	heading.add_child(ui._label("%d событий" % events.size(),10,BROADCAST_MUTED,false))
@@ -1244,7 +1244,7 @@ static func _match_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> 
 		map_meta.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		map_meta.add_theme_constant_override("separation",2)
 		top_row.add_child(map_meta)
-		map_meta.add_child(ui._label("MAP  /  COUNTER-STRIKE 2",9,BROADCAST_MUTED,true))
+		map_meta.add_child(ui._label("КАРТА  /  COUNTER-STRIKE 2",9,BROADCAST_MUTED,true))
 		var map_title: Label=ui._label(map_name,18,WHITE,true)
 		map_title.autowrap_mode=TextServer.AUTOWRAP_OFF
 		map_title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS

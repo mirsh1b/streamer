@@ -154,7 +154,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	header_row.add_child(brand)
 	var header := Label.new()
 	if embedded:
-		brand.add_child(_label("SKIN / MARKET",13,ACCENT))
+		brand.add_child(_label("РЫНОК СКИНОВ",13,ACCENT))
 	header.text="Торговая площадка" if embedded else str(person.get("name",""))+" / "+"КОЛЛЕКЦИЯ"
 	header.add_theme_color_override("font_color",INK)
 	header.add_theme_font_size_override("font_size",34 if embedded else 22)

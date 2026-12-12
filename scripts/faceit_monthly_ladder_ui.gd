@@ -503,13 +503,13 @@ static func build(ui) -> void:
 	var side_width: float=width-board_width-12.0 if split else width
 	var accent:=mode_ink(worldwide)
 	var tabs:=row(ui.page_container,8)
-	var open_tab: Button=ui._button("OPEN LADDER   /   "+cash(L.prize_pool(false)),func(): _change_mode(ui,false),false)
+	var open_tab: Button=ui._button("ОТКРЫТЫЙ РЕЙТИНГ   /   "+cash(L.prize_pool(false)),func(): _change_mode(ui,false),false)
 	open_tab.name="MonthlyOpenLadder"
 	open_tab.custom_minimum_size.y=40
 	action_skin(open_tab,mode_ink(false),not worldwide)
 	open_tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tabs.add_child(open_tab)
-	var global_tab: Button=ui._button("GLOBAL LADDER   /   "+cash(L.prize_pool(true)),func(): _change_mode(ui,true),false)
+	var global_tab: Button=ui._button("ОБЩИЙ РЕЙТИНГ   /   "+cash(L.prize_pool(true)),func(): _change_mode(ui,true),false)
 	global_tab.name="MonthlyGlobalLadder"
 	global_tab.custom_minimum_size.y=40
 	action_skin(global_tab,mode_ink(true),worldwide)
@@ -521,7 +521,7 @@ static func build(ui) -> void:
 	var intro:=VBoxContainer.new()
 	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	head.add_child(intro)
-	label(ui,intro,"FACEIT   /   MONTHLY RACE",12,accent,true)
+	label(ui,intro,"FACEIT   /   РЕЙТИНГ МЕСЯЦА",12,accent,true)
 	label(ui,intro,"GLOBAL LADDER" if worldwide else "OPEN LADDER",28,TEXT,true)
 	label(ui,intro,"Мировая элита · все основные аккаунты, включая профи" if worldwide else "Путь в профи · призовая гонка без проф. контракта",12,MUTED)
 	label(ui,intro,month_name(ui,key)+"  ·  "+("ГОНКА ИДЁТ" if live else "ИТОГИ"),13,BLUE,true)
@@ -663,11 +663,11 @@ static func build(ui) -> void:
 	comparison.add_theme_constant_override("separation",7)
 	rules.add_child(comparison)
 	var open_rules:=panel(comparison,Color("#30251e"),Color("#8d5739"),8)
-	label(ui,open_rules,"OPEN  /  "+cash(L.prize_pool(false)),16,GOLD,true)
+	label(ui,open_rules,"ОТКРЫТЫЙ  /  "+cash(L.prize_pool(false)),16,GOLD,true)
 	label(ui,open_rules,"ПУТЬ В ПРОФИ",12,GOLD,true)
 	label(ui,open_rules,"Шанс для игроков без проф. контракта заработать и проявить себя, не конкурируя с профессионалами.",13,TEXT)
 	var global_rules:=panel(comparison,Color("#222e3b"),Color("#526f90"),8)
-	label(ui,global_rules,"GLOBAL  /  "+cash(L.prize_pool(true)),16,BLUE,true)
+	label(ui,global_rules,"ОБЩИЙ  /  "+cash(L.prize_pool(true)),16,BLUE,true)
 	label(ui,global_rules,"МИРОВАЯ ЭЛИТА",12,BLUE,true)
 	label(ui,global_rules,"Главный мировой рейтинг: профи и обычные игроки соревнуются вместе за повышенные призы.",13,TEXT)
 	label(ui,rules,"КАК ПОПАСТЬ В ЗАЧЁТ",15,TEXT,true)

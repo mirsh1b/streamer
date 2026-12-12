@@ -100,7 +100,7 @@ static func build(ui,parent: Control) -> void:
 	var headline:=D.row(hero,true,14)
 	headline.add_child(crest(str(a["name"]) if active else "NEXT ROUND"))
 	var identity:=D.column(headline)
-	label(ui,identity,"NEXT ROUND   /   AMATEUR CIRCUIT",11,LIME,true)
+	label(ui,identity,"NEXT ROUND   /   ЛЮБИТЕЛЬСКАЯ ЛИГА",11,LIME,true)
 	label(ui,identity,str(a["name"]) if active else "Собери свою пятёрку",26,INK,true)
 	label(ui,identity,"Любительский состав · тренируйтесь вместе, выступайте в кубках и заслужите профессиональный контракт." if active else "Собери свою пятёрку или подай заявку в существующий состав.",13,D.MUTED)
 	var metrics := GridContainer.new()
@@ -218,7 +218,7 @@ static func fixture(ui,parent: Control,e: Dictionary,stage: int,a: int,b: int) -
 static func build_circuit(ui,parent: Control,busy: bool) -> void:
 	var c: Dictionary=ui.career
 	var panel:=surface(ui,parent,true)
-	label(ui,panel,"OPEN CIRCUIT CUP",19,INK,true)
+	label(ui,panel,"ОТКРЫТЫЙ КУБОК ЛИГИ",19,INK,true)
 	label(ui,panel,"4 команды  /  полуфиналы BO1  /  финал BO3  /  $150 каждому победителю",12,D.MUTED)
 	var s:=Circuit.state(c)
 	var e:=Circuit.current(c)

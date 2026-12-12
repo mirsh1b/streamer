@@ -1403,7 +1403,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	var spacious := MatchmakingDesign.roomy(self)
 	var map_row:=HBoxContainer.new()
 	parent.add_child(map_row)
-	var mode:=_label("EU CENTRAL  ·  "+MatchFormat.label()+"  ·  5V5",17 if spacious else 12,MUTED,true)
+	var mode:=_label("ЦЕНТРАЛЬНАЯ ЕВРОПА  ·  "+MatchFormat.label()+"  ·  5V5",17 if spacious else 12,MUTED,true)
 	mode.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	map_row.add_child(mode)
 	var preferred:=_label(selected_map,17 if spacious else 13,FACEIT_ORANGE,true)
@@ -2209,7 +2209,7 @@ func _offer_match(token: int) -> void:
 	text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	text.add_theme_constant_override("separation",2)
 	heading.add_child(text)
-	text.add_child(_label("FACEIT  /  CS2  /  EU CENTRAL",11,FACEIT_ORANGE,true))
+	text.add_child(_label("FACEIT  /  CS2  /  ЦЕНТРАЛЬНАЯ ЕВРОПА",11,FACEIT_ORANGE,true))
 	text.add_child(_label(FaceitPortal.words(self,"MATCH FOUND","МАТЧ НАЙДЕН"),28,TEXT,true))
 	text.add_child(_label("5V5  ·  "+MatchFormat.label(),12,MUTED,true))
 	var countdown:=_label("%02d"%ACCEPT_SECONDS,34,FACEIT_ORANGE,true)

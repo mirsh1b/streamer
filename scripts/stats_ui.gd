@@ -80,7 +80,7 @@ static func _player_cell(ui, table: GridContainer, profile: Button, flagged: boo
 		stack.add_child(marker)
 	if not flagged and not smurf:
 		return
-	var warning: Label = ui._label(World.ACCOUNT_BUYER_LABEL if flagged else "Potential smurf", 9, WARNING, true)
+	var warning: Label = ui._label(World.ACCOUNT_BUYER_LABEL if flagged else "Возможный смурф", 9, WARNING, true)
 	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	warning.tooltip_text = ui._t("High Elo, low recent performance. Not proof." if flagged else "Unusually strong recent results for this account. Not proof.")
 	warning.mouse_filter = Control.MOUSE_FILTER_PASS

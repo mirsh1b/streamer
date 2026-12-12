@@ -254,7 +254,7 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 			var rating:=VBoxContainer.new()
 			head.add_child(rating)
 			rating.custom_minimum_size.x=65
-			HUD.label(ui,rating,"RATING",10,MUTED)
+			HUD.label(ui,rating,"РЕЙТИНГ",10,MUTED)
 			HUD.label(ui,rating,"%.2f"%float(row["rating"]),22,HUD.CYAN,true)
 		else:
 			if not row is Array or row.size()!=2: continue

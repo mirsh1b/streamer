@@ -132,7 +132,7 @@ static func build(ui) -> void:
 	nameplate.add_theme_constant_override("separation",3)
 	h.add_child(nameplate)
 	label(nameplate,"NEXT ROUND / ОБНОВЛЕНИЯ ИГРОВОЙ МЕТЫ",14,ORANGE)
-	label(nameplate,"CS2 Updates",38)
+	label(nameplate,"Обновления CS2",38)
 	label(nameplate,"История баланса оружия, карт и тактической игры.",17,MUTED,true)
 	var v := panel(h,INSET,LINE,14)
 	var version_frame := v.get_parent() as PanelContainer

@@ -2733,7 +2733,7 @@ static func duel_challenges(ui,parent: Control,result: Dictionary={},play_prefix
 		head.add_theme_constant_override("h_separation",12)
 		head.add_theme_constant_override("v_separation",3)
 		body.add_child(head)
-		head.add_child(ui._label("AIM HUB  /  1×1",13,Color("#ff9a54"),true))
+		head.add_child(ui._label("AIM HUB  /  ДУЭЛИ 1 НА 1",13,Color("#ff9a54"),true))
 		var status: Label=ui._label("",12,GREEN,true)
 		status.name="DuelCardStatus"
 		head.add_child(status)

@@ -537,7 +537,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	identity.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	identity.add_theme_constant_override("separation",2)
 	exhibit.add_child(identity)
-	identity.add_child(label("LOADOUT / DM",13,Color("#bfcee0")))
+	identity.add_child(label("СНАРЯЖЕНИЕ / DM",13,Color("#bfcee0")))
 	var category := label("",14,GREEN)
 	category.name="DMWeaponCategory"
 	identity.add_child(category)
@@ -1184,7 +1184,7 @@ static func refresh(ui) -> void:
 	(root.find_child("DMEnergyBar",true,false) as ProgressBar).value = float(Calendar.state(c)["energy"])
 	var stat := root.find_child("DMSessionStats",true,false) as Label
 	var summary: Dictionary = active if connected else s["last_session"]
-	stat.text = "Новая сессия" if summary.is_empty() else ("LIVE · Текущая сессия" if connected else "Последняя сессия")+"  ·  %d мин"%int(summary["minutes"])
+	stat.text = "Новая сессия" if summary.is_empty() else ("Текущая сессия" if connected else "Последняя сессия")+"  ·  %d мин"%int(summary["minutes"])
 	var session_values := [str(int(summary.get("k",0))),str(int(summary.get("d",0))),"%.2f"%(float(summary.get("k",0))/maxf(1.0,float(summary.get("d",0)))),_live_hs(summary)]
 	for i in range(4):
 		var value := root.find_child("DMLiveValue"+["K","D","KD","HS"][i],true,false) as Label
@@ -1491,7 +1491,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	center.alignment=BoxContainer.ALIGNMENT_CENTER
 	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	center.custom_minimum_size.x=0 if compact_matchup else 150
-	var center_tag := label("HEAD TO HEAD",9,STUDIO_VIOLET)
+	var center_tag := label("ЛИЧНЫЕ ВСТРЕЧИ",9,STUDIO_VIOLET)
 	center_tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(center_tag)
 	var title := label("Выберите соперника",15,WHITE,true)
@@ -1761,7 +1761,7 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 		var totals := DM.weapon_history(ui.career)
 		for w in totals:
 			var stat: Dictionary = totals[w]
-			breakdown.add_child(label("%s · %d min · %d/%d · %.2f K/D · %.1f K/min · %d%% HS"%[w,int(stat["minutes"]),int(stat["k"]),int(stat["d"]),float(stat["k"])/maxf(1.0,float(stat["d"])),float(stat["k"])/maxf(1.0,float(stat["minutes"])),roundi(100.0*float(stat["hs"])/maxf(1.0,float(stat["k"])))],13,WHITE,true))
+			breakdown.add_child(label("%s · %d мин · %d/%d · %.2f K/D · %.1f уб./мин · %d%% HS"%[w,int(stat["minutes"]),int(stat["k"]),int(stat["d"]),float(stat["k"])/maxf(1.0,float(stat["d"])),float(stat["k"])/maxf(1.0,float(stat["minutes"])),roundi(100.0*float(stat["hs"])/maxf(1.0,float(stat["k"])))],13,WHITE,true))
 		if totals.is_empty():
 			breakdown.add_child(label("Разбивка появится после новых тренировок.",13,MUTED))
 	_program_card(ui,views[2],s)
@@ -1885,7 +1885,7 @@ static func _legends_card(ui,root: Control,s: Dictionary) -> void:
 		var id := str(ids[i])
 		var r: Dictionary = legends[id]
 		var line := row(box)
-		line.add_child(ui._nickname_button(id,"%s · %.2f K/D · %d×15 min"%[r["name"],float(r["k"])/maxf(1.0,float(r["d"])),int(r["windows"])],14,GREEN))
+		line.add_child(ui._nickname_button(id,"%s · %.2f K/D · %d×15 мин"%[r["name"],float(r["k"])/maxf(1.0,float(r["d"])),int(r["windows"])],14,GREEN))
 		if not Rules.contact_profile(ui.career,id).is_empty():
 			action(line,"Профиль",Callable(ui,"_dm_open_platform_profile").bind(id),"DMLegend%d"%i)
 
@@ -2833,7 +2833,7 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 	else:
 		studio_rule(side)
 		side.add_child(label(str(r["weapon"]),31,STUDIO_VIOLET))
-		side.add_child(label(style_name(ui,str(r["style"]))+"  /  %d min"%int(r["duration"]),17,STUDIO_INK,true))
+		side.add_child(label(style_name(ui,str(r["style"]))+"  /  %d мин"%int(r["duration"]),17,STUDIO_INK,true))
 		var prepare := studio_button(side,"Подготовить тренировку  ›",Callable(ui,"_dm_coach_prepare"),"DMCoachPrepare",true)
 		prepare.disabled=ui.activity_busy or ui.match_busy or ui.planner_running
 		side.add_child(label("План основан на записанных результатах, без гарантии улучшения.",14,STUDIO_MUTE,true))

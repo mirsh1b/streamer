@@ -412,7 +412,7 @@ static func _live_duel(ui,parent: Control) -> void:
 	hero.add_child(picture)
 	var identity: Control = column(hero,4)
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	identity.add_child(strong_label("LIVE MATCH  /  1V1",20,ORANGE))
+	identity.add_child(strong_label("ТЕКУЩАЯ ДУЭЛЬ  /  1 НА 1",20,ORANGE))
 	identity.add_child(label("%s  ·  %s"%[mode,str(session.get("map","AIM ARENA"))],13,MUTED,true))
 	var opponent: Label = label("Соперник  ·  "+str(session.get("opponent_name","OPPONENT")),16,WHITE,true)
 	opponent.name = "AimLiveOpponent"
