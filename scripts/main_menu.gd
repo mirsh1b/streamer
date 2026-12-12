@@ -65,6 +65,7 @@ var loading_phase_key := ""
 var loading_route_active := false
 var loading_route_step := 0
 var loading_route_detail := ""
+var loading_route_sample_at := 0
 var startup_capture: Logger
 var startup_log_offset: int = 0
 var menu_boot_stage := "Starting main menu"
@@ -763,6 +764,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	loading_route_active=not new_world
 	loading_route_step=0
 	loading_route_detail=""
+	loading_route_sample_at=0
 	loading_started = Time.get_ticks_msec()
 	loading_phase_started = loading_started
 	loading_phase_key = ""
@@ -857,21 +859,26 @@ func _loading_phase(key: String,title: String,detail: String,caption: String="В
 		if not loading_phase_key.is_empty(): print("CAREER LOAD | ",loading_phase_key," | ",now-loading_phase_started," ms")
 		loading_phase_key=key
 		loading_phase_started=now
-	if not loading_bar.indeterminate: loading_bar.indeterminate=true
-	if loading_percent.text!=caption: loading_percent.text=caption
 	if loading_stage.text!=title: loading_stage.text=title
-	if loading_counts.text!=detail: loading_counts.text=detail
 	if loading_route_active:
+		var detail_changed:=loading_route_detail!=detail
 		loading_route_detail=detail
+		if (detail_changed or key not in ["slot_verify","slot_import","startup_0"]) and loading_counts.text!=detail: loading_counts.text=detail
 		var step:=0
 		if key=="compile": step=1
 		elif key=="scene": step=2
 		elif key.begins_with("startup_"): step=3+clampi(int(key.trim_prefix("startup_")),0,10)
 		loading_route_step=maxi(loading_route_step,step)
-		loading_bar.indeterminate=false
-		loading_bar.value=float(loading_route_step)*100.0/14.0
-		loading_target=loading_bar.value
-		loading_percent.text="%d%% этапов · %d/14"%[floori(loading_bar.value),loading_route_step]
+		if loading_bar.indeterminate: loading_bar.indeterminate=false
+		var completed:=float(loading_route_step)*100.0/14.0
+		if not is_equal_approx(loading_bar.value,completed): loading_bar.value=completed
+		loading_target=completed
+		var progress_caption:="%d%% этапов · %d/14"%[floori(completed),loading_route_step]
+		if loading_percent.text!=progress_caption: loading_percent.text=progress_caption
+	else:
+		if not loading_bar.indeterminate: loading_bar.indeterminate=true
+		if loading_percent.text!=caption: loading_percent.text=caption
+		if loading_counts.text!=detail: loading_counts.text=detail
 
 func _update_loading(data: Dictionary) -> void:
 	if not is_instance_valid(loading_overlay):
@@ -979,7 +986,8 @@ func _process(delta: float) -> void:
 	elif is_instance_valid(loading_phase_elapsed):
 		if not loading_phase_elapsed.text.is_empty(): loading_phase_elapsed.text=""
 	if loading_elapsed.text!=elapsed: loading_elapsed.text=elapsed
-	if loading_route_active and loading_phase_key in ["slot_verify","slot_import","startup_0"]:
+	if loading_route_active and loading_phase_key in ["slot_verify","slot_import","startup_0"] and Time.get_ticks_msec()>=loading_route_sample_at:
+		loading_route_sample_at=Time.get_ticks_msec()+100
 		var progress:=SaveManager.load_progress()
 		var phase:=str(progress.get("stage",""))
 		var done:=int(progress.get("done",0))
