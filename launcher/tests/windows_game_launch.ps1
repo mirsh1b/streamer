@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $env:NR_LAUNCHER_TEST = '1'
 $source = (Resolve-Path $Launcher).Path
 # Use an actual published, Windows-smoke-tested build, not a fake process driver.
-$fixture = Join-Path $env:RUNNER_TEMP 'NR real game launch'
+$fixture = Join-Path $env:RUNNER_TEMP ('NR real game launch ' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $fixture | Out-Null
 $tag = gh api "repos/$env:GH_REPO/releases/latest" --jq .tag_name
 if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^nr-game-[a-f0-9]{40}$') { throw 'No stable game release' }
@@ -44,23 +44,69 @@ $diagnostic = Join-Path $data 'downloads.log'
 # The runner is disposable. Remove ONLY prior diagnostic files to prevent a
 # successful direct control or earlier test from satisfying the real launch.
 $health = Join-Path $env:APPDATA 'Godot/app_userdata/NEXT ROUND/logs/startup-health.txt'
-Remove-Item $health,$diagnostic -ErrorAction SilentlyContinue
+$currentHealth = Join-Path $env:APPDATA 'Godot/app_userdata/From FACEIT to Legend/logs/startup-health.txt'
+$sessions = Join-Path $data 'launch_sessions'
+Remove-Item $health,$currentHealth,$diagnostic -ErrorAction SilentlyContinue
+# Do not delete other native sessions, especially on local runners.
+$previousSessions = @{}
+Get-ChildItem -LiteralPath $sessions -Filter '*.started' -File -ErrorAction SilentlyContinue | ForEach-Object { $previousSessions[$_.FullName] = $true }
+function Read-SharedText([string]$path) {
+    if (![IO.File]::Exists($path)) { return '' }
+    try {
+        $stream = [IO.File]::Open($path,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+        try {
+            $reader = [IO.StreamReader]::new($stream,[Text.Encoding]::UTF8)
+            try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
+        } finally { $stream.Dispose() }
+    } catch { return '' }
+}
+function Read-SessionRecord([string]$path) {
+    $raw = Read-SharedText $path
+    if (!$raw) { return $null }
+    try { return ($raw | ConvertFrom-Json -ErrorAction Stop) } catch { return $null }
+}
+function Find-ReadySession {
+    foreach ($started in @(Get-ChildItem -LiteralPath $sessions -Filter '*.started' -File -ErrorAction SilentlyContinue)) {
+        if ($previousSessions.ContainsKey($started.FullName) -or $started.LastWriteTimeUtc -lt $launchTime) { continue }
+        $prefix = $started.FullName.Substring(0,$started.FullName.Length - '.started'.Length)
+        $startRecord = Read-SessionRecord $started.FullName
+        $readyRecord = Read-SessionRecord "$prefix.ready"
+        if (!$startRecord -or !$readyRecord -or [int]$startRecord.pid -le 0 -or [int]$startRecord.pid -ne [int]$readyRecord.pid) { continue }
+        $gamePid = [int]$startRecord.pid
+        $process = Get-Process -Id $gamePid -ErrorAction SilentlyContinue
+        if (!$process -or $process.HasExited -or $process.Path -ne $installedExe) { continue }
+        $report = Read-SharedText "$prefix.health"
+        $stdout = Read-SharedText "$prefix.stdout"
+        $pidMatches = $report -match ("(?m)^PID: " + $gamePid + "\r?$")
+        $reportReady = $pidMatches -and $report -match '(?m)^Stage: Menu ready\r?$'
+        $outputReady = $stdout -match '(?m)^MENU READY:'
+        $engineReady = (Test-Path -LiteralPath $log) -and ((Get-Item -LiteralPath $log).LastWriteTimeUtc -ge $launchTime) -and ((Read-SharedText $log) -match '(?m)^MENU READY:')
+        if ($reportReady -or $outputReady -or $engineReady) {
+            return @{ prefix=$prefix; pid=$gamePid; report=$report; stdout=$stdout }
+        }
+    }
+    return $null
+}
 $launchTime = [DateTime]::UtcNow
 $p = Start-Process -FilePath $portableLauncher -ArgumentList @('--headless','--log-file',('"' + $launcherLog + '"'),'--','--play-installed') -WorkingDirectory $env:RUNNER_TEMP -PassThru
 try {
     $ready = $false
+    $session = $null
     for ($i=0; $i -lt 180; $i++) {
         if ($p.HasExited) { throw "Launcher exited unexpectedly: $($p.ExitCode)" }
         # Require the launcher to recognize readiness, backed by an independent
         # game-originated record (engine log OR its explicit startup-health report).
-        $tracked = (Test-Path $diagnostic) -and (Select-String -Encoding UTF8 -Path $diagnostic -Pattern 'Запуск: MENU READY' -Quiet)
-        $engineReady = (Test-Path $log) -and (Select-String -Path $log -Pattern 'MENU READY:' -Quiet)
-        $healthReady = (Test-Path $health) -and ((Get-Item $health).LastWriteTimeUtc -ge $launchTime) -and (Select-String -Path $health -Pattern '^Stage: Menu ready$' -Quiet)
-        if ($tracked -and ($engineReady -or $healthReady)) { $ready=$true; break }
+        $tracked = (Read-SharedText $diagnostic).Contains('Запуск: MENU READY')
+        $session = Find-ReadySession
+        if ($tracked -and $session) { $ready=$true; break }
         Start-Sleep -Milliseconds 500
     }
-    if (Test-Path $log) { Get-Content $log | Tee-Object -FilePath launcher-game-startup.log }
-    if (Test-Path $health) { Get-Content $health | Tee-Object -FilePath launcher-game-health.log }
+    if ($session) {
+        $session.stdout | Tee-Object -FilePath launcher-game-startup.log
+        $session.report | Tee-Object -FilePath launcher-game-health.log
+        Write-Host "Verified native session PID $($session.pid) at $($session.prefix)"
+    } elseif (Test-Path $log) { Get-Content $log | Tee-Object -FilePath launcher-game-startup.log }
+    if (!$session -and (Test-Path $health)) { Get-Content $health | Tee-Object -FilePath launcher-game-health.log }
     if (!$ready) {
         if (Test-Path $launcherLog) { Get-Content $launcherLog }
         if (Test-Path (Join-Path $data 'downloads.log')) { Get-Content -Encoding UTF8 (Join-Path $data 'downloads.log') -Tail 30 }
@@ -77,8 +123,10 @@ try {
     }
     if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw 'Game startup error' }
     if ((Test-Path $health) -and (Select-String -Path $health -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw 'Game startup health error' }
-    $child = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installedExe }
-    if (!$child) { throw 'Game process not running from portable path' }
+    $errorPattern = 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script'
+    if ($session.report -match $errorPattern -or $session.stdout -match $errorPattern -or (Read-SharedText "$($session.prefix).stderr") -match $errorPattern) { throw 'Native session startup error' }
+    $child = Get-Process -Id $session.pid -ErrorAction SilentlyContinue
+    if (!$child -or $child.HasExited -or $child.Path -ne $installedExe) { throw 'Game process not running from portable path' }
     # The launcher must track the actual lifecycle, not merely have produced a PID.
     $diagnostic = Join-Path $data 'downloads.log'
     $tracked = $false
@@ -93,6 +141,7 @@ try {
     if ((Get-FileHash $installedExe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $m.files.'NextRound.exe'.sha256) { throw 'Portable EXE hash mismatch' }
     # Close only this disposable test game and verify that the supervisor reports exit.
     $child | Stop-Process -Force
+    if (!$child.WaitForExit(10000)) { throw 'Game process did not exit' }
     $ended = $false
     for ($i=0; $i -lt 40; $i++) {
         if (Select-String -Encoding UTF8 -Path $diagnostic -Pattern 'Windows завершила игру' -Quiet) { $ended=$true; break }
