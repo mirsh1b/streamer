@@ -1,0 +1,339 @@
+extends "res://scripts/career_modal.gd"
+## Native, draft-only topic picker. All gameplay goes through the original composer.
+const Design = preload("res://scripts/faceit_social_design.gd")
+const Icons = preload("res://scripts/link_visuals.gd")
+const Art = preload("res://scripts/visual_assets.gd")
+const Portal = preload("res://scripts/faceit_portal.gd")
+const Catalog = preload("res://scripts/social_dialogue_catalog.gd")
+const ACC := Color("#ff752e")
+const PURPLE := Color("#bca1ff")
+const FG := Color("#f4f4f4")
+const SUB := Color("#a8a8ad")
+var host: Control
+var composer: LineEdit
+var peer_id := ""
+var peer: Dictionary
+var presence := ""
+var relationship := ""
+var trust := 40
+var link_mode := false
+var groups: Array
+var category := 0
+var selected: Dictionary = {}
+var sidebar: VBoxContainer
+var grid: GridContainer
+var search: LineEdit
+var title_label: Label
+var count_label: Label
+var hint: Label
+var draft: Label
+var commit: Button
+var card_scroll: ScrollContainer
+var _cards: Array[Button] = []
+var _category_buttons: Array[Button] = []
+
+static func open(ui, id: String, input: LineEdit, profile: Dictionary, status_text: String, relation_text: String, trust_value: int, suggestions: Array, on_link: bool=false) -> void:
+	if not is_instance_valid(input) or not input.editable or is_instance_valid(ui.get_node_or_null("SocialDialogueMenu")): return
+	var modal = load("res://scripts/social_dialogue_menu.gd").new()
+	modal.name="SocialDialogueMenu"
+	modal.host=ui
+	modal.composer=input
+	modal.peer_id=id
+	modal.peer=profile.duplicate()
+	modal.presence=status_text
+	modal.relationship=relation_text
+	modal.trust=clampi(trust_value,0,100)
+	modal.link_mode=on_link
+	modal.groups=Catalog.groups(suggestions,on_link)
+	ui.add_child(modal)
+	modal.popup_centered()
+
+func _accent() -> Color:
+	return PURPLE if link_mode else ACC
+
+func _skin(bg: Color, edge: Color, x: float=12, y: float=8) -> StyleBoxFlat:
+	var s:=Design.skin(bg,edge,x,y)
+	s.set_corner_radius_all(8)
+	return s
+
+func _label(parent: Control, value: String, points: int, color: Color=FG, strong: bool=false) -> Label:
+	var l:=Design.caption(host,value,points,color,strong)
+	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	l.autowrap_mode=TextServer.AUTOWRAP_OFF
+	parent.add_child(l)
+	return l
+
+func _v(parent: Control, gap: int=8) -> VBoxContainer:
+	var b:=VBoxContainer.new()
+	b.add_theme_constant_override("separation",gap)
+	parent.add_child(b)
+	return b
+
+func _h(parent: Control, gap: int=10) -> HBoxContainer:
+	var b:=HBoxContainer.new()
+	b.add_theme_constant_override("separation",gap)
+	parent.add_child(b)
+	return b
+
+func _space(parent: Control) -> void:
+	var c:=Control.new()
+	c.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	parent.add_child(c)
+
+func _style(b: Button, active: bool=false) -> void:
+	Design.action(b)
+	var accent:=_accent()
+	b.add_theme_stylebox_override("normal",_skin(Color("#33251c") if active and not link_mode else Color("#30243e") if active else Color("#222222"),accent if active else Color("#343434"),12,8))
+	b.add_theme_stylebox_override("hover",_skin(Color("#303030"),accent,12,8))
+	b.add_theme_stylebox_override("pressed",_skin(Color("#33303a"),accent,12,8))
+	b.add_theme_color_override("font_color",accent if active else FG)
+	b.add_theme_font_size_override("font_size",19)
+
+func _ready() -> void:
+	layer=120
+	process_mode=Node.PROCESS_MODE_ALWAYS
+	hide()
+	_screen=Control.new()
+	_screen.name="ModalScreen"
+	add_child(_screen)
+	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_screen.mouse_filter=Control.MOUSE_FILTER_STOP
+	_screen.theme=Portal.platform_theme()
+	var dim:=ColorRect.new()
+	dim.color=Color(0,0,0,0.68)
+	_screen.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_panel=PanelContainer.new()
+	_panel.name="ModalPanel"
+	_screen.add_child(_panel)
+	var shell:=_skin(Color("#191919"),_accent().darkened(0.25),22,18)
+	shell.shadow_color=Color(0,0,0,0.55)
+	shell.shadow_size=22
+	shell.shadow_offset=Vector2(0,8)
+	shell.border_width_top=3
+	_panel.add_theme_stylebox_override("panel",shell)
+	var root:=_v(_panel,12)
+	var top:=_h(root,12)
+	var headings:=_v(top,2)
+	headings.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_label(headings,("LINK" if link_mode else "FACEIT")+"  /  СОЦИАЛЬНЫЕ ДЕЙСТВИЯ",13,_accent(),true)
+	_label(headings,"О чём поговорим?",38,FG,true)
+	var close:=Button.new()
+	close.text="×"
+	_style(close)
+	close.custom_minimum_size=Vector2(42,42)
+	top.add_child(close)
+	_safe_button=close
+	close.pressed.connect(_cancel)
+	var person:=PanelContainer.new()
+	person.add_theme_stylebox_override("panel",_skin(Color("#222222"),Color("#383838"),13,10))
+	root.add_child(person)
+	var ph:=_h(person,12)
+	ph.add_child(Icons.avatar(Art.avatar(peer_id) if link_mode else Art.account_avatar(host.career,peer_id),56,Color("#8993a2")))
+	var info:=_v(ph,2)
+	var nick:=_label(info,str(peer.get("name","")),22,FG,true)
+	nick.clip_text=true
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var rank:=_h(info,8)
+	if not link_mode: Design.rank_line(host,rank,int(peer.get("elo",650)),22,true)
+	_label(rank,presence,15,SUB)
+	var rel:=_v(ph,3)
+	_label(rel,relationship,13,Color("#a6d45f"),true)
+	_label(rel,"Доверие %d / 100"%trust,17,FG,true)
+	var bar:=ProgressBar.new()
+	bar.max_value=100
+	bar.value=trust
+	bar.show_percentage=false
+	bar.custom_minimum_size=Vector2(175,5)
+	bar.add_theme_stylebox_override("background",_skin(Color("#3b3b3b"),Color("#3b3b3b"),0,0))
+	bar.add_theme_stylebox_override("fill",_skin(Color("#65cf9a"),Color("#65cf9a"),0,0))
+	rel.add_child(bar)
+	var mid:=_h(root,16)
+	mid.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	var side:=_v(mid,5)
+	side.custom_minimum_size.x=300
+	_label(side,"КАТЕГОРИИ",14,SUB,true)
+	var side_scroll:=ScrollContainer.new()
+	side_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	side_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	side.add_child(side_scroll)
+	sidebar=_v(side_scroll,5)
+	sidebar.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var small:=_label(side,"Свои слова тоже можно писать в чате.",13,SUB)
+	small.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var split:=ColorRect.new()
+	split.color=Color("#363636")
+	split.custom_minimum_size.x=1
+	mid.add_child(split)
+	var right:=_v(mid,8)
+	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var head:=_h(right,8)
+	title_label=_label(head,"",25,FG,true)
+	_space(head)
+	count_label=_label(head,"",14,SUB)
+	hint=_label(right,"",15,SUB)
+	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	search=LineEdit.new()
+	search.placeholder_text="Поиск по всем репликам…"
+	search.custom_minimum_size.y=38
+	search.add_theme_font_size_override("font_size",16)
+	search.add_theme_stylebox_override("normal",_skin(Color("#141414"),Color("#393939"),10,6))
+	search.add_theme_stylebox_override("focus",_skin(Color("#141414"),_accent(),10,6))
+	right.add_child(search)
+	search.text_changed.connect(func(_value: String):
+		selected={}
+		_rebuild_cards()
+		_refresh_draft())
+	card_scroll=ScrollContainer.new()
+	card_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	card_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	right.add_child(card_scroll)
+	grid=GridContainer.new()
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",8)
+	grid.add_theme_constant_override("v_separation",8)
+	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	card_scroll.add_child(grid)
+	var footer:=PanelContainer.new()
+	footer.add_theme_stylebox_override("panel",_skin(Color("#211d19"),Color("#55402d"),13,11))
+	root.add_child(footer)
+	var foot:=_h(footer,14)
+	var col:=_v(foot,4)
+	col.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_label(col,"ЧЕРНОВИК РЕПЛИКИ",13,_accent(),true)
+	draft=_label(col,"Выбери тему общения",19,FG,true)
+	draft.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var note:=_label(col,"NPC сам решает, когда и как ответить. Выбор темы ничего не гарантирует.",14,SUB)
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	commit=Button.new()
+	commit.text="Вставить в чат"
+	Design.action(commit,true,"ARROW")
+	commit.custom_minimum_size=Vector2(200,46)
+	commit.add_theme_font_size_override("font_size",17)
+	foot.add_child(commit)
+	commit.pressed.connect(_insert)
+	var lower:=_h(root,8)
+	_label(lower,"РЕПЛИКИ ИЗ ИГРЫ  •  СВОБОДНЫЙ ВЫБОР",12,SUB,true)
+	_space(lower)
+	_label(lower,"Esc — закрыть",13,SUB)
+	for i in range(groups.size()):
+		var entry: Dictionary=groups[i]
+		var b:=Button.new()
+		b.text=str(entry["title"])
+		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		_style(b,i==category)
+		b.custom_minimum_size.y=46
+		Icons.decorate(b,str(entry["icon"]),_accent(),19)
+		b.tooltip_text="%s · %d реплик"%[entry["title"],entry["rows"].size()]
+		sidebar.add_child(b)
+		_category_buttons.append(b)
+		b.pressed.connect(_choose_category.bind(i))
+	_screen.resized.connect(_schedule_layout)
+	_panel.resized.connect(_center_panel)
+	visibility_changed.connect(_on_visibility)
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
+	canceled.connect(queue_free)
+	_on_visibility()
+	_choose_category(0)
+	_schedule_layout()
+
+func _layout() -> void:
+	_layout_pending=false
+	if not is_instance_valid(_screen) or not is_instance_valid(_panel): return
+	var available:=_screen.size
+	if available.x<=0 or available.y<=0: available=get_viewport().get_visible_rect().size
+	_panel.size=Vector2(minf(1450,available.x-48),minf(900,available.y-40))
+	grid.columns=1 if _panel.size.x<950 else 2
+	_center_panel()
+
+func _choose_category(index: int) -> void:
+	category=index
+	selected={}
+	search.set_text("")
+	for i in range(_category_buttons.size()):
+		_style(_category_buttons[i],i==index)
+		_category_buttons[i].custom_minimum_size.y=46
+	_rebuild_cards()
+	_refresh_draft()
+
+func _rebuild_cards() -> void:
+	for child in grid.get_children():
+		grid.remove_child(child)
+		child.queue_free()
+	_cards.clear()
+	var value:=Catalog.normalize(search.text)
+	var rows: Array=groups[category]["rows"] if value.is_empty() else Catalog.search_all(groups,value)
+	title_label.text=str(groups[category]["title"]) if value.is_empty() else "Результаты поиска"
+	hint.text="Выберите реплику, затем проверьте текст перед отправкой."
+	if str(groups[category]["title"])=="LINK и контакты" and value.is_empty(): hint.text="Контакты раскрываются только добровольно. Просьба сама по себе не добавляет доверия."
+	count_label.text="%d реплик"%rows.size()
+	for entry in rows:
+		var row: Dictionary=entry
+		var b:=Button.new()
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		_style(b,false)
+		b.custom_minimum_size.y=78
+		b.tooltip_text=str(row["text"])
+		grid.add_child(b)
+		_cards.append(b)
+		var line:=HBoxContainer.new()
+		b.add_child(line)
+		line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		line.offset_left=13
+		line.offset_right=-13
+		line.offset_top=8
+		line.offset_bottom=-8
+		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var glyph:=Art.view(Icons.icon("MESSAGES"),Vector2(25,25))
+		glyph.modulate=Color("#9c9c9c")
+		glyph.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		glyph.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		line.add_child(glyph)
+		var tx:=_v(line,2)
+		tx.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tx.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tx.alignment=BoxContainer.ALIGNMENT_CENTER
+		var label:=_label(tx,str(row["title"]),20,FG,true)
+		label.clip_text=true
+		label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		var phrase:=_label(tx,str(row["text"]),17,SUB)
+		phrase.clip_text=true
+		phrase.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		var arrow:=_label(line,"›",22,SUB,true)
+		arrow.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		b.pressed.connect(_select.bind(row,b))
+	if rows.is_empty(): _label(grid,"Ничего не найдено",16,SUB)
+	card_scroll.set_deferred("scroll_vertical",0)
+
+func _select(row: Dictionary, button: Button) -> void:
+	selected=row
+	for b in _cards:
+		_style(b,b==button)
+		b.custom_minimum_size.y=78
+	_refresh_draft()
+
+func _refresh_draft() -> void:
+	draft.text=str(selected.get("text","Выбери тему общения"))
+	commit.disabled=selected.is_empty()
+	commit.text="Заменить черновик" if is_instance_valid(composer) and not composer.text.strip_edges().is_empty() else "Вставить в чат"
+
+func _insert() -> void:
+	if selected.is_empty() or not is_instance_valid(host) or not is_instance_valid(composer):
+		_cancel()
+		return
+	var valid: bool=composer.editable and composer.is_visible_in_tree() and host.active_page=="SOCIAL" and not host.match_busy and not host.activity_busy and not host.planner_running
+	if link_mode: valid=valid and not host.faceit_workspace and host.social_tab=="LINK_DM" and host.link_dm_peer==peer_id
+	else: valid=valid and host.faceit_workspace and host.social_tab in ["FRIENDS","MESSAGES"] and host.social_contact_id==peer_id
+	if valid:
+		composer.text=str(selected["text"]).left(composer.max_length)
+		composer.text_changed.emit(composer.text)
+		composer.caret_column=composer.text.length()
+	_cancel()
+	if valid: composer.grab_focus.call_deferred()
+
+# Keep the normal GUI tab traversal (including search) and inherited focus trap.
+func _input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_cancel()

@@ -1416,6 +1416,20 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	suggested.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	quick.add_child(suggested)
 	var options := Rules.message_suggestions(ui.career,id,ui.ui_language,ui.party_ids)
+	if not link:
+		var topics: Button=ui._button("Темы общения",func():
+			if not is_instance_valid(message) or not message.editable or not Rules.can_message(ui.career,id): return
+			var current: Dictionary=World.profile(ui.career,id)
+			if current.is_empty(): return
+			var social: Dictionary=Rules.social(ui.career)
+			var live_status: String=Rules.presence(ui.career,id,ui.party_ids)
+			load("res://scripts/social_dialogue_menu.gd").open(ui,id,message,current,presence_text(ui,id,live_status),ui._t(Dialogue.relationship(social,id)),int(Dialogue.bond(social,id)["trust"]),Rules.message_suggestions(ui.career,id,ui.ui_language,ui.party_ids)),true)
+		topics.name="SocialDialogueTopics"
+		SocialDesign.action(topics,true,"MESSAGES")
+		topics.custom_minimum_size.y=42
+		topics.disabled=not message.editable
+		compose.add_child(topics)
+		compose.move_child(topics,0)
 	for i in range(options.size()):
 		var phrase := str(options[i]["text"])
 		var suggestion: Button = _link_button(ui,phrase,Callable(ui,"_send_social_message").bind(id,phrase),false,Color("#a890ff")) if link else ui._button(phrase,Callable(ui,"_send_social_message").bind(id,phrase),false)

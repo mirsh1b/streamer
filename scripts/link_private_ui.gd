@@ -335,6 +335,17 @@ static func build(ui,parent: Control) -> void:
 	input.editable=not _busy(ui) and Inbox.can_message(ui.career,id)
 	Sections.input_style(input)
 	compose.add_child(input)
+	var topics := _button(ui,compose,"Темы общения",func():
+		if not is_instance_valid(input) or not input.editable or _busy(ui) or not Inbox.can_message(ui.career,id): return
+		var current: Dictionary=Inbox.author(ui.career,id,true)
+		if current.is_empty(): return
+		var local: Dictionary=Inbox.state(ui.career)
+		var status_text: String=Inbox.presence(ui.career,id)
+		var relation: Dictionary=Inbox.Dialogue.bond(local,id)
+		load("res://scripts/social_dialogue_menu.gd").open(ui,id,input,current,ui._t(status_text),ui._t(Inbox.Dialogue.relationship(local,id)),int(relation["trust"]),Inbox.Dialogue.suggestions(ui.career,local,id,status_text,0.0),true),true)
+	topics.name="LinkDialogueTopics"
+	topics.disabled=not input.editable
+	compose.move_child(topics,0)
 	var send := _button(ui,compose,"Отправить",func(): _send(ui,id,input),true)
 	send.size_flags_horizontal=Control.SIZE_SHRINK_END
 	send.disabled=not input.editable or input.text.strip_edges().is_empty()
