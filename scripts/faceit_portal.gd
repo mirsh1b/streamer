@@ -816,6 +816,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		["STATS","Статистика",Callable(ui,"_show_page").bind("STATS")],
 		["MATCHES","История матчей",Callable(ui,"_set_faceit_tab").bind("MATCHES")],
 		["SOCIAL","Друзья",Callable(ui,"_show_page").bind("SOCIAL")],
+		["LFG","Поиск пати",Callable(ui,"_open_faceit_social").bind("LFG")],
 		["LIVE","LIVE · Матчи",Callable(ui,"_open_live_list")],
 		["FACEIT_MONTHLY","Ладдер месяца",Callable(ui,"_show_page").bind("FACEIT_MONTHLY")],
 		["FACEIT_SEASON","Сезон",Callable(ui,"_show_page").bind("FACEIT_SEASON")],
@@ -829,7 +830,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.custom_minimum_size.y = 40
 		button.clip_text = true
-		button.icon = Art.nav_icon("FACEIT" if key in ["HOME","PLAY"] else ("PROFILE" if key in ["ACCOUNTS","AVATARS"] else ("SOCIAL" if key=="REPORTS" else "CALENDAR" if key=="MATCHES" else key)),false)
+		button.icon = Art.nav_icon("FACEIT" if key in ["HOME","PLAY"] else ("PROFILE" if key in ["ACCOUNTS","AVATARS"] else ("SOCIAL" if key in ["REPORTS","LFG"] else "CALENDAR" if key=="MATCHES" else key)),false)
 		button.add_theme_color_override("icon_normal_color",ORANGE if selected else WHITE)
 		button.add_theme_constant_override("icon_max_width",17)
 		var nav_style: StyleBoxFlat=ui._make_style(Color("#322119") if selected else Color("#191919"),Color("#8f421f") if selected else Color("#262626"),5)

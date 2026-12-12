@@ -785,10 +785,18 @@ func _show_page(page_id: String) -> void:
 		faceit_login_required=not _faceit_can_resume()
 	if page_id == "FACEIT":
 		faceit_workspace = true
+	# Old SOCIAL/LFG links and browser history keep working, but the finder
+	# is now a separate native FACEIT tab rather than part of Friends.
+	if page_id=="SOCIAL" and faceit_workspace and social_tab=="LFG" and not faceit_login_required and _faceit_can_resume():
+		page_id="FACEIT"
+		faceit_tab="LFG"
+		social_tab="FRIENDS"
 	# Account chooser is an entry gate, not a way to advance the game clock.
 	if faceit_workspace and (faceit_login_required or not _faceit_can_resume()) and page_id in FACEIT_PAGES:
 		if page_id=="SOCIAL" and social_tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG"]:
 			set_meta("pending_faceit_social",social_tab)
+		if page_id=="FACEIT" and faceit_tab=="LFG":
+			set_meta("pending_faceit_social","LFG")
 		faceit_login_required = true
 		page_id = "FACEIT"
 		faceit_tab = "ACCOUNTS"
@@ -1418,6 +1426,9 @@ func _build_faceit() -> void:
 	if faceit_tab=="MATCHES":
 		FaceitPortal.match_history(self)
 		return
+	if faceit_tab=="LFG":
+		load("res://scripts/link_sections.gd").lfg(self,page_container)
+		return
 	if faceit_tab=="REPORTS":
 		FaceitPortal.header(self)
 		FaceitUI.moderation_center(self,page_container)
@@ -2001,7 +2012,7 @@ func _open_npc_parties() -> void:
 	browser.build(self)
 
 
-func _request_join_npc_party(id: String,public_lfg: bool = false) -> void:
+func _request_join_npc_party(id: String,public_lfg: bool = false,expected_members: Array = []) -> void:
 	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
@@ -2011,6 +2022,10 @@ func _request_join_npc_party(id: String,public_lfg: bool = false) -> void:
 		social_notice = "LEAVE YOUR PARTY FIRST"
 	else:
 		var members := SharedQueue.LFG.members(career,id) if public_lfg else FaceitWorld.npc_party(career,id)
+		if public_lfg and not expected_members.is_empty() and members!=expected_members:
+			social_notice="Состав изменился. Выбери актуальную пати."
+			_show_page(active_page)
+			return
 		social_notice = FaceitRules.request_join_party(career,members,public_lfg)
 		if social_notice == "JOINED NPC PARTY":
 			if public_lfg: SharedQueue.LFG.transfer(career,id,SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
@@ -6823,7 +6838,7 @@ func _rate_teammate(id: String, positive: bool) -> void:
 
 
 func _set_faceit_tab(tab: String) -> void:
-	if match_busy or activity_busy or role_selecting or planner_running or not tab in ["PLAY","MATCHES","ACCOUNTS","AVATARS","REPORTS"]:
+	if match_busy or activity_busy or role_selecting or planner_running or not tab in ["PLAY","MATCHES","ACCOUNTS","AVATARS","REPORTS","LFG"]:
 		return
 	if (faceit_login_required or not FaceitAccounts.signed_in(career)) and tab!="ACCOUNTS":
 		return
@@ -7075,6 +7090,10 @@ func _open_faceit_social(tab: String) -> void:
 		set_meta("pending_faceit_social",tab)
 		faceit_tab="ACCOUNTS"
 		_show_page("FACEIT")
+		return
+	if tab=="LFG":
+		social_tab="FRIENDS"
+		_set_faceit_tab("LFG")
 		return
 	_show_page("SOCIAL")
 	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",0)

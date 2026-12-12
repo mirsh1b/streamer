@@ -611,7 +611,7 @@ static func social(ui) -> void:
 		_link_social(ui)
 		return
 	var state := Rules.social(ui.career)
-	if not ui.social_tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG"]: ui.social_tab="FRIENDS"
+	if not ui.social_tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS"]: ui.social_tab="FRIENDS"
 	# Party Hub has its own compact navigation and explicit back links.
 	if ui.social_tab=="PARTNERS":
 		Sessions.build(ui,ui.page_container)
@@ -621,7 +621,7 @@ static func social(ui) -> void:
 	tabs.add_theme_constant_override("h_separation",5)
 	tabs.add_theme_constant_override("v_separation",4)
 	ui.fixed_page_bar.add_child(tabs)
-	for item in [["FRIENDS","FRIENDS"],["INCOMING","INCOMING REQUESTS"],["OUTGOING","OUTGOING REQUESTS"],["INVITES","PARTY INVITES"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"],["RIVALS","RIVALS"],["PARTNERS","Напарники"],["LFG","Поиск пати"]]:
+	for item in [["FRIENDS","FRIENDS"],["INCOMING","INCOMING REQUESTS"],["OUTGOING","OUTGOING REQUESTS"],["INVITES","PARTY INVITES"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"],["RIVALS","RIVALS"],["PARTNERS","Напарники"]]:
 		var key := str(item[0])
 		var title: String = str({"FRIENDS":"Друзья","INCOMING":"Входящие","OUTGOING":"Исходящие","INVITES":"Приглашения","MESSAGES":"Диалоги","COMMUNITY":"Сообщества","FILTERS":"Фильтры","RIVALS":"Соперники","PARTNERS":"Напарники","LFG":"Поиск пати"}[key])
 		if key == "INVITES":
@@ -641,9 +641,6 @@ static func social(ui) -> void:
 		if ui.social_tab!=key:
 			tab.add_theme_stylebox_override("normal",SocialDesign.skin(Color("#1b2028"),Color("#1b2028"),10,5))
 		tabs.add_child(tab)
-	if ui.social_tab=="LFG":
-		LinkSections.lfg(ui,ui.page_container)
-		return
 	# Rivals need neither a friend-presence scan nor the party toolbar.
 	if ui.social_tab=="RIVALS":
 		_rival_list(ui,state)
