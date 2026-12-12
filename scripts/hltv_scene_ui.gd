@@ -148,6 +148,9 @@ static func player_metrics(ui,parent: Control,id: String) -> void:
 			tint=D.GREEN if rating>=1.15 else (D.RED if rating<0.90 else INK)
 		var value := text(ui,cell,metric(p,key),13,tint,true)
 		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	# Button is not a Container; its child minimum does not propagate automatically.
+	var minimum := inset.get_combined_minimum_size()
+	b.custom_minimum_size=Vector2(maxf(96.0,minimum.x),maxf(60.0,minimum.y))
 
 static func masthead(ui,parent: Control,active: String) -> void:
 	var mast := block(parent,HEADER,7)
@@ -161,7 +164,7 @@ static func masthead(ui,parent: Control,active: String) -> void:
 	brand.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	for entry in [["Команды","SCENE"],["Рейтинг","CLUBS"],["Турниры","TOURNAMENTS"],["Статистика","PRO_STATS"],["Контракты","CAREER"],["Состав","ROSTER"],["Рынок клубов","MARKET"]]:
 		var b := link(ui,nav,str(entry[0]),Callable(ui,"_open_career_page").bind(str(entry[1])))
-		b.custom_minimum_size.x=96 if str(entry[1])=="MARKET" else 86
+		b.custom_minimum_size.x=128 if str(entry[1])=="MARKET" else 96
 		if str(entry[1])==active:
 			var selected := UI.surface(Color("#20394f"),BLUE,3)
 			selected.bg_color=Color("#20394f")
@@ -172,7 +175,7 @@ static func masthead(ui,parent: Control,active: String) -> void:
 			b.add_theme_stylebox_override("normal",selected)
 			b.add_theme_color_override("font_color",INK)
 	var results := link(ui,nav,"Результаты",open_results.bind(ui,0))
-	results.custom_minimum_size.x=94
+	results.custom_minimum_size.x=106
 
 static func rank_index(rankings: Array) -> Dictionary:
 	var result := {}
@@ -459,6 +462,20 @@ static func result_team(ui,parent: Control,tag: String,won: bool) -> void:
 		b.disabled=true
 		b.tooltip_text=ClubNames.club_display_name(tag)+" · Клуб больше не доступен"
 
+static func result_score(ui,parent: Control,m: Dictionary,value: String,suffix: String="",won: bool=false) -> Button:
+	var score := link(ui,parent,value,open_results.bind(ui,int(m["id"])))
+	score.name="HLTVRecentResult_"+str(m["id"])+suffix
+	score.custom_minimum_size=Vector2(64 if suffix.is_empty() else 48,34)
+	score.add_theme_font_size_override("font_size",17)
+	score.add_theme_color_override("font_color",D.GREEN if won else INK)
+	var skin := UI.surface(Color("#101e2b"),BLUE.darkened(0.5),3)
+	skin.bg_color=Color("#101e2b")
+	skin.set_content_margin_all(4)
+	score.add_theme_stylebox_override("normal",skin)
+	score.alignment=HORIZONTAL_ALIGNMENT_CENTER
+	score.tooltip_text="%s · %s · Открыть протокол"%[Calendar.date_text(int(m["day"])),str(m["map"])]
+	return score
+
 static func result_preview(ui,parent: Control,club: String="") -> void:
 	heading(ui,parent,"Последние результаты")
 	var box := block(parent,DARK)
@@ -471,22 +488,27 @@ static func result_preview(ui,parent: Control,club: String="") -> void:
 	for m in results:
 		var result_card := block(box,ROW,4)
 		result_card.add_theme_constant_override("separation",3)
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation",4)
-		result_card.add_child(line)
-		result_team(ui,line,str(m["a"]),int(m["score_a"])>int(m["score_b"]))
-		var score := link(ui,line,"%d:%d"%[m["score_a"],m["score_b"]],open_results.bind(ui,int(m["id"])))
-		score.name="HLTVRecentResult_"+str(m["id"])
-		score.custom_minimum_size=Vector2(64,34)
-		score.add_theme_font_size_override("font_size",17)
-		score.add_theme_color_override("font_color",INK)
-		var score_skin := UI.surface(Color("#101e2b"),BLUE.darkened(0.5),3)
-		score_skin.bg_color=Color("#101e2b")
-		score_skin.set_content_margin_all(4)
-		score.add_theme_stylebox_override("normal",score_skin)
-		score.alignment=HORIZONTAL_ALIGNMENT_CENTER
-		score.tooltip_text="%s · %s · Открыть протокол"%[Calendar.date_text(int(m["day"])),str(m["map"])]
-		result_team(ui,line,str(m["b"]),int(m["score_b"])>int(m["score_a"]))
+		var a_won := int(m["score_a"])>int(m["score_b"])
+		var b_won := int(m["score_b"])>int(m["score_a"])
+		if club.is_empty() or D.width(ui)<720.0:
+			# Compact editorial scoreboards leave each club the full row width.
+			var home := HBoxContainer.new()
+			home.add_theme_constant_override("separation",4)
+			result_card.add_child(home)
+			result_team(ui,home,str(m["a"]),a_won)
+			result_score(ui,home,m,str(m["score_a"]),"_home",a_won)
+			var away := HBoxContainer.new()
+			away.add_theme_constant_override("separation",4)
+			result_card.add_child(away)
+			result_team(ui,away,str(m["b"]),b_won)
+			result_score(ui,away,m,str(m["score_b"]),"_away",b_won)
+		else:
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation",4)
+			result_card.add_child(line)
+			result_team(ui,line,str(m["a"]),a_won)
+			result_score(ui,line,m,"%d:%d"%[m["score_a"],m["score_b"]])
+			result_team(ui,line,str(m["b"]),b_won)
 		var detail := text(ui,result_card,"%s · %s"%[Calendar.date_text(int(m["day"])),str(m["map"])],11,MUTED)
 		detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	if results.is_empty():
