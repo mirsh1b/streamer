@@ -4,14 +4,14 @@
 
 ## Как открыть
 
-1. Открой проект NEXT ROUND в Godot 4.7.2.
+1. Открой проект NEXT ROUND в Godot 4.8 (версия проекта).
 2. В файловой системе редактора открой res://mockups/player_development/mockup_gallery.tscn.
 3. Нажми F6 — Запустить текущую сцену.
 4. Переключай варианты кнопками в верхней части экрана.
 
 Альтернативно из терминала:
 
-Godot_v4.7.2-stable_linux.x86_64 --path /путь/к/проекту res://mockups/player_development/mockup_gallery.tscn
+godot --path /путь/к/проекту res://mockups/player_development/mockup_gallery.tscn
 
 ## Варианты
 
