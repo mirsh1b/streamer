@@ -1,5 +1,5 @@
 {
   "category": "Игра",
   "title": "Карты AIM HUB из Steam Workshop",
-  "body": "Для дуэлей AIM HUB добавлена отдельная ротация карт Counter-Strike 2 из Steam Workshop: Rifle — aim_redline и 1v1 aim map; Pistol — 1v1 Pistol Aim Pro и aim_pistol_cs2; AWP — AWP LEGO 2 (official) и awp_india. Карта выбирается детерминированно по seed матча."
+  "body": "Ротация дуэлей: Rifle — aim_redline и 1v1 aim map; Pistol — 1v1 Pistol Aim Pro и aim_pistol_cs2; AWP — AWP LEGO 2 и awp_india. Карта зависит от seed матча."
 }
