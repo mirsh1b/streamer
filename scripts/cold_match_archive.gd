@@ -4,6 +4,7 @@ extends RefCounted
 # Public scoreboards and private proof stay separate. Only the save worker
 # encodes sealed pages; gameplay moves bounded, detached records.
 const Codec = preload("res://scripts/career_save_codec.gd")
+const DiskPage = preload("res://scripts/cold_checkpoint_page.gd")
 const FIELD := "cold_match_archive_v1"
 const VERSION := 1
 const PAGE_ROWS := 32
@@ -209,6 +210,52 @@ static func apply_compaction(target: Dictionary,replacements: Dictionary) -> voi
 static func is_sealed_packed(page: Dictionary) -> bool:
 	return page.is_read_only() and page.size()==3 and page.has_all(["bytes","digest","zstd"]) and (page["bytes"] is int or page["bytes"] is float) and page["digest"] is String and page["zstd"] is String
 
+# Disk pages are actual runtime Objects, not magic JSON fields that could
+# be forged by a legacy checkpoint. They are only installed after publish.
+static func is_disk_page(page: Dictionary) -> bool:
+	return page.get("_runtime_disk_page") is DiskPage
+
+static func has_disk_pages(career: Dictionary) -> bool:
+	var s:=live_state(career)
+	if s.is_empty(): return false
+	for page in s["pages"].values():
+		if page is Dictionary and is_disk_page(page): return true
+	return false
+
+static func materialize_page(page: Dictionary) -> Dictionary:
+	if not is_disk_page(page): return page
+	var backing: DiskPage=page["_runtime_disk_page"]
+	return backing.materialize()
+
+static func disk_matches(page: Dictionary,path: String,checkpoint: Dictionary,frames: Array) -> bool:
+	if not is_disk_page(page): return false
+	var backing: DiskPage=page["_runtime_disk_page"]
+	return backing.matches_checkpoint(path,checkpoint,frames)
+
+# Rebase every offloaded page to the newly published primary. The normal
+# acknowledgement replaces only identical live/snapshot pages. Old readers
+# can still use the independently rotated backup until acknowledgement.
+static func disk_replacements(path: String,checkpoint: Dictionary,replacements: Dictionary) -> Dictionary:
+	if not checkpoint.has_all(["file_bytes","raw_bytes","digest","page_frames","page_sources"]): return replacements
+	var enabled:=OS.get_environment("NR_ENABLE_DISK_COLD_PAGES")=="1"
+	var result:=replacements.duplicate()
+	var sources: Dictionary=checkpoint["page_sources"]
+	for id in sources.keys():
+		var page: Dictionary=sources[id]
+		var already:=is_disk_page(page)
+		if not already and (not enabled or not is_sealed_packed(page)): continue
+		var frames: Variant=checkpoint["page_frames"].get(id)
+		if not frames is Array or frames.is_empty() or frames.size()>DiskPage.MAX_FRAMES: continue
+		var backing:=DiskPage.new()
+		backing.configure(path,checkpoint,frames,page)
+		var locator: Dictionary={"bytes":page["bytes"],"digest":page["digest"],"_runtime_disk_page":backing}
+		locator.make_read_only()
+		var before: Dictionary=page
+		if result.has(id): before=result[id]["before"]
+		result[id]={"before":before,"after":locator}
+		sources[id]=locator
+	return result
+
 static func clear_cache() -> void:
 	_cache_lock.lock()
 	_cache.clear()
@@ -225,7 +272,7 @@ static func cache_metrics() -> Dictionary:
 	return result
 
 static func _decode_page(page: Dictionary) -> Dictionary:
-	if not is_sealed_packed(page): return _decode_page_uncached(page)
+	if not is_sealed_packed(page) and not is_disk_page(page): return _decode_page_uncached(page)
 	_cache_lock.lock()
 	for i in range(_cache.size()):
 		if is_same(_cache[i]["source"],page):
@@ -262,6 +309,10 @@ static func _decode_page(page: Dictionary) -> Dictionary:
 	return decoded
 
 static func _decode_page_uncached(page: Dictionary) -> Dictionary:
+	if is_disk_page(page):
+		var materialized:=materialize_page(page)
+		if materialized.is_empty(): return {}
+		return _decode_page_uncached(materialized)
 	if page.get("records") is Dictionary: return page["records"]
 	var count: Variant=page.get("bytes")
 	var digest: Variant=page.get("digest")

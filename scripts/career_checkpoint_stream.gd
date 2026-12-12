@@ -34,9 +34,12 @@ var _page_frames: Dictionary = {}
 var _page_sources: Dictionary = {}
 var _previous_page_frames: Dictionary = {}
 var _previous_page_sources: Dictionary = {}
+var _source_path: String=""
+var _previous_checkpoint: Dictionary={}
 var _reused_pages := 0
 
 static func eligible(career: Dictionary) -> bool:
+	if Cold.has_disk_pages(career): return true
 	for key in career:
 		if not key is String: return false
 	var archive: Variant = career.get("world_prehistory",{})
@@ -76,6 +79,8 @@ func write_checkpoint(path: String, career: Dictionary, source_path: String = ""
 	if _source!=null:
 		_previous_page_frames=previous.get("page_frames",{})
 		_previous_page_sources=previous.get("page_sources",{})
+		_source_path=source_path
+		_previous_checkpoint=previous
 	for key in keys:
 		if not _ok: break
 		var raw_start:=_total
@@ -187,9 +192,13 @@ func _emit_cold_pages(pages: Dictionary) -> void:
 		_flush()
 		var start := _section.size()
 		var page: Variant=pages[key]
-		var sealed: bool=page is Dictionary and Cold.is_sealed_packed(page)
+		var disk: bool=page is Dictionary and Cold.is_disk_page(page)
+		var sealed: bool=page is Dictionary and (Cold.is_sealed_packed(page) or disk)
 		var prior: Variant=_previous_page_frames.get(key)
-		if sealed and is_same(page,_previous_page_sources.get(key)) and prior is Array and not prior.is_empty():
+		var can_reuse: bool=sealed and prior is Array and not prior.is_empty()
+		if can_reuse:
+			can_reuse=Cold.disk_matches(page,_source_path,_previous_checkpoint,prior) if disk else is_same(page,_previous_page_sources.get(key))
+		if can_reuse:
 			# Every byte belongs to the exact immutable packed object committed
 			# previously. No JSON serialization of this page is necessary.
 			for frame in prior:
@@ -199,7 +208,12 @@ func _emit_cold_pages(pages: Dictionary) -> void:
 				_frame_index+=1
 			_reused_pages+=1
 		else:
-			_append(JSON.stringify(page,"",true,true))
+			var portable: Variant=Cold.materialize_page(page) if disk else page
+			# Never serialize a runtime locator or publish a missing page.
+			if disk and (not portable is Dictionary or portable.is_empty()):
+				_ok=false
+				return
+			_append(JSON.stringify(portable,"",true,true))
 			_flush()
 		if _ok:
 			_page_frames[key]=_section.slice(start)

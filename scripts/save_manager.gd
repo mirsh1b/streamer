@@ -633,6 +633,11 @@ func _write_disk(absolute: String, career: Dictionary, frozen_archive: Dictionar
 	# The old codec is always a safe fallback, including unknown legacy shapes
 	# or an interrupted/ineligible frame reuse. No alternate save format.
 	if expected_digest.is_empty():
+		# An indexed runtime page can only be emitted through the streaming
+		# writer. Never fall back to JSON.stringify on an Object locator.
+		if ColdArchive.has_disk_pages(disk_career):
+			DirAccess.remove_absolute(temp)
+			return false
 		streamed={}
 		var serialized := JSON.stringify(disk_career,"",true,true)
 		expected_digest=Codec.write_text_digest(temp,serialized)
@@ -700,7 +705,7 @@ func _write_disk(absolute: String, career: Dictionary, frozen_archive: Dictionar
 		CheckpointIndex.publish(absolute,disk_career,streamed)
 	else:
 		_stream_checkpoint_cache={}
-	_cold_compaction_result=prepared.get("replacements",{})
+	_cold_compaction_result=ColdArchive.disk_replacements(absolute,streamed,prepared.get("replacements",{}))
 	_write_launcher_profile(absolute,career)
 	_compact_legacy_migration_backups(absolute)
 	_publish_size_report(absolute,streamed)
