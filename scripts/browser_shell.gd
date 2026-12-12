@@ -782,8 +782,6 @@ func open_site(site: String) -> void:
 			return
 		# Restore the last FACEIT route without reauthenticating or resetting account data.
 		game.set("room_open",false)
-		game.set("clock_running",false)
-		game.set("clock_accumulator",0.0)
 	if site=="aim" and state["active"]!="aim":
 		state["aim_return"] = state["active"]
 	state["active"] = site
@@ -894,8 +892,6 @@ func _address_entered(raw: String) -> void:
 			return
 		if not bool(game.get("faceit_workspace")):
 			game.set("room_open",false)
-			game.set("clock_running",false)
-			game.set("clock_accumulator",0.0)
 		game.set("faceit_login_required",false)
 	game.set("faceit_workspace",site=="faceit")
 	if page=="FACEIT":

@@ -792,10 +792,7 @@ func _show_page(page_id: String) -> void:
 	if changed_page and is_instance_valid(memory_watch): memory_watch.note_navigation()
 	# Drop a closed room's transient reference, not career.last_match.
 	if not room_open and not match_busy and room_simulator==null and not room_result.is_empty(): room_result={}
-	# Opening a schedule is a planning action, not consent to advance time.
-	if page_id == "CALENDAR" and changed_page and not activity_busy and not match_busy:
-		clock_running = false
-		clock_accumulator = 0.0
+	# Navigation never changes the selected clock state or its partial step.
 	if page_id == "AIM" and changed_page:
 		aim_return_page = active_page if not active_page.is_empty() else "OVERVIEW"
 	if active_page=="LIVE" and page_id!="LIVE": ProfileLiveMatch.clear_pin(self)
@@ -1119,8 +1116,6 @@ func _faceit_enter_site(resume_route: bool = true) -> void:
 	faceit_workspace = true
 	faceit_login_required = not _faceit_can_resume()
 	faceit_tab = "ACCOUNTS" if faceit_login_required else "PLAY"
-	clock_running = false
-	clock_accumulator = 0.0
 	social_notice = ""
 	_show_page("FACEIT")
 
@@ -1911,7 +1906,6 @@ func _tournament_day() -> void:
 func _open_analysis_training(focus: String) -> void:
 	if match_busy or activity_busy or planner_running or not Attributes.FOCUS.has(focus):
 		return
-	_pause_clock(false)
 	section_preferences["TRAINING"]="SESSIONS"
 	set_meta("TrainingFocus",0 if focus in ["AIM","UTILITY","MOVEMENT"] else 1)
 	_open_career_page("TRAINING")
@@ -1990,7 +1984,6 @@ func _open_npc_parties() -> void:
 		return
 	if is_instance_valid(get_node_or_null("NpcPartyBrowser")):
 		return
-	clock_running = false
 	var browser := preload("res://scripts/npc_party_browser.gd").new()
 	add_child(browser)
 	browser.build(self)
@@ -6146,7 +6139,6 @@ func _remember_planner_draft(day: int, plan: Dictionary) -> void:
 func _select_planner_day(day: int) -> void:
 	if match_busy or activity_busy or planner_running:
 		return
-	_pause_clock(false)
 	section_preferences["CALENDAR"]="PLAN"
 	planner_day = clampi(day,int(career["day"]),Calendar.Dates.month_bounds(int(career["day"])).y)
 	calendar_week_offset = 0
@@ -6369,7 +6361,6 @@ func _calendar_change_week(direction: int) -> void:
 	var earliest := -floori(float(int(career["day"])-1)/7.0)
 	section_preferences["CALENDAR"]="WEEK"
 	calendar_week_offset = 0 if direction==0 else clampi(calendar_week_offset+direction,earliest,522)
-	_pause_clock(false)
 	_show_page("CALENDAR")
 
 
@@ -6836,9 +6827,6 @@ func _open_social_contact(id: String) -> void:
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
 	if not _faceit_can_resume() or not FaceitRules.can_message(career,id):
 		return
-	if not faceit_workspace:
-		clock_running=false
-		clock_accumulator=0.0
 	faceit_workspace=true
 	faceit_login_required=false
 	social_tab = "FRIENDS" if FaceitRules.is_friend(career,id) else "MESSAGES"
@@ -6855,9 +6843,6 @@ func _open_social_contact(id: String) -> void:
 func _open_faceit_social(tab: String) -> void:
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
 	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG"]: return
-	if not faceit_workspace:
-		clock_running=false
-		clock_accumulator=0.0
 	faceit_workspace=true
 	faceit_login_required=not _faceit_can_resume()
 	social_tab=tab
