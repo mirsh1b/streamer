@@ -5,19 +5,20 @@ const Art = preload("res://scripts/visual_assets.gd")
 const Icons = preload("res://scripts/link_visuals.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
+const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const INK := Color("#f4f3f1")
-const MUTED := Color("#a8a6a4")
+const MUTED := Color("#a2aab8")
 const ORANGE := Color("#ff8b4e")
 const ONLINE := Color("#63d6a1")
-const SURFACE := Color("#1d2027")
-const EDGE := Color("#343942")
+const SURFACE := Color("#1a1e25")
+const EDGE := Color("#303641")
 
 static func skin(bg: Color, edge: Color, x: float = 12.0, y: float = 9.0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color=bg
 	s.border_color=edge
 	s.set_border_width_all(1)
-	s.set_corner_radius_all(10)
+	s.set_corner_radius_all(7)
 	# Same opt-out used by the matchmaking panel: preserve deliberate local accents.
 	s.set_meta("lobby_surface",true)
 	s.content_margin_left=x
@@ -43,7 +44,7 @@ static func caption(ui, value: String, size: int, tint: Color = INK, strong: boo
 	return l
 
 static func action(button: Button, primary: bool = false, glyph: String = "") -> void:
-	var normal := skin(Color("#f36a30") if primary else Color("#252a33"),Color("#ff9258") if primary else EDGE,12,7)
+	var normal := skin(Color("#ff7940") if primary else Color("#252b35"),Color("#ff9258") if primary else EDGE,12,7)
 	button.add_theme_stylebox_override("normal",normal)
 	button.add_theme_stylebox_override("hover",skin(Color("#ff884a") if primary else Color("#303743"),ORANGE,12,7))
 	var pressed := skin(Color("#d75122") if primary else Color("#3d302a"),ORANGE,12,7)
@@ -53,7 +54,8 @@ static func action(button: Button, primary: bool = false, glyph: String = "") ->
 	button.add_theme_stylebox_override("focus",skin(Color.TRANSPARENT,ORANGE,12,7))
 	for key in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
 		button.add_theme_color_override(key,Color("#17100b") if primary else INK)
-	button.add_theme_color_override("font_disabled_color",Color("#80848c"))
+	button.add_theme_color_override("font_disabled_color",Color("#9299a4"))
+	if not button is OptionButton: button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	button.custom_minimum_size.y=36
 	button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	button.add_theme_font_size_override("font_size",14)
@@ -163,7 +165,7 @@ static func header(ui, contacts: Array) -> void:
 	nick.tooltip_text=nick.text
 	account.add_child(nick)
 	var elo := int(ui.career["elo"])
-	account.add_child(caption(ui,"LVL %d · %d ELO" % [Rules.level(elo),elo],13,ORANGE,true))
+	rank_line(ui,account,elo,24.0)
 	var info := VBoxContainer.new()
 	info.add_theme_constant_override("separation",4)
 	hero.add_child(info)
@@ -195,14 +197,90 @@ static func responsive_columns(workspace: BoxContainer, viewport: Control) -> vo
 	var vertical := viewport.size.x<780.0
 	if workspace.vertical!=vertical: workspace.vertical=vertical
 
+# Use the same cached rank artwork as the profile and match lobby.
+static func rank_line(ui, parent: Control, elo: int, extent: float = 25.0, passive: bool = false) -> HBoxContainer:
+	var rank := HBoxContainer.new()
+	rank.add_theme_constant_override("separation",4)
+	rank.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	parent.add_child(rank)
+	var badge := LevelBadge.make(elo,ui.ui_language=="ru",extent,0,extent)
+	rank.add_child(badge)
+	var number := Icons.contact_label("%d ELO"%elo,13,INK)
+	# Numeric rating stays visible independently of the rank image.
+	number.clip_text=false
+	number.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+	rank.add_child(number)
+	if passive:
+		rank.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return rank
+
+# FACEIT uses its own dense contact presentation rather than LINK's chat card.
+# All overlays ignore input: the whole row remains one native button.
+static func contact_card(ui, parent: Control, texture: Texture2D, nick: String, preview: String, status_text: String, status_color: Color, elo: int, unread: int, time_text: String) -> Button:
+	var button := Button.new()
+	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	parent.add_child(button)
+	contact_style(button,false)
+	var margin := MarginContainer.new()
+	margin.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	button.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,9)
+	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,6)
+	var row := HBoxContainer.new()
+	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation",9)
+	margin.add_child(row)
+	row.add_child(Icons.avatar(texture,42,status_color))
+	var info := VBoxContainer.new()
+	info.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation",2)
+	row.add_child(info)
+	var title := Icons.contact_label(nick,16,INK)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	info.add_child(title)
+	info.add_child(Icons.contact_label(status_text,12,status_color))
+	info.add_child(Icons.contact_label(preview,12,MUTED))
+	var meta := VBoxContainer.new()
+	meta.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	meta.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	meta.add_theme_constant_override("separation",3)
+	row.add_child(meta)
+	rank_line(ui,meta,elo,23.0,true)
+	var tail := HBoxContainer.new()
+	tail.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	tail.alignment=BoxContainer.ALIGNMENT_END
+	tail.add_theme_constant_override("separation",5)
+	meta.add_child(tail)
+	if not time_text.is_empty():
+		var time := Icons.contact_label(time_text,11,MUTED)
+		time.clip_text=false
+		time.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+		tail.add_child(time)
+	if unread>0:
+		var chip := PanelContainer.new()
+		chip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		chip.add_theme_stylebox_override("panel",skin(Color("#ff7940"),Color("#ff7940"),5,1))
+		tail.add_child(chip)
+		var count := Icons.contact_label(str(unread),12,Color("#17100b"))
+		count.clip_text=false
+		count.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+		chip.add_child(count)
+	button.custom_minimum_size.y=maxf(66.0,margin.get_combined_minimum_size().y)
+	return button
+
 static func contact_style(button: Button, selected: bool) -> void:
-	var normal := skin(Color("#302820") if selected else Color("#1b2028"),Color("#69452e") if selected else Color("#1b2028"),0,0)
+	var normal := skin(Color("#2e2927") if selected else Color("#20252e"),Color("#4b3830") if selected else Color("#20252e"),0,0)
 	if selected:
 		normal.border_width_left=3
-		normal.border_color=ORANGE
+		normal.border_color=Color("#b7754f")
 	button.add_theme_stylebox_override("normal",normal)
 	button.add_theme_stylebox_override("hover",skin(Color("#30353f"),ORANGE,0,0))
-	button.add_theme_stylebox_override("pressed",skin(Color("#493329"),ORANGE,0,0))
+	var pressed := skin(Color("#3c3028"),ORANGE,0,0)
+	button.add_theme_stylebox_override("pressed",pressed)
+	button.add_theme_stylebox_override("hover_pressed",pressed)
 	button.add_theme_stylebox_override("focus",skin(Color.TRANSPARENT,ORANGE,0,0))
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 

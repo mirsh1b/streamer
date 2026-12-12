@@ -963,18 +963,18 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 			var presence := presence_color(str(contact["status"]))
 			if str(contact["status"]) in ["ONLINE","PARTY","QUEUED FOR FACEIT"]: presence=Color("#48d98b")
 			var display_name := ("★ " if bool(contact["favorite"]) else "")+str(contact["name"])
-			var unread := Dialogue.unread(Rules.social(ui.career),str(contact["id"]))
-			if unread>0: display_name += "  (%d)"%unread
+			var unread := pending
+			var time_text := ""
 			if not history.is_empty():
 				var at := int(history[0].get("minute",0))
-				display_name += "  ·  %02d:%02d"%[floori(float(posmod(at,1440))/60.0),posmod(at,60)]
-			var card := LinkVisuals.contact_card(card_parent,Art.account_avatar(ui.career,str(contact["id"])),display_name,preview,"%d Elo · %s"%[int(contact["elo"]),presence_text(ui,str(contact["id"]),str(contact["status"]))],presence,false)
+				time_text = "%02d:%02d"%[floori(float(posmod(at,1440))/60.0),posmod(at,60)]
+			var card: Button
 			if ui.faceit_workspace:
-				SocialDesign.contact_style(card,false)
-				var padding := card.get_child(0) as MarginContainer
-				padding.add_theme_constant_override("margin_top",4)
-				padding.add_theme_constant_override("margin_bottom",4)
-				card.custom_minimum_size.y=maxf(58.0,padding.get_combined_minimum_size().y)
+				card=SocialDesign.contact_card(ui,card_parent,Art.account_avatar(ui.career,str(contact["id"])),display_name,preview,presence_text(ui,str(contact["id"]),str(contact["status"])),presence,int(contact["elo"]),unread,time_text)
+			else:
+				if unread>0: display_name += "  (%d)"%unread
+				if not time_text.is_empty(): display_name += "  ·  "+time_text
+				card=LinkVisuals.contact_card(card_parent,Art.account_avatar(ui.career,str(contact["id"])),display_name,preview,"%d Elo · %s"%[int(contact["elo"]),presence_text(ui,str(contact["id"]),str(contact["status"]))],presence,false)
 			card.name=("FaceitContact_%s" if ui.faceit_workspace else "LinkContact_%s")%str(contact["id"])
 			card.set_meta("contact_index",index)
 			card.tooltip_text=text
@@ -1072,7 +1072,8 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		chat.add_child(_link_divider())
 	var header := HBoxContainer.new()
 	details.add_child(header)
-	header.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,id),68) if link else LinkVisuals.avatar(Art.account_avatar(ui.career,id),48,presence_color(str(contact["status"]))))
+	header.add_theme_constant_override("separation",12)
+	header.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,id),68) if link else LinkVisuals.avatar(Art.account_avatar(ui.career,id),58,presence_color(str(contact["status"]))))
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(identity)
@@ -1103,7 +1104,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		var career_status:=Rules.professional_label(ui.career,id)
 		var career_ink:=Color("#e8b968") if career_status=="T1 PRO" else Color("#8bc8e8") if career_status=="T2 PRO" else Color("#b6a2e8") if career_status=="T3 PRO" else Color("#86cba4") if career_status=="ACADEMY" else Color("#9aaabd")
 		LinkSections.chip(subtitle,career_status,career_ink)
-		LinkSections.chip(subtitle,"%s · %d ELO"%[Rules.label(int(p["elo"])),int(p["elo"])],Color("#ff985d"))
+		SocialDesign.rank_line(ui,subtitle,int(p["elo"]),27.0)
 		var presence_ink:=Color("#51dc93") if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else presence_color(status)
 		var presence_label := SocialDesign.caption(ui,"●  "+presence_text(ui,id,status),13,presence_ink,true)
 		presence_label.name="SocialPresence"
@@ -1149,7 +1150,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		actions.add_theme_constant_override("v_separation",6)
 	details.add_child(actions)
 	var joined: bool = ui.party_ids.has(id)
-	var invite: Button = _link_button(ui,ui._t("УДАЛИТЬ ИЗ ПАТИ" if joined else "ПРИГЛАСИТЬ В ПАТИ"),Callable(ui,"_toggle_party").bind(not joined,id),true,Color("#a890ff")) if link else ui._button("УДАЛИТЬ ИЗ ПАТИ" if joined else "ПРИГЛАСИТЬ В ПАТИ", Callable(ui,"_toggle_party").bind(not joined,id),not joined)
+	var invite: Button = _link_button(ui,ui._t("УДАЛИТЬ ИЗ ПАТИ" if joined else "ПРИГЛАСИТЬ В ПАТИ"),Callable(ui,"_toggle_party").bind(not joined,id),true,Color("#a890ff")) if link else ui._button(("Убрать из пати" if joined else "Пригласить в пати") if ui.ui_language=="ru" else ("Remove from party" if joined else "Invite to party"), Callable(ui,"_toggle_party").bind(not joined,id),not joined)
 	if not link: SocialDesign.action(invite,not joined,"INVITES")
 	invite.name = "SocialPartyAction"
 	var reason := Rules.party_invite_reason(ui.career,id)
@@ -1169,7 +1170,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	profile_action.name="SocialOpenNativeProfile"
 	profile_action.disabled=busy
 	actions.add_child(profile_action)
-	var join_party: Button = _link_button(ui,ui._t("ПОПРОСИТЬСЯ В ПАТИ"),Callable(ui,"_request_join_npc_party").bind(id),false,Color("#56dce2")) if link else ui._button("ПОПРОСИТЬСЯ В ПАТИ",Callable(ui,"_request_join_npc_party").bind(id),false)
+	var join_party: Button = _link_button(ui,ui._t("ПОПРОСИТЬСЯ В ПАТИ"),Callable(ui,"_request_join_npc_party").bind(id),false,Color("#56dce2")) if link else ui._button("Вступить в пати" if ui.ui_language=="ru" else "Request to join",Callable(ui,"_request_join_npc_party").bind(id),false)
 	if not link: SocialDesign.action(join_party,false,"GROUPS")
 	join_party.name = "AskJoinNpcParty"
 	join_party.disabled = busy or not ui.party_ids.is_empty() or status not in ["ONLINE","QUEUED FOR FACEIT"]
@@ -1235,7 +1236,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		detail.tooltip_text = ("Дни с принятыми твоими приглашениями: %d\nДни, когда играли в пати: %d\nДни с встречными приглашениями: %d" if ui.ui_language=="ru" else "Days with accepted outgoing invites: %d\nDays played in a party: %d\nDays with reciprocal invites: %d") % [initiative["outgoing"],initiative["played"],initiative["incoming"]]
 		relation.add_child(detail)
 	details.add_child(_link_divider() if link else HSeparator.new())
-	var chat_heading: Label=ui._label(ui._t("RECENT MESSAGES") if link else ui._t("RECENT MESSAGES")+" · "+ui._t(Dialogue.style(id)),12,WHITE,true)
+	var chat_heading: Label=ui._label(ui._t("RECENT MESSAGES") if link else ("Переписка" if ui.ui_language=="ru" else "Conversation")+" · "+ui._t(Dialogue.style(id)),12 if link else 15,WHITE,true)
 	chat_heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	chat.add_child(chat_heading)
 	if link:
@@ -1263,7 +1264,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 				if child is Control: child.visible=query.is_empty() or str(child.get_meta("LinkSearchText","")).contains(query))
 		load("res://scripts/link_sections.gd").remember_chat_scroll(ui,scroll,"faceit-dm:"+str(Accounts.active_id(ui.career))+":"+id)
 	if not link:
-		var log_panel := SocialDesign.surface(chat,Color("#151920"),Color("#252b34"),9,7)
+		var log_panel := SocialDesign.surface(chat,Color("#14181f"),Color("#29313c"),12,9)
 		var scroll := ScrollContainer.new()
 		scroll.name="SocialChatHistory"
 		scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -1294,14 +1295,18 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		message.add_theme_stylebox_override("normal",SocialDesign.skin(Color("#13171e"),SocialDesign.EDGE,9,6))
 		message.add_theme_stylebox_override("focus",SocialDesign.skin(Color("#13171e"),SocialDesign.ORANGE,9,6))
 	compose.add_child(message)
-	var send: Button = _link_button(ui,"➤",func(): _submit_message(ui,id,message),true,Color("#a890ff")) if link else ui._button("ОТПРАВИТЬ",func(): _submit_message(ui,id,message),true)
+	var send: Button = _link_button(ui,"➤",func(): _submit_message(ui,id,message),true,Color("#a890ff")) if link else ui._button("Отправить" if ui.ui_language=="ru" else "Send",func(): _submit_message(ui,id,message),true)
 	if link:
 		send.custom_minimum_size=Vector2(48,44)
 		send.text=""
 		send.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		LinkVisuals.decorate(send,"SEND",Color("#d9c9ff"),24)
 		send.tooltip_text=ui._t("SEND")
-	if not link: SocialDesign.action(send,true,"SEND")
+	if not link:
+		SocialDesign.action(send,true,"SEND")
+		send.custom_minimum_size.y=42
+		message.custom_minimum_size.y=42
+		message.add_theme_font_size_override("font_size",15)
 	send.name = "SocialSendMessage"
 	send.disabled = not message.editable or message.text.strip_edges().is_empty()
 	compose.add_child(send)
@@ -1321,7 +1326,10 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	for i in range(options.size()):
 		var phrase := str(options[i]["text"])
 		var suggestion: Button = _link_button(ui,phrase,Callable(ui,"_send_social_message").bind(id,phrase),false,Color("#a890ff")) if link else ui._button(phrase,Callable(ui,"_send_social_message").bind(id,phrase),false)
-		if not link: SocialDesign.action(suggestion)
+		if not link:
+			SocialDesign.action(suggestion)
+			suggestion.add_theme_font_size_override("font_size",12)
+			suggestion.custom_minimum_size.y=30
 		suggestion.name = "SocialSuggestedMessage%d" % i
 		suggestion.tooltip_text = phrase
 		suggestion.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -1442,13 +1450,13 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 			var own: bool=msg.get("source","")=="PLAYER"
 			var bubble := PanelContainer.new()
 			bubble.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			bubble.add_theme_stylebox_override("panel",SocialDesign.skin(Color("#342b26") if own else Color("#222731"),Color("#4c392c") if own else Color("#222731"),10,7))
+			bubble.add_theme_stylebox_override("panel",SocialDesign.skin(Color("#392c25") if own else Color("#242b36"),Color("#65452e") if own else Color("#303a48"),12,9))
 			var message_line := HBoxContainer.new()
 			message_line.add_theme_constant_override("separation",6)
 			parent.add_child(message_line)
 			var space := Control.new()
 			space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			space.size_flags_stretch_ratio=0.25
+			space.size_flags_stretch_ratio=0.4
 			if own: message_line.add_child(space)
 			message_line.add_child(bubble)
 			if not own: message_line.add_child(space)
@@ -1470,14 +1478,14 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 			var quote: Label=ui._label(("↳ Ответ на: " if ui.ui_language=="ru" else "↳ Reply to: ")+str(original.get("text","")).replace("\n"," ").left(110),11,Color("#78c9c9"),false)
 			quote.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			row.add_child(quote)
-		var body: Label = _link_label("",16) if not ui.faceit_workspace else ui._label("",13,WHITE,false)
+		var body: Label = _link_label("",16) if not ui.faceit_workspace else SocialDesign.caption(ui,"",14,SocialDesign.INK)
 		body.text = Dialogue.message_text(msg,ui.ui_language)
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(body)
 		if observer!=null and not Dialogue.owner_read(s,id,msg): observer.watch(body,int(msg.get("serial",0)),row)
 		if msg.get("source","")=="PLAYER":
 			body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			body.add_theme_color_override("font_color",Color("#d8fbf8") if not ui.faceit_workspace else GREEN)
+			body.add_theme_color_override("font_color",Color("#d8fbf8") if not ui.faceit_workspace else Color("#ffe4d2"))
 			# An unread outgoing message is normal delivery state, not a toast.
 			# Keep the thread compact; unread totals remain visible in the contact list.
 			if str(msg.get("delivery",""))=="READ":
