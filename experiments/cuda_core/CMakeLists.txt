@@ -17,7 +17,7 @@ set(validator "${CMAKE_CURRENT_BINARY_DIR}/generated_validation.cuh")
 add_custom_command(OUTPUT "${gen}" "${validator}"
   COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate_combat.py" "${cpu}" "${gen}" "${validator}"
   DEPENDS generate_combat.py "${cpu}/native_round.cpp" "${cpu}/dm_combat.inc" "${cpu}/trace_validation.inc" VERBATIM)
-add_library(nr_cuda_core SHARED cuda_core.cu "${gen}" "${validator}")
+add_library(nr_cuda_core SHARED cuda_core.cu hybrid_scheduler.cpp "${gen}" "${validator}")
 target_include_directories(nr_cuda_core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_options(nr_cuda_core PRIVATE
   $<$<COMPILE_LANGUAGE:CUDA>:--fmad=false>
@@ -26,3 +26,9 @@ target_compile_options(nr_cuda_core PRIVATE
   $<$<COMPILE_LANGUAGE:CUDA>:--expt-extended-lambda>)
 target_link_libraries(nr_cuda_core PRIVATE Threads::Threads)
 set_target_properties(nr_cuda_core PROPERTIES CUDA_RUNTIME_LIBRARY Static)
+
+# Must remain OFF until an approved exact parity / performance qualification.
+option(NR_CUDA_QUALIFIED "Allow explicitly opted-in GPU results after qualification" OFF)
+if(NR_CUDA_QUALIFIED)
+  target_compile_definitions(nr_cuda_core PRIVATE NR_CUDA_QUALIFIED=1)
+endif()
