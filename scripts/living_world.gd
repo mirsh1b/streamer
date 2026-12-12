@@ -565,12 +565,14 @@ static func _prepare_person_training(p: Dictionary,day: int,rng: RandomNumberGen
 	var course:=Academy.active(p,day)
 	if not course.is_empty(): main=str(course["role"])
 	var role:=main
-	if rng.randf()>=0.7:
+	var draw:=rng.randf()
+	if draw>=0.7:
 		var pick:=rng.randi_range(0,4)
 		role=str(Roles.ROLES[pick])
 		if aptitude is Dictionary and pick<3:
 			var secondary:=str(aptitude.get("secondary",""))
 			if secondary in Roles.ROLES: role=secondary
+	role=Academy.focus_role(course,role,draw)
 	var intensity:=ControllerRules.training_factor(p)
 	return {"role":role,"intensity":intensity,"academy":not course.is_empty()}
 

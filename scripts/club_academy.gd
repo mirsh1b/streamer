@@ -9,6 +9,7 @@ const DURATION:=28
 const COOLDOWN:=28
 const COST:=[120,480,1600]
 const ENTRY_ELO:=[900,1200,1500]
+const FOCUS_SHARE:=0.90
 
 # Includes an already paid course that starts tomorrow. A pending course
 # occupies the same single slot as an active one.
@@ -23,6 +24,11 @@ static func pending_or_active(p: Dictionary,day: int) -> Dictionary:
 	if str(row.get("club","")).is_empty() or not str(row.get("role","")) in Roles.ROLES: return {}
 	return row
 
+# Redirect existing practice rather than increasing its intensity, budget
+# or duration. The caller still consumes the original RNG draws.
+static func focus_role(course: Dictionary,normal: String,draw: float) -> String:
+	return str(course["role"]) if not course.is_empty() and draw<FOCUS_SHARE else normal
+
 static func active(p: Dictionary,day: int) -> Dictionary:
 	var row:=pending_or_active(p,day)
 	return row if not row.is_empty() and day>=int(row["start"]) else {}
@@ -35,19 +41,32 @@ static func matches(pointer: Dictionary,p: Dictionary,tag: String) -> bool:
 
 # Drop stale club pointers without ending an unrelated course. Keep the
 # personal report intact and never charge again during reconciliation.
-static func refresh_club(b: Dictionary,index: Dictionary,tag: String,day: int) -> bool:
+static func refresh_club(b: Dictionary,index: Dictionary,tag: String,day: int,retired: Dictionary={}) -> bool:
 	var pointer: Variant=b.get("academy_v1")
 	if not pointer is Dictionary or pointer.is_empty():
 		b.erase("academy_v1")
 		return false
-	var p: Dictionary=index.get(str(pointer.get("id","")),{})
+	var id:=str(pointer.get("id",""))
+	var p: Dictionary=index.get(id,retired.get(id,{}))
 	if matches(pointer,p,tag):
 		if not pending_or_active(p,day).is_empty(): return true
 		var row: Dictionary=p["academy_v1"]
 		if day>=int(row.get("until",day)) or p.has("retired_day") or bool(p.get("retired",false)) or not str(p.get("career_life",{}).get("club","")).is_empty():
 			finish(p,tag,day)
+		if row.has("closed_day"): remember_report(b,p,row)
 	b.erase("academy_v1")
 	return false
+
+# Only the latest closed course is cached per club. Complete course history
+# remains with the person; the summary is a detached, dated observation.
+static func remember_report(b: Dictionary,p: Dictionary,row: Dictionary) -> void:
+	if not row.has("closed_day"): return
+	var last: Variant=b.get("academy_last_report_v1")
+	if last is Dictionary and int(last.get("start",0))>=int(row.get("start",0)): return
+	var report: Dictionary={"id":str(p.get("id","")),"name":str(p.get("name",p.get("id","")))}
+	for key in ["role","start","until","closed_day","cost","sessions","minutes","focus_sessions","elo_start","elo_end","elo_observed_day","outcome","signed_club"]:
+		if row.has(key): report[key]=row[key]
+	b["academy_last_report_v1"]=report
 
 static func available(p: Dictionary,day: int) -> bool:
 	var id:=str(p.get("id",""))
@@ -115,7 +134,7 @@ static func record_session(p: Dictionary,day: int,role: String,minutes: int) -> 
 	if role==row["role"]: row["focus_sessions"]=int(row.get("focus_sessions",0))+1
 	row["last_session"]=day
 
-static func finish(p: Dictionary,tag: String,day: int) -> void:
+static func finish(p: Dictionary,tag: String,day: int,reason: String="") -> void:
 	var row: Variant=p.get("academy_v1")
 	if not row is Dictionary or str(row.get("club",""))!=tag or row.has("closed_day"): return
 	var until:=int(row.get("until",day))
@@ -124,4 +143,6 @@ static func finish(p: Dictionary,tag: String,day: int) -> void:
 	# not an invented rating for a date no longer in recent history.
 	row["elo_end"]=int(p.get("elo",0))
 	row["elo_observed_day"]=day
-	row["outcome"]="ENDED" if day>=until else ("RETIRED" if p.has("retired_day") or bool(p.get("retired",false)) else ("SIGNED" if not str(p.get("career_life",{}).get("club","")).is_empty() else "ENDED"))
+	var signed_club:=str(p.get("career_life",{}).get("club",""))
+	row["outcome"]="ENDED" if day>=until else ("RETIRED" if p.has("retired_day") or bool(p.get("retired",false)) else ("SIGNED" if not signed_club.is_empty() else ("CANCELLED" if reason=="CONFLICT" else "ENDED")))
+	if row["outcome"]=="SIGNED": row["signed_club"]=signed_club

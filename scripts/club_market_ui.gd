@@ -540,7 +540,10 @@ static func _scouting(ui,parent: Control,b: Dictionary,day: int) -> void:
 		course=Academy.active(trainee,day)
 	if course.is_empty():
 		if not pending.is_empty():
-			_text(course_panel,"Курс согласован. Начало: следующий игровой день.",12,BLUE,false,true)
+			var line:=Design.row(course_panel,Design.width(ui)>=850.0,6)
+			line.add_child(ui._nickname_button(str(trainee["id"]),str(trainee["name"]),14,INK))
+			_text(line,Roles.title(str(pending["role"]),ui.ui_language=="ru"),13,GREEN,true)
+			_text(course_panel,"Начало: следующий игровой день · оплачено %s"%_money(int(pending.get("cost",0))),12,BLUE,false,true)
 		else: _text(course_panel,"Нет действующего курса. Набор на еженедельном обзоре рынка.",12,MUTED,false,true)
 	else:
 		var line:=Design.row(course_panel,Design.width(ui)>=850.0,6)
@@ -549,6 +552,17 @@ static func _scouting(ui,parent: Control,b: Dictionary,day: int) -> void:
 		_text(line,"%d дн. осталось"%maxi(0,int(course["until"])-day),12,BLUE,true)
 		_text(course_panel,"Занятий: %d · по целевой роли: %d · минут: %d · оплачено %s"%[int(course["sessions"]),int(course["focus_sessions"]),int(course["minutes"]),_money(int(course["cost"]))],12,MUTED,false,true)
 		_text(course_panel,"Курс не гарантирует контракт и не добавляет тренировочное время.",12,MUTED,false,true)
+	var last: Variant=b.get("academy_last_report_v1")
+	if last is Dictionary and last.has("closed_day"):
+		var result:=_surface(course_panel,BLUE,6)
+		_text(result,"ПОСЛЕДНИЙ ЗАВЕРШЁННЫЙ КУРС",12,BLUE,true)
+		var statuses: Dictionary={"ENDED":"Срок окончен","SIGNED":"Подписан контракт","RETIRED":"Карьера завершена","CANCELLED":"Курс отменён"}
+		_text(result,"%s · %s · %s"%[str(last.get("name","")),Roles.title(str(last.get("role","")),ui.ui_language=="ru"),str(statuses.get(last.get("outcome",""),"Курс закрыт"))],13,INK,true,true)
+		_text(result,"Занятий: %d · целевых: %d · минут: %d · расходы %s"%[int(last.get("sessions",0)),int(last.get("focus_sessions",0)),int(last.get("minutes",0)),_money(int(last.get("cost",0)))],12,MUTED,false,true)
+		if last.has("elo_start") and last.has("elo_end"):
+			var delta:=int(last["elo_end"])-int(last["elo_start"])
+			_text(result,"ELO: %d → %d (%+d) · наблюдение, не оценка эффекта курса"%[int(last["elo_start"]),int(last["elo_end"]),delta],12,GREEN if delta>0 else MUTED,false,true)
+		if not str(last.get("signed_club","")).is_empty(): _text(result,"Контракт: "+_club_name(ui,str(last["signed_club"])),12,BLUE,false,true)
 	var board: Dictionary=report.get("boards",{}).get(str(b.get("tier",0)),{})
 	var labels: Dictionary={"VACANT":"Вакансия","EXPIRING":"Контракт истекает","VETERAN":"Возрастной риск","NO_BACKUP":"Нет дублёра","COVERED":"Есть дублёр"}
 	for row in Scout.succession(b.get("roster",[]),index,day):

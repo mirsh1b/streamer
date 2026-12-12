@@ -845,8 +845,14 @@ static func _academy_review(c: Dictionary,s: Dictionary,index: Dictionary,day: i
 		if not course.is_empty():
 			var tag:=str(course["club"])
 			var club: Dictionary=s["clubs"].get(tag,{})
-			if not club.is_empty() and not Academy.refresh_club(club,index,tag,day):
+			if club.is_empty():
+				Academy.finish(p,tag,day,"CONFLICT")
+			elif not Academy.refresh_club(club,index,tag,day,c.get("npc_generations",{}).get("retired",{})):
 				club["academy_v1"]={"id":str(p["id"]),"role":course["role"],"start":course["start"],"until":course["until"]}
+			elif not Academy.matches(club["academy_v1"],p,tag):
+				# A valid paid pointer wins if a damaged save contains two
+				# courses for one club. No new charge, refund or training.
+				Academy.finish(p,tag,day,"CONFLICT")
 			continue
 		if not _academy_eligible(p,day): continue
 		eligible.append(p)
@@ -864,7 +870,7 @@ static func _academy_review(c: Dictionary,s: Dictionary,index: Dictionary,day: i
 			await tree.process_frame
 			started=Time.get_ticks_usec()
 		var b: Dictionary=s["clubs"][tag]
-		if Academy.refresh_club(b,index,str(tag),day):
+		if Academy.refresh_club(b,index,str(tag),day,c.get("npc_generations",{}).get("retired",{})):
 			claimed[str(b["academy_v1"]["id"])]=true
 			continue
 		var tier:=clampi(int(b.get("tier",0)),0,2)
@@ -899,7 +905,7 @@ static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null
 				await tree.process_frame
 				slice_started = Time.get_ticks_usec()
 			var b: Dictionary = s["clubs"][tag]
-			if b.has("academy_v1"): Academy.refresh_club(b,index,str(tag),day)
+			if b.has("academy_v1"): Academy.refresh_club(b,index,str(tag),day,c.get("npc_generations",{}).get("retired",{}))
 			var tier := int(b["tier"])
 			var wages := 0
 			for d in b["roster"]:
@@ -1097,7 +1103,12 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 		Chronicle.observe(p,day)
 		data["club"] = next
 		if not next.is_empty() and p.get("academy_v1") is Dictionary:
-			Academy.finish(p,str(p["academy_v1"].get("club","")),day)
+			var academy_tag:=str(p["academy_v1"].get("club",""))
+			Academy.finish(p,academy_tag,day)
+			var academy_club: Dictionary=s["clubs"].get(academy_tag,{})
+			if not academy_club.is_empty():
+				Academy.remember_report(academy_club,p,p["academy_v1"])
+				if Academy.matches(academy_club.get("academy_v1",{}),p,academy_tag): academy_club.erase("academy_v1")
 		if next.is_empty():
 			LinkConnections.release_team_auto_binding(p)
 		else:
