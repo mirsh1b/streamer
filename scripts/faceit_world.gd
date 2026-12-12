@@ -246,6 +246,12 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 			LinkConnections.sync_pro_connections(career)
 			career["link_pro_roster_connections_v1"]=true
 			career["link_pro_roster_connections_v2"]=true
+		# Repair old saves before the world clock starts, retaining all original IDs.
+		if not bool(career.get("public_npc_primary_v1",false)):
+			Generations.restore_public_careers(career,int(career.get("day",1)))
+			Generations.archive_public_aliases(career,int(career.get("day",1)))
+			LinkConnections.sync_pro_connections(career)
+			career["public_npc_primary_v1"]=true
 		AntiCheat.initialize(career)
 		_migrate_npc_sleep(career)
 		if not bool(career.get("chronicle_v1",false)):
