@@ -20,6 +20,7 @@ static func available_script() -> Script:
 # One session owns all private engines in a wave. Both drivers reuse these
 # stages; the generation driver runs on its registered non-UI coordinator.
 class WaveSession:
+	const Cuda = preload("res://scripts/cuda_hybrid.gd")
 	var engine: Script
 	var jobs: Array
 	var offset: int
@@ -108,15 +109,14 @@ class WaveSession:
 	func observe(_i: int=0) -> void:
 		if not observations.is_empty(): Cuda.observe_wave(Cuda.FACEIT,observations)
 
-	func publish(results: Array) -> void:
+	func publish(store: Callable) -> void:
 		for i in range(count):
-			if sims[i]!=null and sims[i].finished: results[offset+i]=sims[i].result
+			if sims[i]!=null and sims[i].finished: store.call(offset+i,sims[i].result)
+		sims.clear()
 
-static func run(jobs: Array,workers: int,tree: SceneTree) -> Array:
+static func run(jobs: Array,workers: int,tree: SceneTree,store: Callable) -> bool:
 	var engine:=available_script()
-	if engine==null or tree==null or OS.get_thread_caller_id()!=OS.get_main_thread_id(): return []
-	var results: Array=[]
-	results.resize(jobs.size())
+	if engine==null or tree==null or OS.get_thread_caller_id()!=OS.get_main_thread_id(): return false
 	for offset in range(0,jobs.size(),MAX_WAVE):
 		var wave:=WaveSession.new(engine,jobs,offset,mini(MAX_WAVE,jobs.size()-offset))
 		await Scheduler.run_cooperative(wave.init_job,wave.count,workers,tree,Scheduler.WORLD,"CUDA match initialization")
@@ -129,15 +129,13 @@ static func run(jobs: Array,workers: int,tree: SceneTree) -> Array:
 			wave.collect()
 			if not wave.observations.is_empty():
 				await Scheduler.run_cooperative(wave.observe,1,1,tree,Scheduler.WORLD,"CUDA reference wave")
-		wave.publish(results)
-	return results
+		wave.publish(store)
+	return true
 
-static func run_sync(jobs: Array,workers: int) -> Array:
-	if OS.get_thread_caller_id()==OS.get_main_thread_id() or not Scheduler.can_dispatch() or not Scheduler.generation_coordinator(): return []
+static func run_sync(jobs: Array,workers: int,store: Callable) -> bool:
+	if OS.get_thread_caller_id()==OS.get_main_thread_id() or not Scheduler.can_dispatch() or not Scheduler.generation_coordinator(): return false
 	var engine:=available_script()
-	if engine==null: return []
-	var results: Array=[]
-	results.resize(jobs.size())
+	if engine==null: return false
 	for offset in range(0,jobs.size(),MAX_WAVE):
 		var wave:=WaveSession.new(engine,jobs,offset,mini(MAX_WAVE,jobs.size()-offset))
 		Scheduler.run_sync(wave.init_job,wave.count,workers,Scheduler.GENERATION,"CUDA match initialization")
@@ -148,5 +146,5 @@ static func run_sync(jobs: Array,workers: int) -> Array:
 			Scheduler.run_sync(wave.finish_job,wave.active.size(),workers,Scheduler.GENERATION,"CUDA round settlement")
 			wave.collect()
 			wave.observe()
-		wave.publish(results)
-	return results
+		wave.publish(store)
+	return true

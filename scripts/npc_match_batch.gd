@@ -22,7 +22,6 @@ var _worker_count := 0
 var _engine: Script
 var _detailed := false
 var _cuda_cooperative := false
-var _wave_results: Array=[]
 var _lock := Mutex.new()
 
 # Only copy combat inputs. The persistent career, history, social graph and
@@ -69,20 +68,21 @@ func _execute(index: int) -> void:
 	# job() already freezes combat inputs. start_match() takes the one owned
 	# deep lobby snapshot before any mutation; do not copy it a second time.
 	var item: Dictionary = _jobs[index]
-	var result: Dictionary
-	if _wave_results.size()==_job_count and _wave_results[index] is Dictionary and _valid_result(_wave_results[index]):
-		result=_wave_results[index]
-	else:
-		var sim = _engine.new()
-		# Independent engines own each match; no shared career mutation.
-		sim.cuda_batch_scope=2 if _cuda_cooperative else 1
-		result=sim.simulate_match({},str(item["map"]),int(item["seed"]),item["lobby"])
-	if not _valid_result(result):
-		if collect_worker_metrics:
-			_lock.lock()
-			_active_workers -= 1
-			_lock.unlock()
-		return
+	var sim = _engine.new()
+	# Independent engines own each match; no shared career mutation.
+	sim.cuda_batch_scope=2 if _cuda_cooperative else 1
+	var result: Dictionary=sim.simulate_match({},str(item["map"]),int(item["seed"]),item["lobby"])
+	_store_result(index,result)
+	if collect_worker_metrics:
+		_lock.lock()
+		_active_workers -= 1
+		_lock.unlock()
+
+# Compact completed wave results immediately. Never retain all full ledgers
+# for a multi-wave generation batch; only detailed callers request them.
+func _store_result(index: int,result: Dictionary) -> void:
+	if not _valid_result(result): return
+	var item: Dictionary=_jobs[index]
 	var output: Dictionary = result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"], "chemistry_evidence":result.get("chemistry_evidence",[]), "anticheat_evidence":result.get("anticheat_evidence",{}), "lobby":{"chemistry":result.get("lobby",{}).get("chemistry",{})}}
 	# Keep explicit solo-only lobbies distinct from unavailable party history.
 	if not _detailed:
@@ -99,7 +99,6 @@ func _execute(index: int) -> void:
 	if not _detailed: output["round_order"]=Snapshot.round_order(result)
 	_lock.lock()
 	_results[index] = output
-	if collect_worker_metrics: _active_workers -= 1
 	_lock.unlock()
 
 # Run on the main thread. Tasks are independent; join before applying results
@@ -116,7 +115,6 @@ func _prepare(jobs: Array, detailed: bool) -> bool:
 	_retry_indices = []
 	_detailed = detailed
 	_cuda_cooperative = false
-	_wave_results=[]
 	_results = []
 	_results.resize(jobs.size())
 	_active_workers = 0
@@ -137,6 +135,11 @@ func _workers() -> int:
 func worker_metrics() -> Dictionary:
 	return {"logical_cpus":OS.get_processor_count(),"budget":_workers(),"peak":_peak_workers,"threads":_thread_ids.size(),"jobs":_job_count}
 
+func _index_missing() -> void:
+	_retry_indices.clear()
+	for i in range(_results.size()):
+		if not _results[i] is Dictionary: _retry_indices.append(i)
+
 func _retry_missing(index: int) -> void:
 	_execute(_retry_indices[index])
 
@@ -147,7 +150,6 @@ func _release_batch() -> void:
 	_results = []
 	_retry_indices = []
 	_cuda_cooperative=false
-	_wave_results=[]
 
 func _collect(retry: bool = true) -> Array:
 	# Same full engine and seed for a missing worker result.
@@ -166,9 +168,13 @@ func _collect(retry: bool = true) -> Array:
 func run(jobs: Array, parallel: bool = true, detailed: bool = false) -> Array:
 	if jobs.is_empty() or not _prepare(jobs,detailed):
 		return []
+	var used_wave:=false
 	if parallel and not collect_worker_metrics and _job_count>=8 and Scheduler.generation_coordinator():
-		_wave_results=CudaWaves.run_sync(_jobs,_workers())
-	if parallel and _workers()>1 and jobs.size()>1:
+		used_wave=CudaWaves.run_sync(_jobs,_workers(),Callable(self,"_store_result"))
+	if used_wave:
+		_index_missing()
+		Scheduler.run_sync(Callable(self,"_retry_missing"),_retry_indices.size(),_workers(),Scheduler.world_priority(),"CPU fallback NPC matches")
+	elif parallel and _workers()>1 and jobs.size()>1:
 		Scheduler.run_sync(Callable(self,"_execute"),_job_count,_workers(),Scheduler.world_priority(),"Full NPC match simulation")
 	else:
 		for i in range(jobs.size()):
@@ -181,15 +187,19 @@ func run_cooperative(jobs: Array, tree: SceneTree, detailed: bool = false) -> Ar
 	if jobs.is_empty() or not _prepare(jobs,detailed):
 		return []
 	_cuda_cooperative=tree!=null and OS.get_thread_caller_id()==OS.get_main_thread_id()
+	var used_wave:=false
 	if _cuda_cooperative and not collect_worker_metrics and _job_count>=8:
-		_wave_results=await CudaWaves.run(_jobs,_workers(),tree)
+		used_wave=await CudaWaves.run(_jobs,_workers(),tree,Callable(self,"_store_result"))
 	# Even one worker is useful: a low-core CPU must not run a full
 	# simulated match on the UI thread between two rendered frames.
-	await Scheduler.run_cooperative(Callable(self,"_execute"),_job_count,_workers(),tree,Scheduler.WORLD,"Full NPC match simulation")
+	if used_wave:
+		_index_missing()
+		await Scheduler.run_cooperative(Callable(self,"_retry_missing"),_retry_indices.size(),_workers(),tree,Scheduler.WORLD,"CPU fallback NPC matches")
+	else:
+		await Scheduler.run_cooperative(Callable(self,"_execute"),_job_count,_workers(),tree,Scheduler.WORLD,"Full NPC match simulation")
 	# All initial tasks have joined. Dispatch only missing jobs, with the
 	# same original index/seed and the existing per-batch worker budget.
-	for i in range(_results.size()):
-		if not _results[i] is Dictionary: _retry_indices.append(i)
+	_index_missing()
 	if not _retry_indices.is_empty():
 		await Scheduler.run_cooperative(Callable(self,"_retry_missing"),_retry_indices.size(),_workers(),tree,Scheduler.WORLD,"Retry NPC matches")
 	return _collect(false)
