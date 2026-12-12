@@ -187,7 +187,7 @@ static func replace(c: Dictionary, slot: int, day: int, reason: String = "") -> 
 	if s["retired"].has(id):
 		return false
 	var former_club := str(p["career_life"].get("club", ""))
-	if not Market.replace_retiree(c, id, day):
+	if not Market.replace_retiree(c,id,day,"CATALOG_REMOVED" if reason=="CATALOG_REMOVED" else "RETIREMENT"):
 		return false
 	# A retirement opens a real vacancy; the remaining team can recruit.
 	var life: Dictionary = c["living_world"]
@@ -206,8 +206,8 @@ static func replace(c: Dictionary, slot: int, day: int, reason: String = "") -> 
 	p["last_club"] = former_club
 	var injury := Injuries.episode(Injuries.condition(p))
 	var medical := reason=="INJURY" or (not injury.is_empty() and bool(injury.get("career_ending",false)) and int(injury["severity"]) == 3)
-	p["retirement_reason"]= "INJURY" if medical else "CAREER_END"
-	_news(c,p,day,("%s завершил карьеру после тяжёлой травмы." if medical else "%s завершил карьеру.") % p["name"],"RETIREMENT")
+	p["retirement_reason"]="CATALOG_REMOVED" if reason=="CATALOG_REMOVED" else ("INJURY" if medical else "CAREER_END")
+	if reason!="CATALOG_REMOVED": _news(c,p,day,("%s завершил карьеру после тяжёлой травмы." if medical else "%s завершил карьеру.") % p["name"],"RETIREMENT")
 	LinkConnections.cancel_pending(c,id)
 	var archived_person := p.duplicate(true)
 	LinkConnections.strip_account_consent(archived_person)
@@ -233,6 +233,79 @@ static func replace(c: Dictionary, slot: int, day: int, reason: String = "") -> 
 	s["elo_added"] = int(s["elo_added"]) + int(fresh["elo"])
 	_news(c, fresh, day, "%s зарегистрировался на FACEIT." % fresh["name"], "DEBUT")
 	return true
+
+# One-time catalog removal. Existing match snapshots and rating ledgers are
+# historical evidence; do not rewrite another player's results or reuse the ID.
+static func _remove_media_social(s: Dictionary,id: String) -> void:
+	for key in ["friends","team_friends","contacts","invites","legacy_contacts","muted","blocked"]:
+		var rows: Variant=s.get(key,[])
+		if rows is Array:
+			for value in rows.duplicate():
+				if Accounts.owner_id(str(value))==id: rows.erase(value)
+	for key in ["friend_requests","friend_links","invite_expiry","invite_cooldown","requeue_offers","requeue_until","party_cooldown","reciprocal_offers","opponent_party_offers","duel_offers","dm_pending_offer","delayed_dm","dm_threads"]:
+		var rows: Variant=s.get(key,{})
+		if rows is Dictionary:
+			for value in rows.keys():
+				if Accounts.owner_id(str(value))==id: rows.erase(value)
+	var sessions: Dictionary=s.get("party_sessions",{})
+	for key in ["plans","series","requests","breaks"]:
+		var rows: Variant=sessions.get(key,{})
+		if rows is Dictionary:
+			for value in rows.keys():
+				if Accounts.owner_id(str(value))==id: rows.erase(value)
+	for stack in sessions.get("stacks",{}).values():
+		if stack is Dictionary and stack.get("members") is Array:
+			for value in stack["members"].duplicate():
+				if Accounts.owner_id(str(value))==id: stack["members"].erase(value)
+
+static func remove_catalog_media(c: Dictionary,day: int) -> void:
+	if bool(c.get("catalog_media_removed_v1",false)): return
+	var id := Streamers.REMOVED_MEDIA_ID
+	var players: Array=c.get("faceit_players",[])
+	for slot in range(players.size()):
+		if str(players[slot].get("id",""))!=id: continue
+		# Reuse the normal replacement transaction (contracts, mix, aliases,
+		# rating accounting, unique newcomer and inherited population slot).
+		if not replace(c,slot,day,"CATALOG_REMOVED"): return
+		break
+	var s := state(c)
+	if s["retired"].has(id): s["retired"][id]["retirement_reason"]="CATALOG_REMOVED"
+	s["pending_retirements_v2"].erase(id)
+	var accounts := Accounts.state(c)
+	# Also repair stale aliases on already-archived legacy identities.
+	for alias_id in accounts["npc"].keys():
+		var alias: Dictionary=accounts["npc"][alias_id]
+		if str(alias.get("owner",""))!=id: continue
+		if not s["retired_aliases"].has(alias_id):
+			var archived_alias := alias.duplicate(true)
+			archived_alias["retired_day"]=day
+			archived_alias["retirement_reason"]="CATALOG_REMOVED"
+			LinkConnections.strip_account_consent(archived_alias)
+			s["retired_aliases"][alias_id]=archived_alias
+			s["elo_removed"]=int(s["elo_removed"])+int(alias.get("elo",0))
+		accounts["npc"].erase(alias_id)
+	LinkConnections.cancel_pending(c,id)
+	_remove_media_social(c.get("faceit_social",{}),id)
+	for account in accounts["own"].values():
+		if account is Dictionary: _remove_media_social(account.get("data",{}).get("faceit_social",{}),id)
+	var private_people: Dictionary=c.get("link_private_inbox",{}).get("people",{})
+	private_people.erase("link:"+id)
+	for inbox in private_people.values():
+		if inbox is Dictionary: _remove_media_social(inbox,id)
+	var groups: Dictionary=c.get("link_groups",{}).get("groups",{})
+	for key in groups.keys():
+		var group: Dictionary=groups[key]
+		if group.get("members") is Array:
+			group["members"].erase(id)
+	var queue: Dictionary=c.get("shared_faceit_queue",{})
+	for key in ["entries","cooldown"]:
+		if queue.get(key) is Dictionary: queue[key].erase(id)
+	var lfg: Dictionary=c.get("underground_lfg",{}).get("groups",{})
+	for key in lfg.keys():
+		if id in lfg[key].get("members",[]): lfg.erase(key)
+	var amateur: Dictionary=c.get("pro_career",{}).get("amateur",{})
+	if amateur.get("roster") is Array: amateur["roster"].erase(id)
+	c["catalog_media_removed_v1"]=true
 
 # News is based on actual earned peak/pro maps, not potential or talent labels.
 # Each milestone is emitted once, on a monthly review, never for a mere cap.
@@ -372,7 +445,7 @@ static func restore_public_careers(c: Dictionary,day: int) -> int:
 	var count := 0
 	for id in retired.keys():
 		var old: Variant=retired[id]
-		if not old is Dictionary or active.has(str(id)): continue
+		if str(id)==Streamers.REMOVED_MEDIA_ID or not old is Dictionary or active.has(str(id)): continue
 		# Legacy archives sometimes lack the explicit reason. Never restore an
 		# explicitly medical retirement or an unresolved career-ending injury.
 		var reason:=str(old.get("retirement_reason",""))

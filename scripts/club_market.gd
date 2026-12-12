@@ -833,7 +833,7 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 			best = score
 			candidate = p
 	if candidate.is_empty():
-		if roster.size() <= 5 and reason!="AGE_LIMIT":
+		if roster.size() <= 5 and not reason in ["AGE_LIMIT","CATALOG_REMOVED"]:
 			return false
 		roster.remove_at(position)
 	else:

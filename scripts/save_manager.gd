@@ -197,6 +197,13 @@ func load_career() -> Dictionary:
 			if not _backup_before_roster(save_path,backup_source,source_digest):
 				push_error("Cannot protect original career before NPC catalog migration: "+save_path)
 				return {}
+	# Keep a durable original before the one-time catalog removal on old saves.
+	if not bool(parsed.get("catalog_media_removed_v1",false)):
+		var existing_people: Variant=parsed.get("faceit_players",[])
+		var has_removed_media: bool=existing_people is Array and existing_people.any(func(row): return row is Dictionary and str(row.get("id",""))=="npc_900303")
+		if has_removed_media and not _backup_before_migration(save_path,".pre_catalog_media_removal_v1.bak",backup_source,source_digest):
+			push_error("Cannot protect original career before catalog removal: "+save_path)
+			return {}
 	# Preserve raw v5 identity evidence before normalization overwrites invalid
 	# fields or drops damaged records. No UID migration is performed here.
 	if not parsed.is_empty() and migrated and not _protect_identity_before_normalization(parsed,backup_source,source_digest):

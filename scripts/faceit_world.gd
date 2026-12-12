@@ -170,7 +170,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 				var added := Generations.newcomer(career,slot,int(career.get("day",1))) if Generations.retired(career,Streamers.identity(slot)) else _streamer(career,slot)
 				LinkConnections.initialize_npc(added)
 				players.append(added)
-				if Special.is_identity(str(added["id"])) or Streamers.roster_profile(str(added["id"])).has("legend_stats") or (slot>=PRE_EXPANSION_POPULATION and str(added["id"])==Streamers.seed_identity(slot)):
+				if Special.is_identity(str(added["id"])) or Streamers.roster_profile(str(added["id"])).has("legend_stats") or (slot>=PRE_EXPANSION_POPULATION and (str(added["id"])==Streamers.seed_identity(slot) or Streamers.seed_identity(slot)==Streamers.REMOVED_MEDIA_ID)):
 					var account_state := Accounts.state(career)
 					account_state["minted_elo"]=int(account_state.get("minted_elo",0))+int(added["elo"])
 				Chronicle.observe(added,int(career.get("day",1)),true)
@@ -260,6 +260,8 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 			LinkConnections.sync_pro_connections(career)
 			career["link_pro_roster_connections_v1"]=true
 			career["link_pro_roster_connections_v2"]=true
+		# Remove the retired catalog entry before any return-to-play migration.
+		Generations.remove_catalog_media(career,int(career.get("day",1)))
 		# Repair old saves before the world clock starts, retaining all original IDs.
 		if not bool(career.get("public_npc_primary_v1",false)):
 			Generations.restore_public_careers(career,int(career.get("day",1)))
@@ -390,6 +392,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	career["link_public_roles_v2"]=true
 	LinkConnections.sync_pro_connections(career)
 	career["link_pro_roster_connections_v2"]=true
+	Generations.remove_catalog_media(career,int(career.get("day",1)))
 	if fresh_world and generate_legacy_history:
 		Prehistory.generate(career, progress)
 		Respect.refresh_ladder(career)
@@ -622,6 +625,8 @@ static func _migrate_npc_sleep(c: Dictionary) -> void:
 # from the monotonically allocated youth generation IDs.
 static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 	var id := Streamers.identity(slot)
+	# Keep the permanent catalog slot but give it a new procedural identity.
+	if id==Streamers.REMOVED_MEDIA_ID: return Generations.newcomer(c,slot,int(c.get("day",1)))
 	var source := Streamers.roster_profile(id)
 	var candidate := str(source["name"])
 	var display := candidate

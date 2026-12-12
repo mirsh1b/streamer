@@ -25,6 +25,9 @@ func _initialize() -> void:
 		ids[p["id"]]=true
 		names[str(p["name"]).to_lower()]=true
 		if int(p.get("population_slot",0))<Streamers.LEGACY_TOTAL: continue
+		if Streamers.seed_identity(int(p["population_slot"]))==Streamers.REMOVED_MEDIA_ID:
+			assert(p["id"]!=Streamers.REMOVED_MEDIA_ID and p.has("generation_v2"))
+			continue
 		var source := Streamers.roster_profile(str(p["id"]))
 		assert(p["npc_category"]==source["category"])
 		assert(Attributes.talent_class(str(p["id"]))==str(source.get("talent","ORDINARY")))
@@ -90,6 +93,7 @@ func _initialize() -> void:
 	print("PASS: four athlete identities, avatars, sports commitments and 30-day quota schedules")
 	var expected_categories := {}
 	for slot in range(Streamers.LEGACY_TOTAL,Streamers.TOTAL):
+		if Streamers.identity(slot)==Streamers.REMOVED_MEDIA_ID: continue
 		var category := str(Streamers.roster_profile(Streamers.identity(slot))["category"])
 		expected_categories[category]=int(expected_categories.get(category,0))+1
 	assert(counts==expected_categories)
@@ -225,6 +229,10 @@ func _initialize() -> void:
 	for slot in range(1300,Streamers.TOTAL):
 		var p: Dictionary=media_legacy["faceit_players"][slot]
 		var id: String=Streamers.seed_identity(slot)
+		if id==Streamers.REMOVED_MEDIA_ID:
+			assert(p["id"]!=id and p.has("generation_v2"))
+			minted+=int(p["elo"])
+			continue
 		var source:=Streamers.roster_profile(id)
 		assert(p["id"]==id and p["npc_category"]=="STREAMER")
 		assert(p["matches"]==0 and p["history"].is_empty())
@@ -253,7 +261,7 @@ func _initialize() -> void:
 		assert(Personas.phrase(p,"GENERAL",1,"ru").contains(goal[0]))
 		assert(Personality.media_goal("npc_alt_"+id.trim_prefix("npc_")+"_1").is_empty())
 		minted+=int(p["elo"])
-	assert(media_count==171,"Expected 171 fictional media-pack NPCs; separately sourced NPCs remain in the appended roster")
+	assert(media_count==170,"Expected 170 fictional media-pack NPCs; the removed slot is now procedural")
 	# Dota professions are independent of the five ordinary CS roles.
 	var dota_pro:=0
 	var dota_streamer:=0

@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1464,
+  "count": 1463,
   "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
@@ -9957,17 +9957,6 @@
       "name": "Олег Монгол",
       "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
       "git_blob": "bd0939992b887194844deaabc970e73ed34d59a2",
-      "size": [
-        160,
-        160
-      ],
-      "source_commit": "f625350c3a94ad4ac7f903d11893123f2ffa3854"
-    },
-    {
-      "id": "npc_900303",
-      "name": "Иришка Чики-Пики",
-      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
-      "git_blob": "1d6e295226e48e4350b047cc4237b2ccbf09486d",
       "size": [
         160,
         160
