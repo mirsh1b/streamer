@@ -124,6 +124,8 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 					var deadline := now+90
 					for id in members: deadline=mini(deadline,int(entries[id]["until"]))
 					row["until"]=deadline
+					if members.size()==2 and target_size(row)==3:
+						row["recruit_until"]=mini(now+Decisions.recruitment_budget(str(members[0])),deadline-15)
 				else: _drop(s,str(key),now)
 			continue
 		if not members.all(func(id): return by_id.has(id)):
@@ -133,7 +135,14 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 			if members.size()!=target_size(row) or not _valid_group(members.map(func(id): return by_id[id])):
 				_drop(s,str(key),now)
 			continue
-		if phase!="OPEN" or now<=int(row["posted"]): continue
+		if phase!="OPEN": continue
+		if members.size()==2 and target_size(row)==3 and now>=int(row.get("recruit_until",int(row["until"])-15)):
+			row["target"]=2
+			row["phase"]="QUEUED"
+			row["ready_at"]=now
+			row.erase("recruit_until")
+			continue
+		if now<=int(row["posted"]): continue
 		var leader: Dictionary=by_id[members[0]]
 		var taken:=locked(c)
 		var best: String=""
@@ -168,6 +177,7 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 			row["until"]=mini(int(row["until"]),int(entries[best]["until"]))
 			if members.size()==target_size(row):
 				row["phase"]="QUEUED"
+				row.erase("recruit_until")
 				row["ready_at"]=now+captain_delay(str(members[0]),now)
 			else:
 				var remaining_roles := ROLES.duplicate()
@@ -224,9 +234,14 @@ static func join_target_reason(c: Dictionary,ids: Array) -> String:
 	for row in public_rows(c):
 		if row["members"]!=ids: continue
 		if not row.has("target"): return "" # legacy public adverts
-		if ids.size()+1!=target_size(row): return "Пати собирает трио — ждёт ещё одного напарника."
+		if ids.size()+1>target_size(row): return "Пати уже укомплектована."
 		return ""
 	return "NO AVAILABLE NPC PARTY"
+
+static func advert(c: Dictionary,id: String) -> Dictionary:
+	for row in public_rows(c):
+		if id in row["members"]: return row
+	return {}
 
 static func members(c: Dictionary,id: String) -> Array:
 	for row in public_rows(c):
@@ -314,19 +329,28 @@ static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary,b
 		var victory: bool = won == (ids[0] in ours)
 		var leader := str(ids[0])
 		var captain: Dictionary=by_id.get(leader,{})
-		if captain.is_empty() or not wants_next(captain,now,int(row["matches"]),victory):
+		var willing: Array=[]
+		for id in ids:
+			var p: Dictionary=by_id.get(id,{})
+			if not p.is_empty() and wants_next(p,now,int(row["matches"]),victory): willing.append(id)
+		if willing.size()<2:
 			_drop(s,str(key),now)
 			continue
 		var pressure: Dictionary=row.get("pressure",{})
+		if not leader in willing:
+			leader=str(willing[0])
+			captain=by_id[leader]
+			pressure={}
 		var survivors: Array=[leader]
 		var match_key := "%s/%d/%d"%[key,now,row["matches"]]
-		for id in ids.slice(1):
+		for id in ids:
+			if id==leader: continue
 			var p: Dictionary=by_id.get(id,{})
 			if p.is_empty(): continue
 			var bond := Parties.bond(captain,p)
 			var decision := Decisions.review(leader,str(id),board,float(bond["trust"]),float(bond["tension"]),float(pressure.get(id,0.0)),match_key)
 			pressure[id]=decision["pressure"]
-			if decision["action"]!="KICK" and wants_next(p,now,int(row["matches"]),victory) and _valid_group([captain,p]): survivors.append(id)
+			if decision["action"]!="KICK" and id in willing and _valid_group([captain,p]): survivors.append(id)
 			else:
 				s["cooldown"][str(id)]=now+POST_COOLDOWN
 				if decision["action"]=="KICK":
@@ -344,6 +368,7 @@ static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary,b
 		row["pressure"]=pressure
 		row["target"]=3 if survivors.size()==3 or Decisions.wants_expansion(captain,victory,int(row["matches"]),match_key) else 2
 		row["phase"]="BREAK"
+		row.erase("recruit_until")
 		row["ready_at"]=now+captain_delay(leader,now,true)
 		row["until"]=now+120
 		var roles:=ROLES.duplicate()
@@ -359,12 +384,15 @@ static func resume_npc_duo(c: Dictionary,ids: Array,played: int,pressure: Dictio
 	var s:=state(c)
 	var taken:=locked(c)
 	if taken.has(ids[0]) or taken.has(ids[1]) or s["groups"].size()>=MAX_GROUPS: return
+	for row in s["groups"].values():
+		if row.get("members",[]).any(func(id): return id in ids): return
 	var a:=Accounts.owner(c,str(ids[0]))
 	var b:=Accounts.owner(c,str(ids[1]))
 	if not _valid_group([a,b]): return
 	var now:=_now(c)
 	var aliases:=Accounts.aliases_by_owner(c)
 	if not _available(c,a,int(c.get("day",1)),aliases) or not _available(c,b,int(c.get("day",1)),aliases): return
+	if str(a.get("id",""))!=str(ids[0]) or str(b.get("id",""))!=str(ids[1]): return
 	var ready:=maxi(now+captain_delay(str(ids[0]),now,true),maxi(int(Activity.ledger(a).get("until",now)),int(Activity.ledger(b).get("until",now))))
 	if ready>=now+120: return
 	s["groups"][str(ids[0])]={"members":ids.duplicate(),"target":2,"phase":"BREAK","role":"RIFLER","posted":now,"ready_at":ready,"until":now+120,"matches":played,"pressure":pressure.duplicate(true)}
@@ -377,6 +405,7 @@ static func recruitment_candidates(c: Dictionary,existing: Array) -> Array:
 	var now:=_now(c)
 	var aliases:=Accounts.aliases_by_owner(c)
 	var peers: Array=[]
+	if existing.is_empty(): return []
 	for id in existing:
 		var p:=Accounts.owner(c,str(id))
 		if p.is_empty(): return []
@@ -398,7 +427,4 @@ static func recruitment_candidates(c: Dictionary,existing: Array) -> Array:
 static func wants_next(p: Dictionary,now: int,played: int,won: bool) -> bool:
 	if p.is_empty(): return false
 	var id := str(p.get("id",""))
-	var traits := Personality.traits(id)
-	var fatigue := float(p.get("condition",{}).get("fatigue",0.0))
-	var chance := clampf((0.65 if won else 0.48)+(float(traits["ambition"])-50.0)*0.004+(float(traits["patience"])-50.0)*0.002-maxf(0.0,fatigue-35.0)*0.010-float(maxi(0,played-1))*0.15,0.02,0.93)
-	return played<5 and _roll("%s/%d/%d/captain-rematch"%[id,now,played])<chance
+	return _roll("%s/%d/%d/captain-rematch"%[id,now,played])<Decisions.continuation_chance(p,played,won)

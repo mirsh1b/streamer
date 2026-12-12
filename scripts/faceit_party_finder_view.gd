@@ -168,15 +168,15 @@ func _person(parent: Control,p: Dictionary,extent: int=44) -> void:
 	_label(rating,"%s ELO"%str(p.get("elo",0)),14,INK,true)
 	_label(rating,str(p.get("role","—")),13,_role_color(str(p.get("role",""))))
 
-func _slots(parent: Control,count: int) -> void:
+func _slots(parent: Control,count: int,total: int=5) -> void:
 	var line:=HBoxContainer.new(); line.add_theme_constant_override("separation",4); parent.add_child(line)
-	for i in range(5):
+	for i in range(clampi(total,1,5)):
 		var cell:=Panel.new(); cell.custom_minimum_size=Vector2(19,8)
 		var segment:=_skin(ORANGE if i<count else Color("#373737"),Color.TRANSPARENT,0)
 		segment.set_corner_radius_all(2); segment.set_border_width_all(0)
 		cell.add_theme_stylebox_override("panel",segment)
 		line.add_child(cell)
-	_label(line,"%d/5"%count,12,MUTED,true)
+	_label(line,"%d/%d"%[count,total],12,MUTED,true)
 
 func _build() -> void:
 	for edge in ["left","right","top","bottom"]: add_theme_constant_override("margin_"+edge,22 if demo else 4)
@@ -285,10 +285,10 @@ func _card(g: Dictionary) -> void:
 	if not queued or demo: _label(details,"Ищет: "+str(g["wanted"]),13,_role_color(str(g["wanted"])))
 	if int(g.get("matches",0))>0: _label(details,"Матчей вместе: %d"%int(g["matches"]),13,MUTED)
 	var capacity:=VBoxContainer.new(); capacity.custom_minimum_size.x=125; capacity.size_flags_vertical=Control.SIZE_SHRINK_CENTER; line.add_child(capacity)
-	_slots(capacity,g["players"].size()); _label(capacity,"Ещё %d мин."%int(g["left"]),13,MUTED).tooltip_text="Оставшееся время объявления в игровых минутах"
+	_slots(capacity,g["players"].size(),target); _label(capacity,"Ещё %d мин."%int(g["left"]),13,MUTED).tooltip_text="Оставшееся время объявления в игровых минутах"
 	var action:=VBoxContainer.new(); action.custom_minimum_size.x=150; action.size_flags_vertical=Control.SIZE_SHRINK_CENTER; line.add_child(action)
 	_label(action,"● Доступно" if allowed else "Недоступно",13,GREEN if allowed else GOLD,true)
-	var b:=_button(action,"Откликнуться",func(): join_requested.emit(g["players"].map(func(p): return p["id"])),true)
+	var b:=_button(action,"Откликнуться" if g["players"].size()+1>=target else "Вступить · ждём ещё",func(): join_requested.emit(g["players"].map(func(p): return p["id"])),true)
 	b.name="LinkLFGJoin"
 	b.disabled=not allowed or controls_locked or join_pending; b.tooltip_text=reason
 	if not allowed:

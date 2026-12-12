@@ -118,9 +118,10 @@ static func roster_tile(ui,parent: Control,p: Dictionary,tag: String,compact: bo
 	info.add_child(nick)
 	if bool(p.get("medical_standin",false)):
 		caption(info,"ЗАМЕНА",10,AMBER,true)
-	var extent:=46.0 if compact else 84.0
+	var extent:=48.0 if compact else 78.0
 	var portrait:=Art.view(Art.account_avatar(ui.career,str(p["id"])),Vector2(extent,extent))
 	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	row.add_child(portrait)
 	var stats:=D.row(tile,true,4)
 	stat(stats,"ELO",str(int(p.get("elo",0))),ICE,true)
