@@ -48,7 +48,7 @@ static func allow_reply(id: String, status: String, now: int, history: Array, re
 		return false
 	if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"]:
 		return true
-	if status in ["SLEEPING","IN MATCH","RETIRED","BANNED"]:
+	if status in ["SLEEPING","IN MATCH","IN TOURNAMENT","TEAM MATCH DAY","TEAM PRACTICE","DEATHMATCH","AIM DUEL","PLAYER BUSY","RETIRED","BANNED"]:
 		return false
 	# One busy reply per hour at most, with no reroll on every message.
 	for entry in history:

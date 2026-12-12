@@ -86,6 +86,7 @@ static func friend_reply_text(id: String,result: String,serial: int) -> Dictiona
 	if result=="FRIEND REQUEST SENT":
 		return _pair(_pick(["вижу заявку, отвечу когда смогу","заявка пришла, потом посмотрю","ок, запрос получил, решение позже"],seed))
 	match result:
+		"LINK ONLY": return _pair("Давай общаться здесь. В друзья на FACEIT можно добавиться отдельно, через профиль.")
 		"ALREADY FRIENDS": return _pair("мы уже в друзьях)")
 		"REQUEST ALREADY OPEN": return _pair("заявка уже есть, подожди решения")
 		"REQUEST COOLDOWN": return _pair("давай не повторять заявку так скоро")
@@ -94,6 +95,8 @@ static func friend_reply_text(id: String,result: String,serial: int) -> Dictiona
 		_: return _pair("сейчас добавить в друзья не получится")
 
 static func party_reply_text(id: String,result: String,status: String,detail: String,serial: int) -> Dictionary:
+	if result=="LINK ONLY": return _pair("Можем обсудить катку здесь, но приглашение в пати отправь на FACEIT.")
+	if result=="Ты не капитан этой пати.": return _pair("Попроси капитана своей группы пригласить меня.")
 	var tone := str(traits(id)["style"])
 	var seed := (id+str(serial)+result).hash()
 	if original_name(id)=="evilarthas":

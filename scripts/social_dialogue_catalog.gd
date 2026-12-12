@@ -50,7 +50,9 @@ static func groups(suggestions: Array,on_link: bool=false) -> Array:
 	_add(result[6]["rows"],seen,"Попросить профиль FACEIT" if on_link else "Попросить профиль LINK","Скинь свой фейсит" if on_link else Connection.FACEIT_REQUEST_TEXT)
 	for phrase in EXTRA["faceit" if on_link else "link"]: _add(result[6]["rows"],seen,"Попросить профиль FACEIT" if on_link else "Попросить профиль LINK",phrase)
 	for phrase in EXTRA["withdraw"]: _add(result[6]["rows"],seen,"Отменить предыдущий вопрос",phrase)
-	for phrase in EXTRA["context"]: _add(result[7]["rows"],seen,"Ответить собеседнику",phrase)
+	for phrase in EXTRA["context"]:
+		var topic := Situations.classify(phrase)
+		_add(result[7]["rows"],seen,str(TITLES.get(topic,"Ответить собеседнику")) if topic!="OTHER" else "Ответить собеседнику",phrase)
 	for phrase in EXTRA["follow"]: _add(result[7]["rows"],seen,"Уточнить предыдущий ответ",phrase)
 	for phrase in EXTRA["recall"]: _add(result[7]["rows"],seen,"Вспомнить разговор — уточни тему",phrase)
 	for phrase in Attention.CLOSINGS:

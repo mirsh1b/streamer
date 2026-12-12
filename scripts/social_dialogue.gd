@@ -341,8 +341,9 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var answer := {}
 	var link_requests=load("res://scripts/link_faceit_connections.gd")
 	var link_request: bool=not s.has("owner_uid") and action.is_empty() and link_requests.is_faceit_request(value)
-	var topic := "OTHER" if link_request else Chat.topic(value)
-	var recall := not link_request and action.is_empty() and LinkMemory.wants_recall(value)
+	var primary_request: bool=s.has("owner_uid") and action.is_empty() and link_requests.is_primary_request(value)
+	var topic := "OTHER" if link_request or primary_request else Chat.topic(value)
+	var recall := not link_request and not primary_request and action.is_empty() and LinkMemory.wants_recall(value)
 	var attention=load("res://scripts/npc_chat_attention.gd")
 	var closing: bool=action.is_empty() and not recall and (attention.closing(value) or attention.withdraw_previous(value))
 	# Only ordinary conversation is paced. Immediate competitive action,
@@ -354,29 +355,38 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var context_text := value
 	# Explicit follow-up questions inherit the last actual discussion topic,
 	# not an invented memory. Action requests are never inferred from context.
-	var normalized := value.to_lower().strip_edges().trim_suffix("?").trim_suffix(".")
-	if not recall and topic=="OTHER" and normalized in ["а подробнее","можно подробнее","расскажи подробнее","а дальше","почему","подробнее","tell me more","can you explain","what do you mean","why"]:
+	var followup: bool=not recall and not link_request and not primary_request and action.is_empty() and Chat.Situations.followup_intent(value)
+	if followup or (recall and topic=="OTHER"):
 		var exposed:=history.filter(func(row): return owner_read(s,id,row))
 		var previous := DialogueContext.last_answered(exposed,id,now)
 		if not previous.is_empty():
 			topic=str(previous["topic"])
-			context_text=str(previous["context_text"])
+			if followup: context_text=str(previous["context_text"])
 	if removed:
 		Policy.end_friendship(s,id,now,relation)
 		answer = {"ru":"Хватит. Я удаляю тебя из друзей, не пиши пока."}
 		if style(id)=="IMPULSIVE":
 			answer = {"ru":"всё, заебал. удаляю, не пиши пока"}
 	elif allowed and not deferred and not closing and recall and count<3:
-		var candidate := LinkMemory.recall(s,id,topic,history,now)
-		if not Policy.recently_replied(history,candidate): answer=candidate
+		answer=LinkMemory.recall(s,id,topic,history,now)
 	elif allowed and not deferred and not closing and not link_request:
-		for attempt in range(16):
-			var candidate := Chat.reply(id,context_text,status,detail,relation,authority,friend,count,serial+attempt)
-			if not action.is_empty():
-				candidate = Chat.party_reply_text(id,str(action["result"]),status,detail,serial+attempt) if action["type"]=="PARTY" else Chat.friend_reply_text(id,str(action["result"]),serial+attempt)
-			if not Policy.recently_replied(history,candidate) or not action.is_empty():
-				answer = candidate
-				break
+		if primary_request and count<3:
+			# LINK resolves the real permission after mirroring the read receipt.
+			answer={"ru":"По поводу FACEIT: сейчас не могу поделиться профилем.","en":"По поводу FACEIT: сейчас не могу поделиться профилем."}
+		elif followup and topic=="OTHER" and count<3:
+			answer={"ru":"Уточни, какой мой ответ ты имеешь в виду?","en":"Уточни, какой мой ответ ты имеешь в виду?"}
+		else:
+			var fallback: Dictionary={}
+			for attempt in range(16):
+				var candidate := Chat.reply(id,context_text,status,detail,relation,authority,friend,count,serial+attempt)
+				if not action.is_empty():
+					candidate = Chat.party_reply_text(id,str(action["result"]),status,detail,serial+attempt) if action["type"]=="PARTY" else Chat.friend_reply_text(id,str(action["result"]),serial+attempt)
+				if fallback.is_empty() and not candidate.is_empty(): fallback=candidate
+				if not candidate.is_empty() and (not Policy.recently_replied(history,candidate) or not action.is_empty()):
+					answer = candidate
+					break
+			# Prefer a truthful repeated answer over silently losing a question.
+			if answer.is_empty() and count<3 and (attention.asks(value) or followup): answer=fallback
 	var feed: Array = s["dialogue_feed"]
 	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":topic,"minute":now,"serial":serial,"delivery":"READ" if (allowed and not deferred) or removed else "UNREAD","deferred_considered":true}
 	if outgoing["delivery"]=="READ": outgoing["read_minute"]=now
@@ -388,16 +398,17 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 			answer=link_requests.answer_faceit_request(c,s,id,outgoing,relation,context,now)
 	if context_text!=value: outgoing["context_text"]=context_text
 	if recall: outgoing["recall"]=true
+	if primary_request: outgoing["primary_profile_request_v1"]=true
 	var threads: Dictionary = s.get("dm_threads",{})
 	var thread: Array = threads.get(id,[])
 	thread.push_front(outgoing)
 	feed.push_front(outgoing)
 	s["dialogue_serial"] = serial
 	if not answer.is_empty():
-		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":topic,"minute":now,"serial":serial+1,"reply_to_serial":serial,"discussion_answer":not removed and not recall and not link_request and action.is_empty() and count<3}
+		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":topic,"minute":now,"serial":serial+1,"reply_to_serial":serial,"discussion_answer":not removed and not recall and not link_request and not primary_request and action.is_empty() and count<3}
 		if not action.is_empty() and not removed:
 			incoming["action"] = action.duplicate(true)
-		elif not removed and not recall and not link_request and count<3: LinkMemory.remember(s,id,topic,answer,now)
+		elif not removed and not recall and not link_request and not primary_request and count<3: LinkMemory.remember(s,id,topic,answer,now)
 		if Communication.valid_pair(communication_pair):
 			incoming[Communication.STAMP]=communication_pair.duplicate()
 			Communication.exchange(c,outgoing,incoming,communication_pair,false)
@@ -669,26 +680,32 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 			cancelled=true
 			break
 		if cancelled: return true
-		if not status in attention.FREE or not Policy.allow_deferred_reply(str(id),status,now,history,relation,context):
+		if not (status in attention.FREE or status in ["PARTY","QUEUED FOR FACEIT"]) or not Policy.allow_deferred_reply(str(id),status,now,history,relation,context):
 			entry["due"]=now+30
 			continue
 		var serial := int(s["dialogue_serial"])+1
 		var answer := {}
 		var link_requests=load("res://scripts/link_faceit_connections.gd")
 		var link_request: bool=not s.has("owner_uid") and outgoing.has(link_requests.FACEIT_REQUEST_FIELD) and link_requests.is_faceit_request(str(outgoing.get("text","")))
+		var primary_request: bool=s.has("owner_uid") and bool(outgoing.get("primary_profile_request_v1",false)) and link_requests.is_primary_request(str(outgoing.get("text","")))
 		if link_request:
 			pass # The permission decision happens only after receipt validation.
+		elif primary_request:
+			answer={"ru":"По поводу FACEIT: сейчас не могу поделиться профилем.","en":"По поводу FACEIT: сейчас не могу поделиться профилем."}
 		elif bool(outgoing.get("recall",false)):
-			var candidate := LinkMemory.recall(s,str(id),str(outgoing.get("topic","OTHER")),history,now)
-			if not Policy.recently_replied(history,candidate): answer=candidate
+			answer=LinkMemory.recall(s,str(id),str(outgoing.get("topic","OTHER")),history,now)
+		elif Chat.Situations.followup_intent(str(outgoing.get("text",""))) and outgoing.get("topic","OTHER")=="OTHER":
+			answer={"ru":"Уточни, какой мой ответ ты имеешь в виду?","en":"Уточни, какой мой ответ ты имеешь в виду?"}
 		else:
+			var fallback: Dictionary={}
 			for attempt in range(16):
 				var candidate := Chat.reply(str(id),str(outgoing.get("context_text",outgoing["text"])),status,"",relation,float(context.get("authority",entry.get("authority",0.0))),id in s["friends"],0,serial+attempt+floori(float(now)/60.0)*17)
-				if not Policy.recently_replied(history,candidate):
+				if fallback.is_empty() and not candidate.is_empty(): fallback=candidate
+				if not candidate.is_empty() and not Policy.recently_replied(history,candidate):
 					answer=candidate
 					break
-		# If all candidate wording repeats, leave the question queued for a later
-		# attempt with a different context, without generating a duplicate.
+			if answer.is_empty() and attention.asks(str(outgoing.get("text",""))): answer=fallback
+		# Non-question chatter may still wait for a fresh response.
 		if answer.is_empty() and not link_request:
 			entry["due"]=now+60
 			continue
@@ -700,8 +717,8 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 			answer=link_requests.answer_faceit_request(c,s,str(id),outgoing,relation,context,now)
 		items.erase(entry)
 		if items.is_empty(): pending.erase(id)
-		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":str(outgoing.get("topic","OTHER")),"minute":now,"serial":serial,"reply_to_serial":int(entry["serial"]),"discussion_answer":not link_request and not bool(outgoing.get("recall",false))}
-		if not link_request and not bool(outgoing.get("recall",false)): LinkMemory.remember(s,str(id),str(outgoing.get("topic","OTHER")),answer,now)
+		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":str(outgoing.get("topic","OTHER")),"minute":now,"serial":serial,"reply_to_serial":int(entry["serial"]),"discussion_answer":not link_request and not primary_request and not bool(outgoing.get("recall",false))}
+		if not link_request and not primary_request and not bool(outgoing.get("recall",false)): LinkMemory.remember(s,str(id),str(outgoing.get("topic","OTHER")),answer,now)
 		var communication_pair: Variant=context.get(Communication.STAMP)
 		if Communication.valid_pair(communication_pair) and Communication.valid_pair(outgoing.get(Communication.STAMP)) and outgoing[Communication.STAMP]==communication_pair:
 			incoming[Communication.STAMP]=communication_pair.duplicate()

@@ -98,44 +98,57 @@ const FOLLOWUPS := {
 	"DEMO":["FEEDBACK","TRAIN","MAP"],"FRIEND":["HELLO","GOALS","SCHEDULE"]
 }
 
+# Normalize punctuation once for authored prompts and explicit commands.
+static func normalized_input(raw: String) -> String:
+	var value := raw.strip_edges().to_lower().replace("ё","е")
+	for ch in ["?",".",",","!",";",":","-","—","(",")","…","\n","\t"]:
+		value=value.replace(ch," ")
+	return " ".join(value.split(" ",false))
+
+static func followup_intent(raw: String) -> bool:
+	return normalized_input(raw) in ["а подробнее","можно подробнее","расскажи подробнее","а дальше","почему","подробнее","tell me more","can you explain","what do you mean","why"]
+
+static func _has_phrase(value: String,phrase: String) -> bool:
+	return (" "+value+" ").contains(" "+normalized_input(phrase)+" ")
+
 # An explicit invitation is an action, unlike a question about FACEIT.
 # Negation and future-time wording never auto-join a party.
 static func party_intent(raw: String) -> bool:
-	var words := raw.to_lower().strip_edges()
-	for ch in ["?",".",",","!",";",":","-","(",")"]:
-		words = words.replace(ch," ")
+	var words := normalized_input(raw)
 	var tokens := words.split(" ",false)
-	for token in ["не","нет","без","потом","завтра","вечером","позже","not","no","later","tomorrow","tonight","don't","never"]:
+	for token in ["не","нет","без","потом","завтра","вечером","позже","утром","послезавтра","когда","not","no","later","tomorrow","tonight","don't","never","when"]:
 		if token in tokens:
 			return false
 	var normalized := " ".join(tokens)
 	if normalized.contains("как ") or normalized.contains("почему ") or normalized.contains("how ") or normalized.contains("why "):
 		return false
 	for phrase in ["го фейсит","го фэйсит","го faceit","го кат","го одну","го в пати","го пати","го играть","го кс","сыграем","погнали","пойдём играть","пойдем играть","залетай в пати","вступай в пати","давай сыграем","давай катку","давай в пати","want to queue","play a match together","play together","join my party","let's queue","lets queue","faceit party"]:
-		if normalized.contains(phrase):
+		if _has_phrase(normalized,phrase):
 			return true
+	# A short invitation is valid; arbitrary mentions of a future match are not.
 	return normalized in ["го","queue","party"]
 
 static func friend_intent(raw: String) -> bool:
-	var value := raw.to_lower().strip_edges()
-	for ch in ["?",".",",","!",";",":"]:
-		value = value.replace(ch," ")
+	var value := normalized_input(raw)
 	var tokens := value.split(" ",false)
-	for word in ["не","нет","потом","завтра","not","no","later","don't"]:
+	for word in ["не","нет","без","потом","завтра","позже","когда","not","no","later","don't","when"]:
 		if word in tokens:
 			return false
 	for phrase in ["добавь в друзья","добавь меня в друзья","добавимся в друзья","го в друзья","давай в друзья","будем друзьями","add me as a friend","add me to friends","let's be friends","friend request"]:
-		if value.contains(phrase) and not value.contains("как ") and not value.contains("how "):
+		if _has_phrase(value,phrase) and not value.contains("как ") and not value.contains("how ") and not value.contains("почему ") and not value.contains("why "):
 			return true
 	return false
 
 static func classify(raw: String) -> String:
-	var s := raw.strip_edges().to_lower()
-	# Exact authored prompts have priority over overlapping keywords.
+	var s := normalized_input(raw)
+	# Exact authored prompts remain the same topic after editing punctuation.
+	if followup_intent(raw): return "OTHER"
 	for key in TOPICS:
 		for phrase in TOPICS[key]["ru"]:
-			if s==str(phrase).to_lower():
+			if s==normalized_input(str(phrase)):
 				return str(key)
+	if party_intent(raw): return "PLAY"
+	if friend_intent(raw): return "FRIEND"
 	if s.contains("нахуй") or s.contains("долбо") or s.contains("идиот") or s.contains("fuck you") or s.contains("idiot"):
 		return "INSULT"
 	# Specific topics before broad queue/team/training words.

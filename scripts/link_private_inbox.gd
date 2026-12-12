@@ -178,7 +178,10 @@ static func _resolve_profile_request(c: Dictionary,recipient: String,sender: Str
 		for row in ledger:
 			if not row is Dictionary or row.get("serial")!=incoming.get("serial") or row.get("origin_uid")!=incoming.get("origin_uid") or row.get("origin_serial")!=incoming.get("origin_serial"): continue
 			if row.is_read_only() or row.get("link_request_uid")!=expected or row.has("link_request_resolved") or not SocialEvents._same_message(row,incoming): return
-	var shared := can_message(c,sender,recipient) and LinkConsent.consider_primary_request(c,recipient,sender,outgoing["text"],int(c.get("day",1)),expected)
+	var permitted := can_message(c,sender,recipient)
+	var profile := person(c,recipient)
+	var already_visible := permitted and not expected.is_empty() and LinkConsent.primary_uid(profile)==expected and LinkConsent.npc_visible(c,profile,sender)
+	var shared := permitted and not already_visible and LinkConsent.consider_primary_request(c,recipient,sender,outgoing["text"],int(c.get("day",1)),expected)
 	# Update the exact local serial in both indexes, also after JSON reload.
 	for ledger in [own["dm_threads"].get(sender,[]),own["dialogue_feed"]]:
 		for row in ledger:
@@ -188,7 +191,7 @@ static func _resolve_profile_request(c: Dictionary,recipient: String,sender: Str
 	for ledger in [peer["dm_threads"].get(recipient,[]),peer["dialogue_feed"]]:
 		for row in ledger:
 			if row is Dictionary and row.get("serial")==outgoing.get("serial") and row.get("origin_uid")==outgoing.get("origin_uid") and row.get("origin_serial")==outgoing.get("origin_serial"):
-				row["link_request_result"]="SHARED" if shared else "NO_NEW_ACCESS"
+				row["link_request_result"]="SHARED" if shared else ("ALREADY_VISIBLE" if already_visible else "NO_NEW_ACCESS")
 
 static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary) -> void:
 	var other := state(c,peer_id)
@@ -247,6 +250,22 @@ static func _stamp_new(c: Dictionary,s: Dictionary,owner: String,before: int) ->
 		var peer := author(c,id,true)
 		if own.is_empty() or peer.is_empty(): continue
 		var outgoing: bool=msg.get("source","")=="PLAYER"
+		# The original outgoing has already been mirrored and its exact read
+		# receipt resolved. Answer that actual outcome, not a generic PLAY line.
+		if not outgoing and msg.has("reply_to_serial"):
+			for question in s["dm_threads"].get(id,[]):
+				if question.get("source")!="PLAYER" or int(question.get("serial",-1))!=int(msg["reply_to_serial"]) or not bool(question.get("primary_profile_request_v1",false)): continue
+				var outcome := str(question.get("link_request_result",""))
+				var text := "Пока не готов делиться своим FACEIT. Давай пообщаемся здесь."
+				if outcome=="SHARED": text="Держи, открыл тебе доступ к своему FACEIT. Посмотри мой профиль LINK."
+				elif outcome=="ALREADY_VISIBLE": text="Мой FACEIT уже доступен в профиле LINK, можешь открыть его оттуда."
+				msg["reply"]={"ru":text,"en":text}
+				msg["discussion_answer"]=false
+				for copy in s["dm_threads"].get(id,[]):
+					if int(copy.get("serial",-1))==int(msg["serial"]):
+						copy["reply"]=msg["reply"].duplicate()
+						copy["discussion_answer"]=false
+				break
 		var sender: Dictionary=own if outgoing else peer
 		var receiver: Dictionary=peer if outgoing else own
 		var fields := {"author_link_uid":sender["link_uid"],"author_name":sender["name"],"recipient_link_uid":receiver["link_uid"],"recipient_name":receiver["name"],"origin_uid":own["link_uid"],"origin_serial":msg["serial"]}

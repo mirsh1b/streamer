@@ -781,9 +781,10 @@ static func consider_link_reconnect(c: Dictionary,id: String,peer: String,day: i
 
 # Explicit intent only: never infer a disclosure from a generic conversation.
 static func is_primary_request(raw: String) -> bool:
-	var request := raw.strip_edges().to_lower()
-	if request.ends_with("?") or request.ends_with("!") or request.ends_with("."): request=request.left(request.length()-1).strip_edges()
-	return request in ["скинь свой фейсит","скинь свой faceit","покажи свой профиль faceit","покажи свой профиль фейсит","можно твой faceit","можно твой фейсит","send your faceit profile","show me your faceit profile","can i see your faceit profile"]
+	var request := raw.strip_edges().to_lower().replace("ё","е")
+	for ch in ["?","!",".",",",":",";","…","\n","\t"]: request=request.replace(ch," ")
+	request=" ".join(request.split(" ",false)).trim_prefix("пожалуйста ").trim_suffix(" пожалуйста")
+	return request in ["скинь свой фейсит","скинь свой фэйсит","скинь свой faceit","скинь фейсит","скинь фэйсит","скинь faceit","скинешь свой фейсит","скинешь свой фэйсит","скинешь свой faceit","скинь свой профиль фейсит","скинь свой профиль faceit","покажи свой профиль faceit","покажи свой профиль фейсит","покажи свой профиль фэйсит","можно твой faceit","можно твой фейсит","можно твой фэйсит","дай свой фейсит","дай свой faceit","send your faceit profile","show me your faceit profile","can i see your faceit profile"]
 
 # Capture the account at delivery, only in the recipient's private inbox.
 # A delayed reply cannot silently select a replacement or purchased account.

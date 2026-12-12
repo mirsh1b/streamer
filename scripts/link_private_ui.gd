@@ -313,9 +313,10 @@ static func build(ui,parent: Control) -> void:
 		var message_label := Sections.label(column,Inbox.Dialogue.message_text(row,str(ui.ui_language)),15,INK)
 		message_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		message_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		if mine and row.get("link_request_result") in ["SHARED","NO_NEW_ACCESS"]:
-			var shared: bool=row["link_request_result"]=="SHARED"
-			Sections.chip(column,"ДОСТУП ПРЕДОСТАВЛЕН" if shared else "НОВЫЙ ДОСТУП НЕ ПРЕДОСТАВЛЕН",CYAN if shared else MUTED)
+		if mine and row.get("link_request_result") in ["SHARED","ALREADY_VISIBLE","NO_NEW_ACCESS"]:
+			var shared: bool=row["link_request_result"] in ["SHARED","ALREADY_VISIBLE"]
+			var result_text := "ДОСТУП ПРЕДОСТАВЛЕН" if row["link_request_result"]=="SHARED" else ("УЖЕ ДОСТУПЕН" if shared else "НОВЫЙ ДОСТУП НЕ ПРЕДОСТАВЛЕН")
+			Sections.chip(column,result_text,CYAN if shared else MUTED)
 			if shared: Sections.label(column,"На момент ответа. Текущий доступ — в профиле LINK.",11,MUTED)
 		if not mine:
 			var trailing_space := Control.new()
