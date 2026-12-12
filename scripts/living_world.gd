@@ -200,15 +200,14 @@ static func club_players(c: Dictionary, tag: String) -> Array:
 # the full scene. Never cache lineups across maps: injuries/form can change.
 static func _scene_club(c: Dictionary,club: Dictionary,s: Dictionary,by_id: Dictionary) -> void:
 	var roster: Array=[]
-	for id in s["clubs"].get(str(club["tag"]),{}).get("roster",[]):
-		if by_id.has(id): roster.append(by_id[id])
-	if roster.size()<5: return
 	if not c.get("club_market",{}).is_empty():
 		roster=Market.lineup(c,str(club["tag"]),false)
-		if roster.is_empty(): return
 	else:
+		for id in s["clubs"].get(str(club["tag"]),{}).get("roster",[]):
+			if by_id.has(id) and Market.pro_age_eligible(by_id[id],int(c.get("day",1))): roster.append(by_id[id])
 		roster.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return strength(a)>strength(b))
 		roster=roster.slice(0,5)
+	# An incomplete lineup must not display the old seed names as active players.
 	var names: Array=[]
 	var ids: Array=[]
 	var total:=0.0
@@ -218,8 +217,8 @@ static func _scene_club(c: Dictionary,club: Dictionary,s: Dictionary,by_id: Dict
 		total+=strength(p)
 	club["players"]=names
 	club["player_ids"]=ids
-	club["star"]=names[0]
-	club["rating"]=clampi(roundi(total/5.0),0,100)
+	club["star"]=str(names[0]) if not names.is_empty() else ""
+	club["rating"]=clampi(roundi(total/maxf(1.0,roster.size())),0,100)
 
 static func scene(c: Dictionary) -> Array[Dictionary]:
 	var divisions:=Data.scene_rosters()

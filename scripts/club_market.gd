@@ -644,6 +644,8 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 				slice_started = Time.get_ticks_usec()
 			var d: Dictionary = roster[i]
 			var p: Dictionary = index.get(str(d["id"]),{})
+			# Never extend an ineligible contract even during a standalone market pass.
+			if not pro_age_eligible(p,day): continue
 			# Existing saves may contain an old long Papich contract. Bring it
 			# down to his solo-first 28-day ceiling before considering renewal.
 			if Special.is_identity(str(d.get("id",""))):
