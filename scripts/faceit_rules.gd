@@ -714,9 +714,10 @@ static func live_owners(c: Dictionary) -> Dictionary:
 		if not game is Dictionary:
 			continue
 		var lobby: Dictionary = game.get("lobby",{})
-		for p in lobby.get("ours",[])+lobby.get("theirs",[]):
-			if p is Dictionary:
-				ids[Accounts.owner_id(str(p.get("id","")))]=true
+		for side in ["ours","theirs"]:
+			for p in lobby.get(side,[]):
+				if p is Dictionary:
+					ids[Accounts.owner_id(str(p.get("id","")))]=true
 	return ids
 
 static func presence(c: Dictionary, id: String, party: Array = [], live: Variant = null) -> String:
@@ -819,9 +820,29 @@ static func party_departure_label(c: Dictionary,id: String,status: String,ru: bo
 	var row: Array = labels.get(status,["Больше не может продолжать","No longer available"])
 	return str(row[0 if ru else 1])
 
-static func public_presence(c: Dictionary,id: String,status: String) -> String:
+# A caller may share an initially empty context for one synchronous read pass.
+# Never retain it across a world step, account transfer or UI interaction.
+static func public_presence(c: Dictionary,id: String,status: String,context: Variant=null) -> String:
 	if id=="you": return status
 	if status=="IN MATCH":
+		if context is Dictionary:
+			if not context.has("match_slots"):
+				var slots: Dictionary={}
+				for game in c.get("live_faceit",{}).get("active",[]):
+					if not game is Dictionary or bool(game.get("finished",false)): continue
+					var lobby: Variant=game.get("lobby")
+					if not lobby is Dictionary: continue
+					var stamps: Variant=lobby.get("_identity_at_start")
+					if not stamps is Dictionary: continue
+					for key in stamps:
+						var stamp: Variant=stamps[key]
+						if not stamp is Dictionary or stamp.get("slot")!=key: continue
+						if not slots.has(key): slots[key]=[]
+						slots[key].append(stamp.get("account_uid"))
+				context["match_slots"]=slots
+			var account:=contact_profile(c,id)
+			var uid:=str(account.get("account_uid",id)) if id.begins_with("npc_alt_") else str(account.get("faceit_account_uid","faceit_primary_"+id))
+			return "IN MATCH" if not account.is_empty() and uid in context["match_slots"].get(id,[]) else "OFFLINE"
 		for game in c.get("live_faceit",{}).get("active",[]):
 			if not game is Dictionary or bool(game.get("finished",false)): continue
 			var lobby: Variant=game.get("lobby")
@@ -838,7 +859,13 @@ static func public_presence(c: Dictionary,id: String,status: String) -> String:
 	# Injury, profession, sleep, training and personal schedule are not
 	# necessarily public FACEIT information.
 	var profile := contact_profile(c,id)
-	if not id.begins_with("npc_alt_") and load("res://scripts/link_faceit_connections.gd").person_fields_visible(c,profile): return status
+	if not id.begins_with("npc_alt_"):
+		var links=load("res://scripts/link_faceit_connections.gd")
+		var verification: Variant=null
+		if context is Dictionary:
+			if not context.has("verification"): context["verification"]=links.visibility_snapshot(c)
+			verification=context["verification"]
+		if links.person_fields_visible(c,profile,"you",verification): return status
 	return "OFFLINE"
 
 static func public_presence_detail(c: Dictionary,id: String,status: String) -> String:
@@ -929,7 +956,11 @@ static func inbox_context(c: Dictionary,s: Dictionary,id: String) -> Dictionary:
 static func tick_dialogue(c: Dictionary,party: Array = []) -> bool:
 	var s := social(c)
 	if not Accounts.signed_in(c): return false
-	return Dialogue.tick(c,s,func(id: String) -> String: return presence(c,id,party),func(id: String) -> Dictionary:
+	# Resolve the live-room owner set lazily, once per synchronous dialogue tick.
+	var snapshot: Dictionary={}
+	return Dialogue.tick(c,s,func(id: String) -> String:
+		if not snapshot.has("live"): snapshot["live"]=live_owners(c)
+		return presence(c,id,party,snapshot["live"]),func(id: String) -> Dictionary:
 		if not Dialogue.can_write(s,id) or _blocked(s,id) or contact_profile(c,id).is_empty() or bool(Accounts.owner(c,id).get("faceit_no_account",false)): return {}
 		return inbox_context(c,s,id))
 

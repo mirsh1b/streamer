@@ -749,8 +749,8 @@ static func social(ui) -> void:
 		_:
 			_social_workspace(ui, state, contacts)
 
-static func _social_status(ui, id: String, live: Variant) -> String:
-	return Rules.public_presence(ui.career,id,Rules.presence(ui.career,id,ui.party_ids,live))
+static func _social_status(ui, id: String, live: Variant,context: Variant=null) -> String:
+	return Rules.public_presence(ui.career,id,Rules.presence(ui.career,id,ui.party_ids,live),context)
 
 static func is_busy_presence(status: String) -> bool:
 	return status in BUSY_PRESENCE
@@ -764,7 +764,7 @@ static func presence_color(status: String) -> Color:
 
 static func presence_text(ui, id: String, status: String) -> String:
 	var shown := Rules.public_presence(ui.career,id,status)
-	var detail := Rules.public_presence_detail(ui.career,id,shown)
+	var detail := Rules.presence_detail(ui.career,id,shown)
 	return ui._t(shown)+(" · "+detail if not detail.is_empty() else "")
 
 # Cheap change detection on clock steps; never rebuild the entire site on
@@ -787,6 +787,7 @@ static func presence_signature(ui) -> String:
 	if ui.active_page=="PROFILE" and ui.profile_id!="you":
 		ids.append(ui.profile_id)
 	var live := Rules.live_owners(ui.career)
+	var projection: Dictionary={}
 	var seen := {}
 	var signature := PackedStringArray()
 	for raw in ids:
@@ -794,8 +795,8 @@ static func presence_signature(ui) -> String:
 		if seen.has(id):
 			continue
 		seen[id] = true
-		var status := Rules.public_presence(ui.career,id,Rules.presence(ui.career,id,ui.party_ids,live))
-		var detail := Rules.public_presence_detail(ui.career,id,status)
+		var status := Rules.public_presence(ui.career,id,Rules.presence(ui.career,id,ui.party_ids,live),projection)
+		var detail := Rules.presence_detail(ui.career,id,status)
 		# Waiting counters change with the clock, but don't force a full
 		# interface rebuild on each three-minute simulation quantum.
 		if status=="QUEUED FOR FACEIT":
@@ -821,6 +822,7 @@ static func presence_signature(ui) -> String:
 
 static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 	var contacts: Array = []
+	var projection: Dictionary={}
 	var ids: Array = s["friends"].duplicate()
 	if ui.social_tab=="MESSAGES":
 		if not ui.social_contact_id.is_empty() and not ui.social_contact_id in ids:
@@ -849,7 +851,7 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 		if p.is_empty():
 			continue
 		var bond := Dialogue.bond(s, id)
-		var status := _social_status(ui, id, live)
+		var status := _social_status(ui, id, live,projection)
 		var priority := 0 if status == "PARTY" else (1 if status in ["ONLINE","QUEUED FOR FACEIT"] else (2 if is_busy_presence(status) else 3))
 		var latest: Array=Dialogue.thread_messages(s,id) if ui.social_tab=="MESSAGES" else []
 		contacts.append({"id":id,"name":str(p["name"]),"elo":int(p["elo"]),"friend":is_friend,"status":status,"priority":priority,"favorite":bool(bond["favorite"]),"trust":int(bond["trust"]),"unread":Dialogue.unread(s,id) if ui.social_tab=="MESSAGES" else 0,"last_serial":int(latest[0].get("serial",0)) if not latest.is_empty() else 0})
@@ -1039,6 +1041,7 @@ static func refresh_contacts(ui) -> bool:
 static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) -> void:
 	list.clear()
 	var club_context:=ClubBadge.ui_context(ui.career)
+	var social_state:=Rules.social(ui.career)
 	var card_parent := list.get_parent().find_child("FaceitContactCards" if ui.faceit_workspace else "LinkContactCards",true,false) as VBoxContainer
 	var card_scroll := card_parent.get_parent() as ScrollContainer if card_parent!=null and ui.faceit_workspace else null
 	var saved_scroll := card_scroll.scroll_vertical if card_scroll!=null else 0
@@ -1063,14 +1066,20 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 			continue
 		if mode==6 and contact["status"]!="OFFLINE":
 			continue
-		var text := "%s%s · %d · %s" % ["★ " if bool(contact["favorite"]) else "",contact["name"],contact["elo"],presence_text(ui,str(contact["id"]),str(contact["status"]))]
+		var id:=str(contact["id"])
+		# Contacts already contain a public projection from _contacts().
+		var shown:=str(contact["status"])
+		var detail:=Rules.presence_detail(ui.career,id,shown)
+		var status_text: String=ui._t(shown)+(" · "+detail if not detail.is_empty() else "")
+		var avatar:=Art.account_avatar(ui.career,id)
+		var text := "%s%s · %d · %s" % ["★ " if bool(contact["favorite"]) else "",contact["name"],contact["elo"],status_text]
 		var index := list.item_count
-		var pending:=Dialogue.unread(Rules.social(ui.career),str(contact["id"]))
+		var pending:=Dialogue.unread(social_state,id)
 		if pending>0: text+="  (%d)"%pending
-		list.add_item(text, Art.account_avatar(ui.career,str(contact["id"])))
+		list.add_item(text,avatar)
 		list.set_item_metadata(index, contact["id"])
 		if card_parent!=null:
-			var history := Dialogue.thread_messages(Rules.social(ui.career),str(contact["id"]))
+			var history := Dialogue.thread_messages(social_state,id)
 			var preview := "Нет сообщений" if ui.ui_language=="ru" else "No messages yet"
 			if not history.is_empty():
 				preview=Dialogue.message_text(history[0],ui.ui_language).replace("\n"," ").left(160)
@@ -1085,11 +1094,11 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 				time_text = "%02d:%02d"%[floori(float(posmod(at,1440))/60.0),posmod(at,60)]
 			var card: Button
 			if ui.faceit_workspace:
-				card=SocialDesign.contact_card(ui,card_parent,Art.account_avatar(ui.career,str(contact["id"])),display_name,preview,presence_text(ui,str(contact["id"]),str(contact["status"])),presence,int(contact["elo"]),unread,time_text)
+				card=SocialDesign.contact_card(ui,card_parent,avatar,display_name,preview,status_text,presence,int(contact["elo"]),unread,time_text)
 			else:
 				if unread>0: display_name += "  (%d)"%unread
 				if not time_text.is_empty(): display_name += "  ·  "+time_text
-				card=LinkVisuals.contact_card(card_parent,Art.account_avatar(ui.career,str(contact["id"])),display_name,preview,"%d Elo · %s"%[int(contact["elo"]),presence_text(ui,str(contact["id"]),str(contact["status"]))],presence,false)
+				card=LinkVisuals.contact_card(card_parent,avatar,display_name,preview,"%d Elo · %s"%[int(contact["elo"]),status_text],presence,false)
 			card.name=("FaceitContact_%s" if ui.faceit_workspace else "LinkContact_%s")%str(contact["id"])
 			card.set_meta("contact_index",index)
 			var contact_nickname:=card.find_child("ContactNickname",true,false) as Label
