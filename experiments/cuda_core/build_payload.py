@@ -34,13 +34,19 @@ def cmake_environment(target):
                    and env.get("VSCMD_ARG_TGT_ARCH", "").lower() in ("x64", "amd64")
                    and env.get("INCLUDE") and env.get("LIB"))
     if initialized:
-        env["CUDAHOSTCXX"] = str(Path(host).resolve())
+        # CMake/Ninja can turn -ccbin into an 8.3 path. nvcc's local-env
+        # validation compares that spelling with cl.exe on PATH and fails
+        # even when both refer to the identical compiler. Use the already
+        # initialized host environment as the single source of truth.
+        host = Path(host).resolve()
+        env["CXX"] = str(host)
+        env.pop("CUDAHOSTCXX", None)
         flags = env.get("NVCC_PREPEND_FLAGS", "").strip()
         if "--use-local-env" not in flags.split():
             env["NVCC_PREPEND_FLAGS"] = (flags + " --use-local-env").strip()
         entries = []
         seen = set()
-        for entry in env.get("PATH", "").split(os.pathsep):
+        for entry in [str(host.parent), *env.get("PATH", "").split(os.pathsep)]:
             if not entry:
                 continue
             key = os.path.normcase(os.path.normpath(entry.strip('"')))

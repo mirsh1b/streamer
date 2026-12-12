@@ -119,9 +119,9 @@ static func migrate_legacy() -> Dictionary:
 		var folder := directory(pending)
 		if DirAccess.make_dir_recursive_absolute(folder)!=OK:
 			return {"ok":false,"error":"Не удалось перенести незавершённый патч"}
-		for name in ["NextRound.exe","NextRound.pck","NextRound.exe.part","NextRound.pck.part"]:
+		for name: String in ["NextRound.exe","NextRound.pck","NextRound.exe.part","NextRound.pck.part"]:
 			var source := legacy_directory(pending).path_join(name)
-			var base_name := name.trim_suffix(".part")
+			var base_name: String = name.trim_suffix(".part")
 			var target := file_path(folder,pending,base_name)+(".part" if name.ends_with(".part") else "")
 			if not FileAccess.file_exists(source) or FileAccess.file_exists(target): continue
 			var temp := target+".migration"
