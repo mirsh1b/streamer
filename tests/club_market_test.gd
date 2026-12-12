@@ -227,3 +227,6 @@ func _check_academy() -> void:
 	assert(p["academy_history_v1"].size()==1)
 	p["career_life"]["club"]="LBC"
 	assert(Academy.active(p,158).is_empty())
+	Academy.finish(p,"LBC",158)
+	assert(p["academy_v1"]["outcome"]=="SIGNED")
+	assert(p["academy_history_v1"][0]["outcome"]=="ENDED")

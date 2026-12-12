@@ -836,7 +836,7 @@ static func _academy_review(c: Dictionary,s: Dictionary,index: Dictionary,day: i
 	if day<=int(s.get("academy_review_day",0)): return
 	var eligible: Array=[]
 	for p in index.values():
-		if not Academy.available(p,day) or _ac_excluded(p) or Special.is_identity(str(p["id"])) or not LinkConnections.npc_pro_linkable(p) or Injuries.blocked(p,day): continue
+		if not Academy.available(p,day) or not Academy.willing(p,day) or _ac_excluded(p) or Special.is_identity(str(p["id"])) or not LinkConnections.npc_pro_linkable(p) or Injuries.blocked(p,day): continue
 		eligible.append(p)
 	var options:=Academy.options(eligible,day)
 	var claimed: Dictionary={}
@@ -893,6 +893,11 @@ static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null
 				await tree.process_frame
 				slice_started = Time.get_ticks_usec()
 			var b: Dictionary = s["clubs"][tag]
+			var course: Dictionary=b.get("academy_v1",{}) if b.get("academy_v1") is Dictionary else {}
+			if not course.is_empty() and day>=int(course.get("until",day)):
+				var trainee: Dictionary=index.get(str(course.get("id","")),{})
+				if not trainee.is_empty(): Academy.finish(trainee,str(tag),day)
+				b.erase("academy_v1")
 			var tier := int(b["tier"])
 			var wages := 0
 			for d in b["roster"]:
@@ -1089,6 +1094,8 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 			continue
 		Chronicle.observe(p,day)
 		data["club"] = next
+		if not next.is_empty() and p.get("academy_v1") is Dictionary:
+			Academy.finish(p,str(p["academy_v1"].get("club","")),day)
 		if next.is_empty():
 			LinkConnections.release_team_auto_binding(p)
 		else:

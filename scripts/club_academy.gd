@@ -4,6 +4,7 @@ extends RefCounted
 const Scout=preload("res://scripts/club_scouting.gd")
 const Roles=preload("res://scripts/role_system.gd")
 const ClubRoles=preload("res://scripts/club_role_plan.gd")
+const TrainingPlan=preload("res://scripts/npc_training_plan.gd")
 const DURATION:=28
 const COOLDOWN:=28
 const COST:=[120,480,1600]
@@ -25,6 +26,11 @@ static func available(p: Dictionary,day: int) -> bool:
 	var previous: Variant=p.get("academy_v1")
 	if previous is Dictionary and day<int(previous.get("closed_day",previous.get("until",0)))+COOLDOWN: return false
 	return not p.has("retired_day") and not bool(p.get("retired",false))
+
+# A low-motivation period can make the person decline the course. This
+# reuses the actual personal routine, without a new global RNG draw.
+static func willing(p: Dictionary,day: int) -> bool:
+	return TrainingPlan.motivation(p,day)>=0.65
 
 # Public evidence only. A secondary role requires at least four actual
 # appearances; no read of talent, potential, private attributes or ceilings.
@@ -60,6 +66,7 @@ static func priorities(roster: Array,index: Dictionary,day: int) -> Array:
 static func enroll(p: Dictionary,tag: String,role: String,day: int,cost: int) -> bool:
 	if tag.is_empty() or not role in Roles.ROLES or not available(p,day): return false
 	if p.get("academy_v1") is Dictionary:
+		finish(p,str(p["academy_v1"].get("club","")),day)
 		var history: Array=p.get("academy_history_v1",[]) if p.get("academy_history_v1") is Array else []
 		history.append(p["academy_v1"].duplicate())
 		p["academy_history_v1"]=history
@@ -70,7 +77,7 @@ static func enroll(p: Dictionary,tag: String,role: String,day: int,cost: int) ->
 # At most one existing 30-minute session is recorded per day.
 static func record_session(p: Dictionary,day: int,role: String,minutes: int) -> void:
 	var row:=active(p,day)
-	if row.is_empty() or minutes<=0 or int(row.get("last_session",-1))>=day: return
+	if row.is_empty() or minutes!=30 or int(row.get("last_session",-1))>=day: return
 	row["sessions"]=int(row.get("sessions",0))+1
 	row["minutes"]=int(row.get("minutes",0))+minutes
 	if role==row["role"]: row["focus_sessions"]=int(row.get("focus_sessions",0))+1
@@ -79,6 +86,10 @@ static func record_session(p: Dictionary,day: int,role: String,minutes: int) -> 
 static func finish(p: Dictionary,tag: String,day: int) -> void:
 	var row: Variant=p.get("academy_v1")
 	if not row is Dictionary or str(row.get("club",""))!=tag or row.has("closed_day"): return
-	row["closed_day"]=mini(day,int(row.get("until",day)))
+	var until:=int(row.get("until",day))
+	row["closed_day"]=mini(day,until)
+	# If restoring an older save, ELO is the observation at closure,
+	# not an invented rating for a date no longer in recent history.
 	row["elo_end"]=int(p.get("elo",0))
-	row["outcome"]="SIGNED" if not str(p.get("career_life",{}).get("club","")).is_empty() else ("RETIRED" if p.has("retired_day") else "ENDED")
+	row["elo_observed_day"]=day
+	row["outcome"]="ENDED" if day>=until else ("RETIRED" if p.has("retired_day") else ("SIGNED" if not str(p.get("career_life",{}).get("club","")).is_empty() else "ENDED"))

@@ -200,6 +200,8 @@ static func replace(c: Dictionary, slot: int, day: int, reason: String = "") -> 
 	p["career_life"]["offer"] = {}
 	p["career_life"]["peak_elo"] = maxi(int(p["career_life"]["peak_elo"]), int(p["elo"]))
 	p["retired_day"] = day
+	if p.get("academy_v1") is Dictionary:
+		load("res://scripts/club_academy.gd").finish(p,str(p["academy_v1"].get("club","")),day)
 	Chronicle.observe(p,day,true)
 	p["last_club"] = former_club
 	var injury := Injuries.episode(Injuries.condition(p))
