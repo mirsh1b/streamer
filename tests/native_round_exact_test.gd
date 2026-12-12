@@ -1,7 +1,27 @@
 extends SceneTree
 const EngineModel = preload("res://scripts/match_simulator.gd")
 const Batch = preload("res://scripts/npc_match_batch.gd")
+const Bridge = preload("res://scripts/native_faceit_round.gd")
+
+# Cheap deterministic ABI fixtures. These do not simulate matches or consume RNG.
+func _check_terminal_trace_contract() -> void:
+	var trace := PackedFloat64Array([0,0,0,-1,-1,-1])
+	for victim in range(5,10):
+		trace.append_array(PackedFloat64Array([1,0,victim,-1,0,0,-1]))
+	assert(Bridge._current_round_valid(trace,0),"Complete lethal elimination must remain valid")
+	var truncated := trace.slice(0,trace.size()-7)
+	assert(Bridge._valid(truncated) and not Bridge._current_round_valid(truncated,0),"Truncated elimination must never be published")
+	var obsolete := trace.duplicate()
+	obsolete[6]=9
+	assert(Bridge._valid(obsolete) and not Bridge._current_round_valid(obsolete,0),"Historical nonlethal contact must not enter current matches")
+	var incorrect := trace.duplicate()
+	incorrect[0]=1
+	assert(not Bridge._current_round_valid(incorrect,0),"Winner must agree with the lethal ledger")
+	var early_timeout := PackedFloat64Array([0,3,0,-1,-1,-1,1,0,5,-1,0,0,-1,7,-1,-1,-1,0,0,-1])
+	assert(not Bridge._current_round_valid(early_timeout,0),"Timer cannot end a round before six eliminations")
+
 func _initialize() -> void:
+	_check_terminal_trace_contract()
 	assert(ClassDB.class_exists(&"NRNativeRoundV1"))
 	assert(is_equal_approx(EngineModel.ROUND_MOMENTUM_PER_KD,0.48),"Current round momentum must remain 0.48")
 	assert(is_equal_approx(EngineModel.ROUND_MOMENTUM_LIMIT,8.0),"Current round momentum cap must remain +/-8")

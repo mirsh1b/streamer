@@ -146,6 +146,56 @@ static func _valid(trace: PackedFloat64Array) -> bool:
 		last=b
 	return true
 
+# The transport validator above also recognizes historical HIT/MISS records.
+# They are not legal output of the current lethal-duel engine. Verify the
+# terminal outcome as well: a structurally valid but truncated trace must
+# never be published as a completed round. No RNG or game state is touched.
+static func _current_round_valid(trace: PackedFloat64Array,ct: int) -> bool:
+	if ct<0 or ct>1 or not _valid(trace): return false
+	var t := 1-ct
+	var winner := int(trace[0])
+	var reason := int(trace[1])
+	var alive: Array[int] = [5,5]
+	var kills := 0
+	var plant_step := -1
+	var terminal := 0
+	var last_kind := 0
+	for at in range(6,trace.size(),7):
+		var kind := int(trace[at])
+		var actor := int(trace[at+1])
+		if terminal!=0 or kind>=8: return false
+		match kind:
+			1:
+				if alive[0]==0 or alive[1]==0: return false
+				var victim := int(trace[at+2])
+				var helper := int(trace[at+3])
+				var flags := int(trace[at+4])
+				if (helper<0 or (flags&2)!=0) and trace[at+5]!=0: return false
+				alive[int(victim>=5)]-=1
+				kills+=1
+			2:
+				if plant_step>=0 or int(actor>=5)!=t or alive[0]==0 or alive[1]==0: return false
+				plant_step=kills
+			3:
+				if plant_step<0 or int(actor>=5)!=ct: return false
+				terminal=kind
+			4,6:
+				if plant_step<0: return false
+				terminal=kind
+			5:
+				if plant_step<0 or int(actor>=5)!=ct: return false
+			7:
+				if plant_step>=0 or kills<6 or alive[0]==0 or alive[1]==0: return false
+				terminal=kind
+		last_kind=kind
+	if kills<1 or kills>9 or int(trace[5])!=plant_step or bool(trace[2])!=(plant_step>=0): return false
+	match reason:
+		0: return terminal==0 and last_kind==1 and alive[1-winner]==0 and alive[winner]>0 and (winner==t or plant_step<0)
+		1: return winner==ct and terminal==3 and alive[ct]>0 and alive[t]==0
+		2: return winner==t and terminal in [4,6]
+		3: return winner==ct and terminal==7
+	return false
+
 func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site:String) -> PackedFloat64Array:
 	if not sim.match_constants_enabled or not sim.round_terms_enabled or not sim.power_cache_enabled or sim.round_balance_model not in [1,2,3,4,5,Perf.LOW_VARIANCE_VERSION,Form.COMBAT_BALANCE_VERSION] or Ranked.VERSION!=3 or RoundV4.VERSION!=4: return PackedFloat64Array()
 	var data := _input(sim,ct,tactic,enemy,emergency,captain,site)
@@ -157,7 +207,7 @@ func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site
 		trace=ClassDB.class_call_static(&"NRNativeRoundV1",&"combat_checked",data,sim.rng)
 	else:
 		trace=ClassDB.class_call_static(&"NRNativeRoundV1",&"combat",data,sim.rng)
-	if not trace is PackedFloat64Array or trace.is_empty() or not _valid(trace):
+	if not trace is PackedFloat64Array or trace.is_empty() or not _current_round_valid(trace,ct):
 		sim.rng.state=saved_rng
 		return PackedFloat64Array()
 	return trace
