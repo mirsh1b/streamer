@@ -160,8 +160,8 @@ func load_career() -> Dictionary:
 		if not _backup_before_migration(save_path,".pre_age_v3.bak",backup_source,source_digest):
 			push_error("Cannot protect original career before age model migration: "+save_path)
 			return {}
-	# Keep exact pre-expansion bytes for each catalog size, including future
-	# additions. Do this before normalization can touch the saved NPC records.
+	# Keep one exact pre-expansion checkpoint before normalization can touch
+	# the saved NPC records. Old numbered backups are pruned only after load.
 	if not parsed.is_empty():
 		var roster := _dependency(ROSTER_PATH)
 		if roster==null: return {}
@@ -219,6 +219,10 @@ func load_career() -> Dictionary:
 			if not save_career(restored):
 				push_error("FACEIT result recovery could not be committed; original save retained.")
 				return {}
+	# Do this even if the current catalog needs no migration. Never clean up
+	# while the career is unreadable, normalization failed or only a recovery
+	# source is available. The original source may still be needed above.
+	_compact_roster_backups_after_load(save_path,source,source_digest)
 	return restored
 
 
@@ -310,59 +314,66 @@ func _migration_original_source(path: String, source: String, digest: String) ->
 			return candidate
 	return ""
 
-# New catalog expansions need an exact pre-migration checkpoint, not one
-# permanent full career per catalog size. Retain the last two distinct
-# roster snapshots; never touch historical numbered or other migration files.
-# Called by load_career after queued writes finish, with a decoded source.
-func _backup_before_roster(path: String, source: String, digest: String) -> bool:
+# Every future expansion replaces a single verified checkpoint. The source
+# was already decoded by load_career; the exact file hash is checked before
+# publishing. Never rotate normal autosaves or other migration evidence.
+func _backup_before_roster(path: String,source: String,digest: String) -> bool:
 	if source.is_empty() or digest.length()!=64: return false
 	var absolute:=ProjectSettings.globalize_path(path)
 	var latest:=absolute+".pre_roster_latest.bak"
-	var previous:=absolute+".pre_roster_previous.bak"
-	# A durable special migration backup (or an existing numbered roster
-	# snapshot) may already contain the exact same checkpoint. Do not copy
-	# it a second time. Never count the rotating ordinary .bak or .tmp.
-	var candidates: Array[String]=[latest,previous]
-	for suffix in SlotArtifacts.MIGRATION_BACKUPS:
-		candidates.append(absolute+str(suffix))
-	var directory:=DirAccess.open(absolute.get_base_dir())
-	if directory==null: return false
-	var prefix:=absolute.get_file()+".pre_roster_"
-	for name in directory.get_files():
-		if name.begins_with(prefix) and name.ends_with(".bak"):
-			var candidate:=absolute.get_base_dir().path_join(name)
-			if not candidate in candidates: candidates.append(candidate)
-	for candidate in candidates:
-		if candidate==source: continue
-		if FileAccess.file_exists(candidate) and FileAccess.get_sha256(candidate)==digest:
-			return true
-	# Stage the new original before rotating anything. If copying fails,
-	# both old snapshots remain untouched and the caller stops migration.
+	if FileAccess.file_exists(latest) and FileAccess.get_sha256(latest)==digest: return true
 	var stage:=latest+".tmp"
 	if not _copy_verified(source,stage,digest): return false
-	if FileAccess.file_exists(latest):
-		var old_digest:=FileAccess.get_sha256(latest)
-		# Do not replace a potentially healthy previous snapshot with a
-		# corrupted latest one. Check full readability only on rotation.
-		if old_digest.length()==64 and not _read(latest).is_empty():
-			var previous_stage:=previous+".tmp"
-			if not _copy_verified(latest,previous_stage,old_digest):
-				DirAccess.remove_absolute(stage)
-				return false
-			if DirAccess.rename_absolute(previous_stage,previous)!=OK:
-				DirAccess.remove_absolute(previous_stage)
-				DirAccess.remove_absolute(stage)
-				return false
-		else:
-			# Preserve damaged evidence without interpreting it as valid.
-			var evidence:=latest+".corrupt."+str(Time.get_ticks_usec())
-			if not _copy_verified(latest,evidence,old_digest):
-				DirAccess.remove_absolute(stage)
-				return false
-	if DirAccess.rename_absolute(stage,latest)!=OK:
-		DirAccess.remove_absolute(stage)
-		return false
+	# Do not delete the previous latest first. If replacement fails, retain
+	# the verified stage and all old backups, and stop the migration.
+	if DirAccess.rename_absolute(stage,latest)!=OK: return false
 	return FileAccess.get_sha256(latest)==digest
+
+# The only destructive operation is restricted to obsolete roster backups
+# of this exact slot. No scan/cleanup of other careers during menu preview.
+func _compact_roster_backups_after_load(path: String,source: String,source_digest: String) -> void:
+	var absolute:=ProjectSettings.globalize_path(path)
+	var all:=SlotArtifacts.roster_backups(absolute,true)
+	var latest:=absolute+".pre_roster_latest.bak"
+	if all.is_empty() or (all.size()==1 and all[0]==latest): return
+	# Require an independently validated primary before retiring history.
+	# When load used a fallback, wait for a later successful primary load.
+	var primary_digest:=FileAccess.get_sha256(absolute)
+	if primary_digest.length()!=64: return
+	var original_primary:=ProjectSettings.globalize_path(source)==absolute and source_digest==primary_digest
+	var committed_primary:=str(_verified_primary_digests.get(absolute,""))==primary_digest
+	if not original_primary and not committed_primary: return
+	var candidates:=SlotArtifacts.roster_backups(absolute)
+	# The canonical snapshot supersedes numbered files; previous is the
+	# fallback from the short-lived two-copy scheme. Legacy catalog sizes
+	# increase monotonically; prefer the highest numbered valid snapshot.
+	candidates.sort_custom(func(a: String,b: String)->bool:
+		var ar:=_roster_backup_rank(a,absolute)
+		var br:=_roster_backup_rank(b,absolute)
+		return ar>br if ar!=br else a<b)
+	var protected_digest: String=""
+	for candidate in candidates:
+		var digest:=FileAccess.get_sha256(candidate)
+		if digest.length()!=64 or _read(candidate).is_empty() or FileAccess.get_sha256(candidate)!=digest: continue
+		if candidate!=latest and not _backup_before_roster(absolute,candidate,digest): return
+		protected_digest=digest
+		break
+	# Do not delete anything when all old checkpoints are unreadable or
+	# storage cannot publish/verify the survivor.
+	if protected_digest.is_empty() or FileAccess.get_sha256(latest)!=protected_digest: return
+	if FileAccess.get_sha256(absolute)!=primary_digest: return
+	var removed:=0
+	for candidate in all:
+		if candidate==latest or not FileAccess.file_exists(candidate): continue
+		if DirAccess.remove_absolute(candidate)==OK: removed+=1
+		else: push_warning("Roster backup cleanup deferred: "+candidate)
+	if removed>0: print("Roster backup retention: removed ",removed," obsolete checkpoints for ",absolute.get_file())
+
+func _roster_backup_rank(candidate: String,absolute: String) -> int:
+	if candidate==absolute+".pre_roster_latest.bak": return 2147483647
+	if candidate==absolute+".pre_roster_previous.bak": return 2147483646
+	var name:=candidate.get_file().trim_prefix(absolute.get_file()+".pre_roster_").trim_suffix(".bak")
+	return clampi(int(name),0,2147483645)
 
 func _backup_before_faceit_v5(path: String, source: String="", digest: String="") -> bool:
 	return _backup_before_migration(path,".pre_faceit_v5.bak",source,digest)

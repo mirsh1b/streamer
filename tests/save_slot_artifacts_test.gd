@@ -25,6 +25,11 @@ func _run() -> void:
 		_write(neighbor+suffix,"untouched neighbor")
 	for suffix in [".corrupt.1",".recovered.2",".previous.3",".pre_roster_note.txt"]:
 		_write(path+suffix,"recovery evidence")
+	var roster_files:=Artifacts.roster_backups(path,true)
+	assert(roster_files.size()==8)
+	assert(Artifacts.roster_backups(path).size()==4)
+	for candidate in roster_files:
+		assert(candidate.begins_with(path+".pre_roster_") and not candidate.ends_with(".txt"))
 	assert(Artifacts.remove(path))
 	for suffix in removed:
 		assert(not FileAccess.file_exists(path+suffix),"Deleted slot retained "+suffix)
