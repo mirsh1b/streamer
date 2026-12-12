@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1454,
+  "count": 1464,
   "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
@@ -11599,6 +11599,126 @@
         160
       ],
       "appearance_reference": "https://stratz.com/players/183719386-atf"
+    },
+    {
+      "id": "npc_900462",
+      "name": "Stray228",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "8509dc9b847ec6460b837d320e6dd2c0701ecb41",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.cybersport.ru/tags/dota-2/stray228-dostig-maksimal-nogo-urovnya-lion-v-dota-plus",
+      "appearance_note": "Stylized interpretation; exact likeness not verified."
+    },
+    {
+      "id": "npc_900463",
+      "name": "rostislav_999",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "4ccf8a43a715bd53ebb47b6219383c462930da10",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.cybersport.ru/tags/dota-2/rostislav-999-pozhalovalsia-na-vymogatelei-mne-skazali-esli-ty-nam-ne-dash-deneg-my-budem-tebe-ruinit-kazhduiu-igru",
+      "appearance_note": "Stylized interpretation; exact likeness not verified."
+    },
+    {
+      "id": "npc_900464",
+      "name": "LenaGol0vach",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ff48edffee20cb6bc4e4b613e62811f25186b06b",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://escorenews.com/ru/dota-2/news/59370-v-dote-hotya-by-skufov-menshe-golovach-sravnil-igrokov-v-dota-2-i-cs-2",
+      "appearance_note": "Stylized interpretation; exact likeness not verified."
+    },
+    {
+      "id": "npc_900465",
+      "name": "zxcursed",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f92943fc34b5b27fee07ba78521d612fe7f266b9",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.cybersport.ru/tags/dota-2/zxcursed-poluchil-tretii-ban-na-twitch",
+      "appearance_note": "Unverified fictional avatar, not a reconstruction or disclosure of the streamer's real face."
+    },
+    {
+      "id": "npc_900466",
+      "name": "TpaBoMaH",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "2537909d2fd426016ce8583f276f77139e00587c",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.championat.com/cybersport/news-5893798-strimer-travoman-podpisal-sostav-po-dota-2-komanda-nazyvaetsya-rabotyagi.html",
+      "appearance_note": "Stylized interpretation; exact likeness not verified."
+    },
+    {
+      "id": "npc_900467",
+      "name": "ybicanoooobov",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "b066d73f06c4258fe52b04b763ceec95465c9756",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.cybersport.ru/tags/dota-2/iltw-4ce-cooman-silvername-krylat-i-sygraiut-vo-vtorom-sezone-betboom-streamers-battle",
+      "appearance_note": "Stylized interpretation; exact likeness not verified."
+    },
+    {
+      "id": "npc_900468",
+      "name": "cheatbanned",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "cc77e165985d70b618f1bc2bac3df5e2752c4e2c",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://hawk.live/posts/twitch-dota-2-streamers",
+      "appearance_note": "Stylized interpretation; exact likeness not verified."
+    },
+    {
+      "id": "npc_900469",
+      "name": "Dread",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "7bb0ad3a6273ed89ae4a70fb9ea2aa654cb9ba83",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://liquipedia.net/dota2/Dread",
+      "appearance_note": "Stylized interpretation; exact likeness not verified."
+    },
+    {
+      "id": "npc_900470",
+      "name": "Cake",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "67dab68a1d66ea892a2c7546f6880e9d3e3fe314",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://dota2.net/news/119624-cake-o-streamers-battle-ne-nado-ne-uvazhat-strimerov-nastolko-chtoby-voobshche-im-nichego-ne-banit",
+      "appearance_note": "Stylized interpretation; exact likeness not verified."
+    },
+    {
+      "id": "npc_900471",
+      "name": "VooDooSh",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "85fd2cd0e276bed9c5844729df1de1b20478f91b",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.cybersport.ru/profiles/voodoosh",
+      "appearance_note": "Stylized interpretation; exact likeness not verified."
     }
   ],
   "special_portraits": [
@@ -11644,5 +11764,5 @@
     }
   ],
   "special_portraits_count": 5,
-  "total_unique_portraits": 1459
+  "total_unique_portraits": 1469
 }
