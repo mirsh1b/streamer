@@ -241,8 +241,6 @@ var calendar_condition_label: Label
 var calendar_fatigue_bar: ProgressBar
 var calendar_strain_meter: VBoxContainer
 var faceit_strain_meter: VBoxContainer
-var calendar_recovery_label: Label
-var calendar_counts_label: Label
 var calendar_dashboard: Dictionary = {}
 var calendar_week_offset := 0
 var planner_day := 1
@@ -813,6 +811,14 @@ func _show_page(page_id: String) -> void:
 		Motion.reset(page_container)
 	_clear_orphan_chat_navigation()
 	_clear_fixed_page_bar()
+	# Drop dashboard references before detaching outgoing page controls.
+	calendar_dashboard.clear()
+	calendar_status_label=null
+	calendar_progress_label=null
+	calendar_energy_bar=null
+	calendar_condition_label=null
+	calendar_fatigue_bar=null
+	calendar_strain_meter=null
 	map_cards.clear()
 	map_picker_ref = null
 	find_match_button = null
@@ -6683,12 +6689,14 @@ func _build_calendar_dashboard(parent: Control, s: Dictionary) -> void:
 	_calendar_dashboard_action(controls,"TRAINING",Callable(self,"_open_career_page").bind("TRAINING"),false,"CalendarOpenTraining",busy)
 	_calendar_dashboard_action(controls,"FACEIT",Callable(self,"_open_career_page").bind("FACEIT"),false,"CalendarOpenFaceit",busy)
 	_refresh_calendar_dashboard(s,morning_start_stamp<0)
+	if morning_start_stamp>=0: _draw_morning_clock(true)
 
 func _calendar_dashboard_value(key: String, caption: String) -> void:
 	var label := calendar_dashboard.get(key) as Label
 	if is_instance_valid(label) and label.text!=caption: label.text=caption
 
 func _refresh_calendar_dashboard(s: Dictionary, settled_date: bool = true) -> void:
+	if active_page!="CALENDAR" or not is_instance_valid(calendar_dashboard.get("root")): return
 	var root := calendar_dashboard.get("root") as Control
 	if not is_instance_valid(root) or root.is_queued_for_deletion(): return
 	if settled_date and is_instance_valid(calendar_status_label):
