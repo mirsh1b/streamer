@@ -2192,7 +2192,57 @@ static func _weapon_profile_row(ui,parent: Control,weapon: String,a: Array,total
 	if leading:
 		frame.tooltip_text="Самое используемое оружие по времени DM"
 
+# Keep the DM profile's chart and history responsive without changing other tabs.
+static func _fill_profile_history(tree: Tree,days: Dictionary,limit: int,compact: bool,note: Label) -> void:
+	tree.clear()
+	var head := tree.create_item()
+	var keys := days.keys()
+	keys.sort_custom(func(a,b): return int(a)>int(b))
+	var active_days := 0
+	var minutes := 0
+	var kills := 0
+	var deaths := 0
+	var rows := 0
+	for key in keys:
+		var weapons: Dictionary=days[key].get("weapons",{})
+		var weapon_keys := weapons.keys()
+		weapon_keys.sort_custom(func(left,right):
+			var left_minutes := int(weapons[left][0])
+			var right_minutes := int(weapons[right][0])
+			return left_minutes>right_minutes if left_minutes!=right_minutes else str(left)<str(right))
+		var has_activity := false
+		for weapon in weapon_keys:
+			var a: Array=weapons[weapon]
+			if int(a[0])<=0: continue
+			has_activity=true
+			minutes+=int(a[0])
+			kills+=int(a[1])
+			deaths+=int(a[2])
+			rows+=1
+			var item := tree.create_item(head)
+			var weapon_name := str(weapon).strip_edges()
+			if weapon_name.is_empty(): weapon_name="—"
+			var kd := float(a[1])/maxf(1.0,float(a[2]))
+			var values: Array
+			if compact:
+				values=[Calendar.date_text(int(key)),weapon_name,str(int(a[0])),"%.2f"%kd]
+			else:
+				values=[Calendar.date_text(int(key)),weapon_name,str(int(a[0])),str(int(a[1])),str(int(a[2])),"%.2f"%kd,_live_hs({"k":a[1],"hs":a[3]})]
+			for j in range(values.size()): _cell(item,j,str(values[j]),STUDIO_VIOLET if j==1 else WHITE)
+		if has_activity: active_days+=1
+		if active_days>=limit: break
+	if active_days==0:
+		note.text="Пока нет записанной истории тренировок."
+	else:
+		note.text="%d активных дн. · %d записей · %d мин. · %d K / %d D"%[active_days,rows,minutes,kills,deaths]
+	note.tooltip_text="Одна запись — итог по одному оружию за день. Несколько тренировок с одной пушкой суммируются."
+
 static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
+	# The outer scroll view still handles small windows and tall weapon lists.
+	# Only this page opts into filling the available height.
+	root.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	var host := root.get_parent() as Control
+	if is_instance_valid(host): host.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	var c: Dictionary=ui.career
 	var directory := studio_panel(root,Color("#181e2a"),STUDIO_EDGE,7)
 	var compact_toolbar: bool = ui.get_viewport_rect().size.x < 760.0
@@ -2249,7 +2299,8 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 	results.hide()
 	directory.add_child(results)
 	var selected := str(ui.get_meta("dm_platform_profile","you"))
-	var content := stack(root)
+	var content := stack(root,9)
+	content.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	var render := func(id: String):
 		for child in content.get_children():
 			content.remove_child(child)
@@ -2261,6 +2312,8 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 			return
 		var ledger: Dictionary=s.get("career_profiles",{}).get(id,{})
 		var layout := studio_layout(ui,content)
+		layout.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		layout.size_flags_stretch_ratio=1.0
 		var identity := studio_side(layout,302)
 		studio_kicker(identity,"PLAYER DOSSIER / DM")
 		var header := row(identity,12)
@@ -2307,6 +2360,8 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		var global := studio_button(identity,"Профиль LINK  ›",Callable(ui,"_open_link_identity").bind(id),"DMGlobalProfile")
 		global.disabled=ui.activity_busy
 		var lower := studio_layout(ui,content)
+		lower.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		lower.size_flags_stretch_ratio=1.8
 		var detail := studio_side(lower,302)
 		for pair in [["maps","Карты"],["weapons","Оружие"]]:
 			var card := stack(detail,4)
@@ -2347,7 +2402,8 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 					studio_bar(card,profile_weapon_share(int(a[0]),tracked_minutes)/100.0,STUDIO_VIOLET)
 			if keys.is_empty(): card.add_child(label("—",14,MUTED))
 		studio_rule(hero)
-		var chart_card := stack(hero,4)
+		var chart_card := stack(hero,6)
+		chart_card.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		var chart_header := row(chart_card,8)
 		var chart_title := label("ДИНАМИКА",13,STUDIO_MINT)
 		chart_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -2368,6 +2424,9 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		chart.name="DMProfileChart"
 		chart_card.add_child(chart)
 		chart.studio_mode=true
+		chart.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		chart.empty_message="Нет тренировок за выбранный период"
+		chart.resized.connect(chart.queue_redraw)
 		var redraw := func():
 			var points := []
 			var length: int=[7,30,90][period.selected]
@@ -2377,18 +2436,35 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 					for j in range(4): v[j]+=int(a[j])
 				points.append({"day":d,"label":Calendar.date_text(d).substr(0,5),"known":v[0]>0,"minutes":v[0],"k":v[1],"hs":v[3]})
 			chart.configure(points,[1,2,0][metric.selected],"%" if metric.selected==1 else "")
-			chart.custom_minimum_size.y=106
-		metric.select(0)
-		period.select(0)
-		metric.item_selected.connect(func(_i): redraw.call())
-		period.item_selected.connect(func(_i): redraw.call())
+			chart.custom_minimum_size.y=148 if ui.get_viewport_rect().size.y<820.0 else 188
+		metric.select(clampi(int(ui.get_meta("dm_profile_metric",0)),0,2))
+		period.select(clampi(int(ui.get_meta("dm_profile_period",1)),0,2))
+		metric.item_selected.connect(func(i: int):
+			ui.set_meta("dm_profile_metric",i)
+			redraw.call())
+		period.item_selected.connect(func(i: int):
+			ui.set_meta("dm_profile_period",i)
+			redraw.call())
 		redraw.call()
 		chart_card.add_child(label("Дни без данных — пропуски на графике.",12,MUTED,true))
 		var recent := studio_panel(lower)
-		studio_kicker(recent,"ИСТОРИЯ / ПОСЛЕДНИЕ 7 АКТИВНЫХ ДНЕЙ")
+		var recent_frame := recent.get_parent() as PanelContainer
+		recent_frame.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		recent.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		var history_top := row(recent,8)
+		var history_title := label("ИСТОРИЯ ТРЕНИРОВОК",13,STUDIO_MINT,true)
+		history_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		history_top.add_child(history_title)
+		var history_limit := studio_picker(OptionButton.new(),145)
+		history_limit.name="DMProfileHistoryPeriod"
+		for count in [7,14,30]: history_limit.add_item("%d акт. дн."%count)
+		history_limit.select(clampi(int(ui.get_meta("dm_profile_history_period",1)),0,2))
+		history_limit.tooltip_text="Количество последних дней, в которые были тренировки DM"
+		history_top.add_child(history_limit)
 		var compact_history: bool = ui.get_viewport_rect().size.x<760.0
 		var history_headers := ["Дата","Оружие","min","K/D"] if compact_history else ["Дата","Оружие","min","K","D","K/D","HS%"]
-		var tree := _table(recent,history_headers,"DMProfileHistory",193)
+		var tree := _table(recent,history_headers,"DMProfileHistory",232 if compact_history else 260)
+		tree.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		studio_tree(tree)
 		tree.set_column_expand_ratio(0,2)
 		tree.set_column_expand_ratio(1,2)
@@ -2397,36 +2473,14 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		if compact_history:
 			tree.set_column_custom_minimum_width(2,52)
 			tree.set_column_custom_minimum_width(3,62)
-		var head := tree.create_item()
 		var days: Dictionary=s.get("profile_days",{}).get(id,{}).get("days",{})
-		var keys := days.keys()
-		keys.sort_custom(func(a,b): return int(a)>int(b))
-		var active_days := 0
-		for key in keys:
-			var weapons: Dictionary=days[key].get("weapons",{})
-			var weapon_keys := weapons.keys()
-			weapon_keys.sort_custom(func(left,right):
-				var left_minutes := int(weapons[left][0])
-				var right_minutes := int(weapons[right][0])
-				return left_minutes>right_minutes if left_minutes!=right_minutes else str(left)<str(right))
-			var has_activity := false
-			# The ledger is grouped by day and weapon, not by individual visits.
-			for weapon in weapon_keys:
-				var a: Array=weapons[weapon]
-				if int(a[0])<=0: continue
-				has_activity=true
-				var item := tree.create_item(head)
-				var weapon_name := str(weapon).strip_edges()
-				var values: Array
-				if compact_history:
-					values=[Calendar.date_text(int(key)),weapon_name if not weapon_name.is_empty() else "—",a[0],"%.2f"%(float(a[1])/maxf(1.0,float(a[2])))]
-				else:
-					values=[Calendar.date_text(int(key)),weapon_name if not weapon_name.is_empty() else "—",a[0],a[1],a[2],"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),_live_hs({"k":a[1],"hs":a[3]})]
-				for j in range(values.size()): _cell(item,j,str(values[j]),STUDIO_VIOLET if j==1 else WHITE)
-			if has_activity: active_days+=1
-			if active_days>=7: break
-		if active_days==0: recent.add_child(label("Пока нет истории тренировок.",13,MUTED))
-		else: recent.add_child(label("Статистика по каждому оружию за день. Несколько тренировок с одной пушкой суммируются.",12,STUDIO_MUTE,true))
+		var note := label("",12,STUDIO_MUTE,true)
+		recent.add_child(note)
+		var history_choices := [7,14,30]
+		_fill_profile_history(tree,days,int(history_choices[history_limit.selected]),compact_history,note)
+		history_limit.item_selected.connect(func(index: int):
+			ui.set_meta("dm_profile_history_period",index)
+			_fill_profile_history(tree,days,int(history_choices[index]),compact_history,note))
 	var fill := func(query: String):
 		results.clear()
 		results.hide()
