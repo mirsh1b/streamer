@@ -213,29 +213,17 @@ func _rebuild(page: int, animate: bool) -> void:
 	pager.next.pressed.connect(func(): _host.set_meta("calendar_history_page",pager.page))
 	if animate and Motion.enabled(_host): Motion.reveal(_results,0.12,0.9)
 
-# Day groups use a wrapping card strip. A single activity remains readable
-# on narrow windows; busy dates can use several columns on a wide monitor.
+# A chronological, responsive grid uses the full viewport without stretching
+# a day with only one entry into an empty full-width band. Every card carries
+# its actual date; records for the same day remain adjacent in saved order.
 func _render(rows: VBoxContainer, first: int,last: int, selected: Array[Dictionary]) -> void:
-	var current := ""
-	var strip: HFlowContainer
+	var strip := HFlowContainer.new()
+	strip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	strip.add_theme_constant_override("h_separation",10)
+	strip.add_theme_constant_override("v_separation",10)
+	rows.add_child(strip)
 	for i in range(first,last):
-		var row := selected[i]
-		var a: Dictionary=row["a"]
-		var date := str(a.get("date","Дата начала неизвестна"))
-		if date!=current:
-			current=date
-			var heading := HBoxContainer.new()
-			rows.add_child(heading)
-			heading.add_child(label(date,16,BLUE,true))
-			var separator := HSeparator.new()
-			separator.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			separator.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-			heading.add_child(separator)
-			strip=HFlowContainer.new()
-			strip.add_theme_constant_override("h_separation",8)
-			strip.add_theme_constant_override("v_separation",8)
-			rows.add_child(strip)
-		_activity_card(strip,row)
+		_activity_card(strip,selected[i])
 
 func _activity_card(parent: Control, row: Dictionary) -> void:
 	var a: Dictionary=row["a"]
@@ -244,8 +232,15 @@ func _activity_card(parent: Control, row: Dictionary) -> void:
 	var color := tint(kind)
 	var body := panel(parent,PANEL,EDGE.lerp(color,0.3),10,true)
 	var frame := body.get_parent() as Control
-	frame.custom_minimum_size.x=360
+	frame.custom_minimum_size=Vector2(360,144)
 	frame.tooltip_text="%s\n%s → %s"%[caption(kind),row["raw_start"],row["raw_end"]]
+	var date_line := HBoxContainer.new()
+	body.add_child(date_line)
+	var date_label := label(str(a.get("date","Дата начала неизвестна")),13,BLUE,true)
+	date_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	date_line.add_child(date_label)
+	date_line.add_child(label("ЗАПИСЬ",10,MUTED))
+	body.add_child(HSeparator.new())
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation",10)
 	body.add_child(line)
