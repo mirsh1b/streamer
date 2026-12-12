@@ -5,6 +5,7 @@ extends RefCounted
 const REVEAL := &"_nr_motion_reveal"
 const ALPHA := &"_nr_motion_alpha"
 const FEEDBACK := &"_nr_motion_feedback"
+const WATCH := &"_nr_motion_lifecycle"
 
 static func enabled(root: Node) -> bool:
 	return is_instance_valid(root) and root.get("animate_pages")==true
@@ -13,9 +14,23 @@ static func enabled(root: Node) -> bool:
 # holding a reference to the game controller.
 static func enabled_in_tree(node: Node) -> bool:
 	while is_instance_valid(node):
-		if enabled(node): return true
+		var preference: Variant = node.get("animate_pages")
+		if preference is bool: return preference
 		node=node.get_parent()
 	return false
+
+# Reused controls can leave the tree without being freed. Restore their
+# authored colors before detachment and when a parent hides them.
+static func _watch_lifecycle(control: Control) -> void:
+	if control.has_meta(WATCH): return
+	control.set_meta(WATCH,true)
+	control.tree_exiting.connect(func(): _restore_control(control))
+	control.visibility_changed.connect(func():
+		if not control.is_visible_in_tree(): _restore_control(control))
+
+static func _restore_control(control: Control) -> void:
+	reset(control)
+	if control is Button: clear_feedback(control as Button)
 
 static func reset(control: Control) -> void:
 	if not is_instance_valid(control) or not control.has_meta(REVEAL): return
@@ -26,8 +41,10 @@ static func reset(control: Control) -> void:
 	control.remove_meta(ALPHA)
 
 static func reveal(control: Control, duration: float = 0.12, strength: float = 0.86) -> Tween:
-	if not is_instance_valid(control) or not control.is_inside_tree() or not control.is_visible_in_tree(): return null
+	if not is_instance_valid(control): return null
 	reset(control)
+	if control.is_queued_for_deletion() or not control.is_inside_tree() or not control.is_visible_in_tree(): return null
+	_watch_lifecycle(control)
 	var alpha := control.modulate.a
 	if alpha<=0.0: return null
 	control.set_meta(ALPHA,alpha)
@@ -36,7 +53,7 @@ static func reveal(control: Control, duration: float = 0.12, strength: float = 0
 	control.set_meta(REVEAL,tween)
 	tween.tween_property(control,"modulate:a",alpha,duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.finished.connect(func():
-		if is_instance_valid(control) and control.has_meta(REVEAL):
+		if is_instance_valid(control) and control.has_meta(REVEAL) and control.get_meta(REVEAL)==tween:
 			control.remove_meta(REVEAL)
 			control.remove_meta(ALPHA))
 	return tween
@@ -75,8 +92,8 @@ static func _reveal_window(window: Window, root: Node) -> void:
 # Only the hovered button receives feedback. No per-button processing, no
 # layout scaling and no mutation of theme resources or click handling.
 static func feedback(button: Button, target: Color, duration: float = 0.075) -> void:
-	if not is_instance_valid(button) or not button.is_inside_tree(): return
-	if not button.is_visible_in_tree():
+	if not is_instance_valid(button): return
+	if button.is_queued_for_deletion() or not button.is_inside_tree() or not button.is_visible_in_tree():
 		clear_feedback(button)
 		return
 	if button.has_meta(FEEDBACK):
@@ -87,12 +104,14 @@ static func feedback(button: Button, target: Color, duration: float = 0.075) -> 
 	if button.self_modulate==target:
 		if target==Color.WHITE and button.has_meta(FEEDBACK): button.remove_meta(FEEDBACK)
 		return
+	_watch_lifecycle(button)
 	var tween := button.create_tween().set_ignore_time_scale(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	button.set_meta(FEEDBACK,tween)
 	tween.tween_property(button,"self_modulate",target,duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if target==Color.WHITE:
 		tween.finished.connect(func():
-			if is_instance_valid(button) and button.has_meta(FEEDBACK): button.remove_meta(FEEDBACK))
+			if is_instance_valid(button) and button.has_meta(FEEDBACK) and button.get_meta(FEEDBACK)==tween:
+				button.remove_meta(FEEDBACK))
 
 static func clear_feedback(button: Button) -> void:
 	if not is_instance_valid(button) or not button.has_meta(FEEDBACK): return

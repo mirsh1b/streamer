@@ -1074,7 +1074,7 @@ func _update(force: bool = false) -> void:
 	var site: String = state["active"]
 	var tab: Dictionary = state["tabs"][site]
 	var route: Dictionary = tab["history"][tab["index"]]
-	var signature := str(state["order"])+str(state["pinned"])+site
+	var signature := str(state["order"])+str(state["pinned"])+site+str(game.get("ui_language"))
 	if force or signature!=_signature:
 		_signature = signature
 		var visible_order := visible_sites()
@@ -1106,7 +1106,7 @@ func _update(force: bool = false) -> void:
 				var retained: HBoxContainer=existing[id]
 				var order_index := visible_order.find(id)
 				if retained.get_index()!=order_index: tabs.move_child(retained,order_index)
-				var paint_key := [site==id,state["pinned"].has(id),tab_width(str(id))]
+				var paint_key := [site==id,state["pinned"].has(id),tab_width(str(id)),_title(str(id))]
 				if not force and retained.get_meta("browser_paint_key",[])==paint_key: continue
 				retained.set_meta("browser_paint_key",paint_key)
 				var retained_button := retained.get_node_or_null("BrowserTab_"+str(id)) as Button
@@ -1114,6 +1114,7 @@ func _update(force: bool = false) -> void:
 				var retained_accent := SiteArt.accent(str(id))
 				if is_instance_valid(retained_button):
 					retained_button.text=("★ " if state["pinned"].has(id) else "")+_title(id)
+					retained_button.tooltip_text=_title(id)+" — перетащи; ПКМ — управление"
 					retained_button.custom_minimum_size.x = tab_width(str(id))-TAB_CHROME_WIDTH
 					retained_button.add_theme_stylebox_override("normal",tab_skin(site==id,retained_accent))
 					retained_button.add_theme_stylebox_override("hover",tab_skin(site==id,retained_accent,true))
@@ -1128,7 +1129,7 @@ func _update(force: bool = false) -> void:
 			var tab_row := HBoxContainer.new()
 			tab_row.name = "BrowserTabRow_"+str(id)
 			tab_row.set_meta("browser_site",str(id))
-			tab_row.set_meta("browser_paint_key",[site==id,state["pinned"].has(id),tab_width(str(id))])
+			tab_row.set_meta("browser_paint_key",[site==id,state["pinned"].has(id),tab_width(str(id)),_title(str(id))])
 			tab_row.add_theme_constant_override("separation",0)
 			tabs.add_child(tab_row)
 			tabs.move_child(tab_row,visible_order.find(id))

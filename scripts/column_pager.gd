@@ -50,11 +50,15 @@ func setup(table: GridContainer) -> void:
 func _schedule() -> void:
 	if _queued or _busy or is_queued_for_deletion(): return
 	_queued = true
-	_rebuild.call_deferred()
+	_flush_rebuild.call_deferred()
+
+func _flush_rebuild() -> void:
+	# A manual page switch may have already consumed the queued layout.
+	if _queued: _rebuild()
 
 func _rebuild(requested_page: int = -1) -> bool:
 	_queued = false
-	if not is_inside_tree() or not is_visible_in_tree() or size.x<=0 or is_queued_for_deletion(): return false
+	if not is_inside_tree() or not is_visible_in_tree() or size.x<=0 or is_queued_for_deletion() or not is_instance_valid(grid) or column_count<=0: return false
 	_busy = true
 	var widths: Array[float] = []
 	widths.resize(column_count)
@@ -86,7 +90,7 @@ func _rebuild(requested_page: int = -1) -> bool:
 	return true
 
 func _select(index: int) -> void:
-	if pages.is_empty(): return
+	if pages.is_empty() or not is_instance_valid(grid) or is_queued_for_deletion(): return
 	# Hidden controls may change without emitting minimum_size_changed.
 	# Recompute the table before showing a different group of columns.
 	# Apply the requested page as part of the reflow, not the old page first.

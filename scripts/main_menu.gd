@@ -665,8 +665,7 @@ func _loading_text(ru: String, _en: String) -> String:
 
 
 func _show_loading(nickname: String, new_world: bool) -> void:
-	if is_instance_valid(loading_overlay):
-		loading_overlay.queue_free()
+	_hide_loading()
 	loading_started = Time.get_ticks_msec()
 	loading_last = {}
 	loading_target = 0.0
@@ -826,6 +825,8 @@ func _process(delta: float) -> void:
 
 func _hide_loading() -> void:
 	if is_instance_valid(loading_overlay):
+		# Stop intercepting clicks immediately; deletion is deferred by Godot.
+		loading_overlay.hide()
 		loading_overlay.queue_free()
 	loading_overlay = null
 	loading_steps.clear()
