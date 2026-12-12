@@ -916,6 +916,9 @@ static func inbox_context(c: Dictionary,s: Dictionary,id: String) -> Dictionary:
 	var kind := Activity.category(target) if not public_alias else ""
 	var friendship := Dialogue.friendship(c,s,id)
 	var context: Dictionary={"friend":id in s["friends"],"friend_level":int(friendship["level"]),"friend_active":bool(friendship["active"]),"target_respect":Respect.score(c,target,-1,true),"authority":Respect.score(c,{},-1,true),"sender_elo":int(c.get("elo",650)),"target_elo":int(target.get("elo",650)),"encounters":encounters,"professional":kind in ["T1","T2","T3"],"patience":traits["patience"],"sociability":traits["sociability"],"sender_account":Accounts.active_id(c)}
+	# Only the selected public FACEIT account, never the owner's other slots.
+	if not target.is_empty():
+		context["dialogue_account_facts"]={"ELO":int(target.get("elo",650)),"MATCHES":int(target.get("matches",0))}
 	var pair:=Communication.pair(c,{"id":"you","name":Accounts.nickname(c),"account_id":Accounts.active_id(c)},target)
 	if not pair.is_empty(): context[Communication.STAMP]=pair
 	return context
@@ -929,7 +932,9 @@ static func tick_dialogue(c: Dictionary,party: Array = []) -> bool:
 		return inbox_context(c,s,id))
 
 static func send_message(c: Dictionary,id: String,value: String,party: Array = [],npc_led: bool=false) -> bool:
-	if value.strip_edges().is_empty() or not can_message(c,id):
+	# The action recognizer and stored message must inspect the same text.
+	value=value.strip_edges().left(300)
+	if value.is_empty() or not can_message(c,id):
 		return false
 	var status := presence(c,id,party)
 	var s := social(c)

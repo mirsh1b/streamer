@@ -180,8 +180,8 @@ static func _resolve_profile_request(c: Dictionary,recipient: String,sender: Str
 			if row.is_read_only() or row.get("link_request_uid")!=expected or row.has("link_request_resolved") or not SocialEvents._same_message(row,incoming): return
 	var permitted := can_message(c,sender,recipient)
 	var profile := person(c,recipient)
-	var already_visible := permitted and not expected.is_empty() and LinkConsent.primary_uid(profile)==expected and LinkConsent.npc_visible(c,profile,sender)
-	var shared := permitted and not already_visible and LinkConsent.consider_primary_request(c,recipient,sender,outgoing["text"],int(c.get("day",1)),expected)
+	var already_visible: bool = permitted and not expected.is_empty() and LinkConsent.primary_uid(profile)==expected and LinkConsent.npc_visible(c,profile,sender)
+	var shared: bool = permitted and not already_visible and LinkConsent.consider_primary_request(c,recipient,sender,outgoing["text"],int(c.get("day",1)),expected)
 	# Update the exact local serial in both indexes, also after JSON reload.
 	for ledger in [own["dm_threads"].get(sender,[]),own["dialogue_feed"]]:
 		for row in ledger:

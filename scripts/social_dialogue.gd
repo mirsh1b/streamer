@@ -324,6 +324,27 @@ static func can_chat_action(c: Dictionary,s: Dictionary,id: String,status: Strin
 	var relation := bond(s,id)
 	return status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] and Policy.recent_count(thread_messages(s,id),now)<3 and Policy.allow_reply(id,status,now,thread_messages(s,id),relation,context)
 
+# Account facts are supplied only by the caller's authorized current view.
+# An unknown value is not a fabricated rating, and no new consent is granted.
+static func _account_fact(raw: String,context: Dictionary) -> Dictionary:
+	var fact := Chat.Situations.fact_intent(raw)
+	if fact.is_empty(): return {}
+	var visible: Variant=context.get("dialogue_account_facts",{})
+	var value: String="Не хочу обсуждать статистику аккаунта здесь. Можешь посмотреть доступный профиль."
+	if visible is Dictionary and visible.has(fact):
+		var number: int=int(visible[fact])
+		value="Сейчас у меня %d Elo."%number if fact=="ELO" else "На этом аккаунте сыграно %d матчей."%number
+	return {"ru":value,"en":value}
+
+static func _conversation_candidate(id: String,raw: String,context_text: String,topic: String,status: String,detail: String,relation: Dictionary,authority: float,friend: bool,count: int,seed: int,context: Dictionary) -> Dictionary:
+	if count<3:
+		var fact := _account_fact(raw,context)
+		if not fact.is_empty(): return fact
+		if Chat.Situations.followup_intent(raw):
+			var elaboration := Chat.Situations.elaborate(topic,seed)
+			if not elaboration.is_empty(): return elaboration
+	return Chat.reply(id,context_text,status,detail,relation,authority,friend,count,seed)
+
 static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status: String,detail: String,authority: float,action: Dictionary = {},context: Dictionary = {}) -> bool:
 	var value := raw.strip_edges().left(300)
 	if value.is_empty() or not can_write(s,id):
@@ -378,7 +399,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		else:
 			var fallback: Dictionary={}
 			for attempt in range(16):
-				var candidate := Chat.reply(id,context_text,status,detail,relation,authority,friend,count,serial+attempt)
+				var candidate := _conversation_candidate(id,value,context_text,topic,status,detail,relation,authority,friend,count,serial+attempt,context)
 				if not action.is_empty():
 					candidate = Chat.party_reply_text(id,str(action["result"]),status,detail,serial+attempt) if action["type"]=="PARTY" else Chat.friend_reply_text(id,str(action["result"]),serial+attempt)
 				if fallback.is_empty() and not candidate.is_empty(): fallback=candidate
@@ -398,7 +419,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 			answer=link_requests.answer_faceit_request(c,s,id,outgoing,relation,context,now)
 	if context_text!=value: outgoing["context_text"]=context_text
 	if recall: outgoing["recall"]=true
-	if primary_request: outgoing["primary_profile_request_v1"]=true
+	if primary_request and not removed and count<3: outgoing["primary_profile_request_v1"]=true
 	var threads: Dictionary = s.get("dm_threads",{})
 	var thread: Array = threads.get(id,[])
 	thread.push_front(outgoing)
@@ -518,7 +539,7 @@ static func _pending_items(raw: Variant) -> Array:
 
 static func _ordinary_message(msg: Dictionary) -> bool:
 	var raw := str(msg.get("text",""))
-	return not raw.is_empty() and not str(msg.get("topic",Chat.topic(raw))) in ["PLAY","FRIEND","INSULT"] and not Chat.Situations.party_intent(raw) and not Chat.Situations.friend_intent(raw)
+	return not raw.is_empty() and str(msg.get("topic",Chat.topic(raw)))!="INSULT" and not Chat.Situations.party_intent(raw) and not Chat.Situations.friend_intent(raw)
 
 static func _queue_delayed(s: Dictionary,id: String,msg: Dictionary,relation: Dictionary,context: Dictionary,authority: float,now: int,paced: bool=false,positive: bool=false) -> void:
 	if not can_write(s,id) or not _ordinary_message(msg) or now<int(relation.get("silence_until",-1)): return
@@ -699,7 +720,7 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 		else:
 			var fallback: Dictionary={}
 			for attempt in range(16):
-				var candidate := Chat.reply(str(id),str(outgoing.get("context_text",outgoing["text"])),status,"",relation,float(context.get("authority",entry.get("authority",0.0))),id in s["friends"],0,serial+attempt+floori(float(now)/60.0)*17)
+				var candidate := _conversation_candidate(str(id),str(outgoing["text"]),str(outgoing.get("context_text",outgoing["text"])),str(outgoing.get("topic","OTHER")),status,"",relation,float(context.get("authority",entry.get("authority",0.0))),id in s["friends"],0,serial+attempt+floori(float(now)/60.0)*17,context)
 				if fallback.is_empty() and not candidate.is_empty(): fallback=candidate
 				if not candidate.is_empty() and not Policy.recently_replied(history,candidate):
 					answer=candidate

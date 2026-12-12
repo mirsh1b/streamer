@@ -108,6 +108,47 @@ static func normalized_input(raw: String) -> String:
 static func followup_intent(raw: String) -> bool:
 	return normalized_input(raw) in ["а подробнее","можно подробнее","расскажи подробнее","а дальше","почему","подробнее","tell me more","can you explain","what do you mean","why"]
 
+# Specific questions about a live account are not advice about climbing Elo.
+# Keep the matcher conservative: no inferred private information or actions.
+static func fact_intent(raw: String) -> String:
+	var s := normalized_input(raw)
+	if s in ["сколько у тебя эло","сколько у тебя elo","сколько у тебя рейтинга","какое у тебя эло","какой у тебя рейтинг","какой у тебя elo","какой у тебя эло","сколько эло","твой текущий рейтинг","how much elo do you have","what is your elo","what is your rating"]: return "ELO"
+	if s in ["сколько матчей ты сыграл","сколько матчей ты сыграла","сколько у тебя матчей","сколько каток ты сыграл","сколько у тебя каток","сколько матчей на аккаунте","how many matches have you played"]: return "MATCHES"
+	return ""
+
+# Follow-ups provide a concrete next step rather than endlessly rerolling
+# the first answer. These are discussion suggestions, never simulated results.
+const ELABORATION := {
+	"AIM":["Попробуй сначала десять спокойных остановок с одиночным выстрелом. Если попадаешь стабильно, повышай темп.","Раздели упражнение на остановку, доводку прицела и контроль спрея. Так проще увидеть, где ошибка."],
+	"AWP":["После выстрела заранее знай, за какое укрытие отходишь. Вторую дуэль бери только с новой информацией.","На демке посмотри, сколько раз остался на старом углу после выстрела. Начни исправлять именно это."],
+	"TRAIN":["Возьми одну ошибку из последней игры, выдели на неё отдельный блок и сравни результат с предыдущим занятием.","Начни с короткой разминки, затем одно упражнение на слабый навык. В конце проверь, переносится ли оно в игру."],
+	"UTILITY":["Выбери одну позицию: выучи смок для неё, флешку для напарника и вариант гранаты на ретейк.","Проверь раскидку в двух ситуациях: обычный раунд и быстрый выход соперника. Тайминг важнее количества гранат."],
+	"MOVEMENT":["Тренируй остановку до первого выстрела отдельно от самого пика. Потом соединяй эти два действия.","Разбирай на демке момент, когда стал виден сопернику, и момент первого точного выстрела."],
+	"DEMO":["Останови запись перед смертью и сформулируй, какую информацию знал тогда. Только потом смотри продолжение.","Выбери три похожих ошибки, а не все проигранные раунды подряд. На следующей игре проверяй одну привычку."],
+	"MAP":["На каждой стороне выучи один основной маршрут, безопасный отход и ближайшую позицию для размена.","Разбей карту на ранние тайминги, ротации и ретейки; не пытайся выучить всё сразу."],
+	"ROLE":["Договорись о двух позициях: основной и запасной. Если обе заняты, обсуждай это до поиска следующей карты."],
+	"COMMUNICATION":["Сначала назови место и число врагов, потом важную деталь. После смерти дай инфу и не перекрикивай живых."],
+	"IGL":["Перед раундом достаточно цели, первых действий и условия для смены плана. Не нужно расписывать каждую секунду."],
+	"ECONOMY":["До закупа сравни деньги всей пятёрки и возможный банк следующего раунда. Решение принимайте вместе."],
+	"CLUTCH":["Сначала оцени время и последнюю известную позицию каждого врага. Выбери путь, где тебя не могут увидеть оба сразу."],
+	"TILT":["После раздражающей игры сделай перерыв и проверь, можешь ли спокойно сформулировать одну ошибку без обвинений."],
+	"ELO":["Сравни не отдельную карту, а несколько игровых дней: стабильность решений, размены и ошибки. Сам рейтинг зависит и от соперников."],
+	"RANK":["Для начала закрепись на своём уровне: оценивай результат на длинной дистанции, а не только ближайшую победу."],
+	"TEAM":["Перед просмотром узнай ожидаемую роль, график и способ разбора матчей. Сравни это со своими реальными возможностями."],
+	"REST":["Если после паузы всё ещё падает концентрация, лучше закончить сессию. Не пытайся компенсировать усталость количеством матчей."],
+	"ENTRY":["Перед выходом уточни флешку, позицию второго игрока и возможность размена. Без них риск часто неоправдан."],
+	"SUPPORT":["Смотри, кто первым входит в контакт, и подготовь помощь именно под его тайминг. Не расходуй все гранаты без необходимости."],
+	"LURK":["Согласуй момент контакта с основной группой. Если группа отступает, оцени, успеешь ли вернуться на размен."],
+	"FEEDBACK":["Чтобы разобрать твою игру предметно, нужна конкретная ситуация: позиция, информация и решение в раунде."],
+	"EQUIPMENT":["Меняй только одну настройку за раз и дай себе несколько занятий на адаптацию. Иначе не поймёшь, что повлияло на результат."],
+	"LOSS":["После паузы выбери один повторяющийся момент, который мог контролировать сам. Это полезнее попытки сразу отыграть рейтинг."]
+}
+static func elaborate(key: String,seed: int) -> Dictionary:
+	var lines: Array=ELABORATION.get(key,[])
+	if lines.is_empty(): return {}
+	var value: String=str(lines[posmod(seed,lines.size())])
+	return {"ru":value,"en":value,"core_ru":value,"core_en":value}
+
 static func _has_phrase(value: String,phrase: String) -> bool:
 	return (" "+value+" ").contains(" "+normalized_input(phrase)+" ")
 
@@ -147,21 +188,18 @@ static func classify(raw: String) -> String:
 		for phrase in TOPICS[key]["ru"]:
 			if s==normalized_input(str(phrase)):
 				return str(key)
-	if party_intent(raw): return "PLAY"
-	if friend_intent(raw): return "FRIEND"
 	if s.contains("нахуй") or s.contains("долбо") or s.contains("идиот") or s.contains("fuck you") or s.contains("idiot"):
 		return "INSULT"
+	if party_intent(raw): return "PLAY"
+	if friend_intent(raw): return "FRIEND"
+	if not fact_intent(raw).is_empty(): return "ELO" if fact_intent(raw)=="ELO" else "FEEDBACK"
 	# Specific topics before broad queue/team/training words.
 	for key in ["APOLOGY","ROLE","AWP","AIM","UTILITY","MOVEMENT","MAP","DEMO","IGL","ECONOMY","CLUTCH","TILT","RANK","REST","STREAM","SCHEDULE","WORK","STUDY","FRIEND","FEEDBACK","COMMUNICATION","ENTRY","SUPPORT","LURK","GOALS","CELEBRATE","LOSS","EQUIPMENT","EVENT","PLAY","PRAISE","TEAM","ELO","TRAIN","HELLO"]:
 		for word in TOPICS[key]["words"]:
-			if str(word).length()>3 and s.contains(str(word)):
-				return key
-			if str(word).length()<=3:
-				var normalized := s
-				for punctuation in ["?",".",",","!",";",":","-","(",")"]:
-					normalized = normalized.replace(punctuation," ")
-				if str(word) in normalized.split(" ",false):
-					return key
+			var token := normalized_input(str(word))
+			if token.is_empty(): continue
+			if token.length()>3 and s.contains(token): return key
+			if token.length()<=3 and token in s.split(" ",false): return key
 	if s in ["ку","го","йо","hi","hey","hello"]: return "HELLO" if s!="го" else "PLAY"
 	return "OTHER"
 

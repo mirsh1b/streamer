@@ -45,6 +45,8 @@ static func groups(suggestions: Array,on_link: bool=false) -> Array:
 		if mapped.has(topic): continue
 		for phrase in Situations.TOPICS[topic].get("ru",[]): _add(result[7]["rows"],seen,str(TITLES.get(topic,"Другие темы")),str(phrase))
 	for phrase in EXTRA["greetings"]: _add(result[0]["rows"],seen,"Поздороваться",phrase)
+	_add(result[3]["rows"],seen,"Узнать текущий Elo","Сколько у тебя Elo?")
+	_add(result[3]["rows"],seen,"Узнать число матчей","Сколько у тебя матчей?")
 	for phrase in EXTRA["party"]: _add(result[1]["rows"],seen,"Обсудить совместную игру" if on_link else "Пригласить в пати",phrase)
 	for phrase in EXTRA["friend"]: _add(result[6]["rows"],seen,"Обсудить знакомство" if on_link else "Добавиться в друзья",phrase)
 	_add(result[6]["rows"],seen,"Попросить профиль FACEIT" if on_link else "Попросить профиль LINK","Скинь свой фейсит" if on_link else Connection.FACEIT_REQUEST_TEXT)
