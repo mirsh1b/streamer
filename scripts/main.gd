@@ -189,6 +189,7 @@ const CLOCK_MINUTES_PER_SECOND := 5.0
 var clock_running := false
 var clock_speed := 1.0
 var clock_step_active := false
+var _player_boundary_pending := false
 # A user action gets a rendered frame before any new world step or full redraw.
 var clock_input_frame := -1
 var global_clock_status: Label
@@ -1907,6 +1908,7 @@ func _focus_analysis_training(focus: String) -> void:
 		page_scroll.ensure_control_visible(target)
 
 func _train(category: String) -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy or not Attributes.FOCUS.has(category) or float(Attributes.progress_state(Attributes.ensure(career))["used"]) >= Attributes.DAILY_PRACTICE_LIMIT - 0.00001 or not Calendar.begin(career, "TRAINING"):
@@ -1919,6 +1921,7 @@ func _train(category: String) -> void:
 
 
 func _toggle_party(enabled: bool, id: String) -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	if not FaceitAccounts.signed_in(career):
@@ -1961,6 +1964,7 @@ func _open_npc_parties() -> void:
 
 
 func _request_join_npc_party(id: String,public_lfg: bool = false) -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	if match_busy or room_open or activity_busy or not FaceitAccounts.signed_in(career):
@@ -1979,6 +1983,7 @@ func _request_join_npc_party(id: String,public_lfg: bool = false) -> void:
 
 
 func _run_match() -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	section_preferences["FACEIT_HOME"]="QUEUE"
@@ -4074,6 +4079,7 @@ func _open_pro_link_setup() -> void:
 
 
 func _career_action(action: String, tag: String = "") -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy:
@@ -4428,6 +4434,7 @@ func _set_preferred_role(role: String) -> void:
 
 
 func _train_role(role: String) -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy or not role in Roles.ROLES or float(Attributes.progress_state(Attributes.ensure(career))["used"]) >= Attributes.DAILY_PRACTICE_LIMIT - 0.00001 or not Calendar.begin(career, "TRAINING"):
@@ -5294,6 +5301,7 @@ func _process(delta: float) -> void:
 		return
 	if closing_career or _close_save_failed:
 		return
+	if _player_boundary_pending and not close_requested: return
 	if activity_busy and activity_name=="END DAY / SLEEP":
 		_animate_morning_clock(delta)
 	# Let the input state paint before starting a new step, autosave snapshot
@@ -5345,8 +5353,23 @@ func _await_idle_clock_boundary() -> bool:
 		await get_tree().process_frame
 	return not close_requested and not closing_career and not career.is_empty()
 
+# Player activity waits for the current ordered calendar transaction only.
+# Stop future background steps before granting an action its admission turn.
+func _await_player_boundary() -> bool:
+	if not startup_complete or closing_career or close_requested or _close_save_failed or _player_boundary_pending:
+		return false
+	if match_busy or activity_busy or planner_running: return false
+	if not clock_step_active: return true
+	_player_boundary_pending = true
+	clock_running = false
+	clock_accumulator = 0.0
+	while clock_step_active and not closing_career and not close_requested:
+		await get_tree().process_frame
+	_player_boundary_pending = false
+	return is_inside_tree() and not closing_career and not close_requested and not _close_save_failed and not match_busy and not activity_busy and not planner_running
+
 func _run_clock_step(minutes: int,smooth: bool=false) -> void:
-	if clock_step_active or closing_career or career.is_empty(): return
+	if clock_step_active or _player_boundary_pending or closing_career or career.is_empty(): return
 	clock_step_active=true
 	await _advance_clock(minutes,false,[],smooth)
 	clock_step_active=false
@@ -5813,6 +5836,7 @@ func _calendar_rest() -> void:
 
 
 func _calendar_rest_for(minutes: int, speed: int = 0) -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	if not _can_start_rest() or not speed in REST_SPEEDS or minutes<15 or minutes>240 or not Calendar.begin(career, "REST"):
@@ -5862,6 +5886,7 @@ func _draw_morning_clock(force: bool = false) -> void:
 
 
 func _calendar_sleep() -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	if not startup_complete or match_busy or activity_busy or planner_running:
@@ -6078,6 +6103,7 @@ func _cancel_calendar_simulation() -> void:
 
 
 func _simulate_calendar_days() -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	if active_page != "CALENDAR" or not startup_complete or match_busy or activity_busy or room_open or planner_running or planner_days<=0:
@@ -6851,6 +6877,7 @@ func _aim_select_mode(index: int) -> void:
 	_show_page("AIM")
 
 func _aim_find_money(stake: int) -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy or not party_ids.is_empty(): return
@@ -6880,6 +6907,7 @@ func _aim_find_money(stake: int) -> void:
 	if active_page=="AIM": _show_page("AIM")
 
 func _aim_find() -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy:
@@ -6938,6 +6966,7 @@ func _wait_aim_live(seconds: float) -> void:
 	await get_tree().create_timer(maxf(0.05,seconds*match_pacing_scale)).timeout
 
 func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy or career.is_empty(): return
@@ -7399,6 +7428,7 @@ func _dm_wait_step() -> bool:
 	return not dm_stop and not close_requested
 
 func _dm_enter(pro: bool = false) -> void:
+	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
 	if not startup_complete or match_busy or activity_busy or planner_running or not DM.reason(career).is_empty():
