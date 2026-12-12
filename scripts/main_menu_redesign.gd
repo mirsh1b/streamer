@@ -438,8 +438,13 @@ func _build_slots() -> void:
 		card.add_child(_label(_local("СЛОТ %02d", "SLOT %02d") % slot, 15, MENU_ACCENT))
 		card.add_child(_label(_local("ПОВРЕЖДЁН", "DAMAGED") if damaged else (_local("ПОСЛЕДНЯЯ КАРЬЕРА", "LAST PLAYED") if occupied and latest == slot else (_local("ЗАНЯТ", "OCCUPIED") if occupied else _local("СВОБОДЕН", "AVAILABLE"))), 13, RED if damaged else MENU_MUTED, true))
 		if unverified:
-			card.add_child(_label("ЧТЕНИЕ КАРЬЕРЫ…",23,MENU_INK,true))
-			card.add_child(_label("Читаем данные игрока. Сохранение и резервные копии не изменяются. Можно выбрать загрузку.",16,MENU_MUTED,true))
+			if bool(info.get("preview_identity",false)):
+				card.add_child(_label(str(info["name"]),25,MENU_INK,true))
+				card.add_child(_label("%d ELO"%int(info["elo"]),19,MENU_ACCENT,true))
+				card.add_child(_label("Читаем портрет, день и число матчей…",16,MENU_MUTED,true))
+			else:
+				card.add_child(_label("ЧТЕНИЕ КАРЬЕРЫ…",23,MENU_INK,true))
+				card.add_child(_label("Читаем данные игрока. Сохранение и резервные копии не изменяются. Можно выбрать загрузку.",16,MENU_MUTED,true))
 		elif occupied and not damaged:
 			var portrait := _button("", _pick_slot_portrait.bind(slot, int(info.get("player_portrait", 0))))
 			portrait.name = "MenuSlotPortrait%d" % slot

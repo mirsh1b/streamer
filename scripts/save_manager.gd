@@ -505,7 +505,7 @@ func read_archived_match_from_disk(match_id: String, path: String="") -> Diction
 
 # Presentation-only metadata. It is published after the verified primary
 # checkpoint and cannot make a successful career save fail.
-func _write_launcher_profile(absolute: String, career: Dictionary) -> void:
+func _write_launcher_profile(absolute: String, career: Dictionary, display_refresh: bool=false) -> void:
 	if not absolute.get_file().begins_with("career_") or not absolute.ends_with(".json"): return
 	var source:=FileAccess.open(absolute,FileAccess.READ)
 	if source==null: return
@@ -514,6 +514,18 @@ func _write_launcher_profile(absolute: String, career: Dictionary) -> void:
 	var path:=absolute+".launcher-profile.json"
 	var temp:=path+".tmp"
 	var summary: Dictionary={"version":1,"elo":int(career.get("elo",650)),"name":str(career.get("player_name","")),"modified":FileAccess.get_modified_time(absolute),"bytes":bytes,"saved_ms":int(Time.get_unix_time_from_system()*1000.0)}
+	# Opening the browser is not playing or saving a career. Keep launcher
+	# ordering based on the actual checkpoint, not preview completion time.
+	if display_refresh:
+		summary["saved_ms"]=int(summary["modified"])*1000
+		var existing:=FileAccess.open(path,FileAccess.READ)
+		if existing!=null:
+			if existing.get_length()<=8192:
+				var old: Variant=JSON.parse_string(existing.get_as_text())
+				if old is Dictionary and old.get("modified")==summary["modified"] and old.get("bytes")==bytes:
+					var saved: Variant=old.get("saved_ms")
+					if (saved is int or saved is float) and is_finite(float(saved)) and float(saved)>=0 and float(saved)<=9007199254740991.0: summary["saved_ms"]=int(saved)
+			existing.close()
 	summary["day"]=int(career.get("day",1)) if career.get("day") is int or career.get("day") is float else 1
 	summary["matches"]=int(career.get("matches",0)) if career.get("matches") is int or career.get("matches") is float else 0
 	summary["player_portrait"]=Portraits.choice(career)
@@ -868,7 +880,7 @@ func _scan_slot_summary(slot: int,path: String,disk_only: bool=false,read_only: 
 	var version := int(parsed.get("combat_history_recovery_v1",0))
 	# Publish only disposable display metadata, never a career or its backups.
 	if read_only and not parsed.is_empty() and source==path and signature==_slot_signature(path):
-		_write_launcher_profile(ProjectSettings.globalize_path(path),parsed)
+		_write_launcher_profile(ProjectSettings.globalize_path(path),parsed,true)
 	return {"signature":signature,"info":info,"source":source,"combat_history_version":version}
 
 func _scan_slot_summaries(jobs: Array) -> Dictionary:
@@ -898,10 +910,13 @@ func _browser_profile(slot: int,path: String) -> Dictionary:
 	if not summary is Dictionary or summary.get("version")!=1: return {}
 	if summary.get("bytes")!=bytes or summary.get("modified")!=modified: return {}
 	if not summary.get("name") is String or str(summary["name"]).strip_edges().is_empty(): return {}
-	for key in ["elo","day","matches","player_portrait"]:
+	var elo: Variant=summary.get("elo")
+	if not (elo is int or elo is float) or not is_finite(float(elo)) or float(elo)!=floorf(float(elo)) or float(elo)<0 or float(elo)>9007199254740991.0: return {}
+	var partial: Dictionary={"slot":slot,"occupied":true,"damaged":false,"name":str(summary["name"]),"elo":int(elo),"day":0,"matches":0,"player_portrait":0,"modified":modified,"preview_only":true,"preview_identity":true,"unverified":true}
+	for key in ["day","matches","player_portrait"]:
 		var value: Variant=summary.get(key)
-		if not (value is int or value is float) or not is_finite(float(value)) or float(value)!=floorf(float(value)) or float(value)<0 or float(value)>9007199254740991.0: return {}
-	if not Portraits.valid(summary["player_portrait"]): return {}
+		if not (value is int or value is float) or not is_finite(float(value)) or float(value)!=floorf(float(value)) or float(value)<0 or float(value)>9007199254740991.0: return partial
+	if not Portraits.valid(summary["player_portrait"]): return partial
 	return {"slot":slot,"occupied":true,"damaged":false,"name":str(summary["name"]),"elo":int(summary["elo"]),"day":int(summary["day"]),"matches":int(summary["matches"]),"player_portrait":int(summary["player_portrait"]),"modified":modified,"preview_only":true}
 
 # Cheap menu-only information. Never decode or migrate a world just to draw navigation.
