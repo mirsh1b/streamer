@@ -232,6 +232,24 @@ jobs:
         run: |
           set -euo pipefail
           # Each downloaded binary has its own immutable tag; update pointer last.
+          # Reject stale/malformed artifacts before touching the public release.
+          python - <<'PY'
+          import hashlib, json, os, pathlib
+          root = pathlib.Path("dist")
+          m = json.loads((root / "launcher-manifest.json").read_text(encoding="utf-8"))
+          if m.get("commit") != os.environ["GITHUB_SHA"] or m.get("number") != int(os.environ["GITHUB_RUN_NUMBER"]):
+              raise SystemExit("Launcher artifact does not match the requested source/build")
+          major, minor = m.get("product_major"), m.get("product_minor")
+          if type(major) is not int or not 1 <= major <= 999 or type(minor) is not int or not 0 <= minor <= 999:
+              raise SystemExit("Invalid launcher product version")
+          if m.get("product_edition", "") not in ("", "CUDA Edition"):
+              raise SystemExit("Unknown launcher edition")
+          for name in ("NextRoundLauncher.exe", "From-FACEIT-to-Legend-Launcher.exe", "From-FACEIT-to-Legends.exe"):
+              path = root / name
+              with path.open("rb") as stream:
+                  if path.stat().st_size != m["size"] or hashlib.file_digest(stream, "sha256").hexdigest() != m["sha256"]:
+                      raise SystemExit("Launcher artifact hash mismatch: " + name)
+          PY
           immutable=$(python -c 'import json; print(json.load(open("dist/launcher-manifest.json"))["tag"])')
           product=$(python -c 'import json; m=json.load(open("dist/launcher-manifest.json")); print("v%d.%d" % (m["product_major"],m["product_minor"]) + (" (CUDA Edition)" if m.get("product_edition")=="CUDA Edition" else ""))')
           title="From FACEIT to Legend Launcher $product"

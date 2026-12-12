@@ -492,7 +492,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows native payload build failed' }
           Remove-Item Env:CMAKE_GENERATOR_PLATFORM -ErrorAction SilentlyContinue
           Remove-Item Env:CMAKE_GENERATOR_TOOLSET -ErrorAction SilentlyContinue
-          python tools/package_native_runtime.py --godot $godot --cpu-payload .godot/native_cpu_cache --output generated/native_runtime --cache .godot/native_cuda_cache --require-cuda
+          # Reassert the pinned toolchain after UCRT64 setup; do not let an
+          # unrelated nvcc on PATH or a second vcvars invocation choose the ABI.
+          $nvcc = Join-Path $env:CUDA_PATH 'bin/nvcc.exe'
+          if (!(Test-Path -LiteralPath $nvcc -PathType Leaf)) { throw 'Pinned CUDA compiler is missing' }
+          if (!(Test-Path -LiteralPath $env:CUDAHOSTCXX -PathType Leaf) -or !$env:INCLUDE -or !$env:LIB -or $env:VSCMD_ARG_TGT_ARCH -ne 'x64') { throw 'Initialized MSVC x64 environment is required' }
+          $env:CUDACXX = $nvcc
+          $env:CXX = $env:CUDAHOSTCXX
+          $env:CMAKE_GENERATOR = 'Ninja'
+          $env:NVCC_PREPEND_FLAGS = '--use-local-env'
+          & $nvcc --version
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned CUDA compiler failed' }
+          & (Join-Path $bin 'python.exe') tools/package_native_runtime.py --godot $godot --cpu-payload .godot/native_cpu_cache --output generated/native_runtime --cache .godot/native_cuda_cache --require-cuda
           if ($LASTEXITCODE -ne 0) { throw 'Native runtime packaging failed' }
           "Native payload: $([Math]::Round($phase.Elapsed.TotalSeconds,2)) s" | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
           $phase.Restart()
