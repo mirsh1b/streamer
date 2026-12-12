@@ -5385,7 +5385,6 @@ func _show_exit_dialog() -> void:
 		exit_dialog.call("popup_centered")
 
 func _wait_for_close() -> void:
-	if is_instance_valid(exit_dialog): exit_dialog.hide()
 	if _close_save_failed:
 		_close_save_failed = false
 		Soundtrack.call_deferred("request_quit")

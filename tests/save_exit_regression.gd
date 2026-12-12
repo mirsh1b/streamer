@@ -37,7 +37,34 @@ func _check_failed_checkpoint() -> void:
 	save.free()
 	print("PASS: failed checkpoint, retry backoff, snapshot isolation and newest final save")
 
+func _check_exit_modal() -> void:
+	var modal := (load("res://scripts/exit_dialog.gd") as Script).new() as CanvasLayer
+	root.add_child(modal)
+	modal.call("popup_centered")
+	modal.call("set_saving",false)
+	await process_frame
+	var stay := modal.find_child("ExitStay",true,false) as Button
+	var wait_button := modal.find_child("ExitWait",true,false) as Button
+	var emergency := modal.find_child("ExitEmergency",true,false) as Button
+	assert(stay.is_visible_in_tree() and not stay.disabled)
+	assert(wait_button.is_visible_in_tree() and not wait_button.disabled)
+	assert(emergency.is_visible_in_tree() and not emergency.disabled)
+	assert(not root.gui_disable_input)
+	stay.pressed.emit()
+	assert(bool(modal.get("_stay_after")) and modal.visible)
+	wait_button.pressed.emit()
+	assert(not bool(modal.get("_stay_after")) and modal.visible)
+	emergency.pressed.emit()
+	assert(bool(modal.get("_force_armed")) and modal.visible)
+	wait_button.pressed.emit()
+	assert(not bool(modal.get("_force_armed")))
+	modal.call("set_saving",true)
+	assert(not stay.is_visible_in_tree() and emergency.is_visible_in_tree() and not emergency.disabled)
+	modal.queue_free()
+	await process_frame
+
 func _run() -> void:
+	await _check_exit_modal()
 	_check_failed_checkpoint()
 	var saves := root.get_node("SaveManager")
 	var path := "user://qa_close_%d.json" % Time.get_ticks_usec()

@@ -22,6 +22,7 @@ var _emergency_saving := false
 var _finalizing := false
 var _stay_after := false
 var _force_armed := false
+var _force_armed_ms := 0
 var _started_ms := 0
 
 func _init() -> void:
@@ -66,8 +67,10 @@ func _build_content() -> void:
 	_progress.add_theme_stylebox_override("background",surface(Color("#20364e"),Color("#20364e"),4))
 	_progress.add_theme_stylebox_override("fill",surface(BLUE,BLUE,4))
 	column.add_child(_progress)
-	_warning=caption("",17,AMBER)
-	_body.add_child(_warning)
+	# Keep the warning in the fixed footer, not below the scroll fold.
+	_warning=caption("",16,AMBER)
+	_footer.add_child(_warning)
+	_footer.move_child(_warning,0)
 	_stay_button=action("Остаться в игре","secondary",_cancel)
 	_stay_button.name="ExitStay"
 	_safe_button=_stay_button
@@ -174,8 +177,8 @@ func _update_tooltips() -> void:
 
 func _process(_delta: float) -> void:
 	if not visible or _started_ms<=0: return
-	var seconds:=maxi(0,(Time.get_ticks_msec()-_started_ms)/1000)
-	var value:="%02d:%02d"%[seconds/60,seconds%60]
+	var seconds:=maxi(0,floori(float(Time.get_ticks_msec()-_started_ms)/1000.0))
+	var value:="%02d:%02d"%[floori(float(seconds)/60.0),seconds%60]
 	if _elapsed.text!=value: _elapsed.text=value
 	if seconds>=15 and _saving and not _finalizing and not _force_armed and not _stay_after:
 		_warning.text="Запись занимает больше времени. Можно дождаться её или закрыть процесс с риском потери последних действий."
@@ -210,7 +213,7 @@ func _wait() -> void:
 			_warning.text="Ожидание продолжается. При принудительном закрытии последние действия могут быть потеряны."
 			_update_tooltips()
 		return
-	hide()
+	# Waiting keeps the escape route available rather than hiding the modal.
 	wait_requested.emit()
 
 func _emergency() -> void:
@@ -220,10 +223,13 @@ func _emergency() -> void:
 		return
 	if not _force_armed:
 		_force_armed=true
-		_emergency_button.text="Подтвердить закрытие без сохранения"
+		_force_armed_ms=Time.get_ticks_msec()
+		_emergency_button.text="Подтвердить принудительный выход"
 		_warning.text="ВНИМАНИЕ: повторное нажатие немедленно завершит процесс. Незавершённая запись и последние действия могут быть потеряны."
 		_update_tooltips()
 		return
+	# A double-click or key repeat must not confirm destructive termination.
+	if Time.get_ticks_msec()-_force_armed_ms<650: return
 	force_exit_requested.emit()
 
 func set_force_failure() -> void:
