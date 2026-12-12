@@ -1,6 +1,7 @@
 extends RefCounted
 const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 const EditorialArt = preload("res://scripts/ui_editorial_art.gd")
+const WorkspaceArt = preload("res://scripts/ui_workspace_art.gd")
 
 # Original vector artwork, rendered once per category and size. No gameplay or external assets.
 const TextureCache=preload("res://scripts/texture_cache.gd")
@@ -33,6 +34,9 @@ static func motif(kind: String) -> String:
 	return EditorialArt.motif(kind)
 
 static func texture(kind: String, compact: bool = false) -> Texture2D:
+	if compact and WorkspaceArt.available(kind):
+		var original:=WorkspaceArt.texture(kind)
+		if original!=null: return original
 	# Unknown page/category names may grow over a long career. Cache by
 	# actual artwork identity, not the caller's arbitrary name.
 	var hex := tint(kind).to_html(false)

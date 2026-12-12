@@ -106,7 +106,7 @@ static func _hero(ui,parent: Control) -> void:
 	emblem.custom_minimum_size=Vector2(50,50) if compact else Vector2(58,58)
 	emblem.add_theme_stylebox_override("panel",ui._make_style(Color("#102629"),Color("#5f9490"),8))
 	row.add_child(emblem)
-	emblem.add_child(Art.view(Art.nav_icon("STATS",true),Vector2(30,30)))
+	preload("res://scripts/ui_workspace_art.gd").place(emblem,"PRO_STATS",Vector2(46,36))
 	var copy := VBoxContainer.new()
 	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	copy.add_theme_constant_override("separation",2)

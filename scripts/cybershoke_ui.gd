@@ -23,6 +23,7 @@ const Calendar = preload("res://scripts/career_calendar.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Contracts = preload("res://scripts/career_contract_data.gd")
+const WorkspaceArt = preload("res://scripts/ui_workspace_art.gd")
 const BG := Color("#090e1b")
 const PANEL := Color("#0e1728")
 const ALT := Color("#1b263b")
@@ -263,7 +264,8 @@ static func build(ui,sync_roster: bool = true) -> void:
 	root.add_child(top)
 	var brand := row(top,7)
 	brand.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	Identity.mark(brand)
+	if ui.get_viewport_rect().size.x>=1200.0: WorkspaceArt.place(brand,"CYBERSHOKE",Vector2(54,34))
+	else: Identity.mark(brand)
 	var title := server_strong("CYBERSHOKE",22,WHITE)
 	title.clip_text=false
 	title.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING

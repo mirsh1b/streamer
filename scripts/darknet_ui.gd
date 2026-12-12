@@ -3,6 +3,7 @@ extends VBoxContainer
 const UISizes = preload("res://scripts/interface_ui.gd")
 const Motion = preload("res://scripts/ui_motion.gd")
 const Studio = preload("res://scripts/studio_art.gd")
+const WorkspaceArt = preload("res://scripts/ui_workspace_art.gd")
 
 const SharedUI = preload("res://scripts/interface_ui.gd")
 const Data = preload("res://scripts/darknet_preview.gd")
@@ -255,7 +256,7 @@ func _render() -> void:
 	var brand:=VBoxContainer.new()
 	brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	brand.add_theme_constant_override("separation",2)
-	if host.get_viewport_rect().size.x>=1200.0: Studio.art(top,"DARK",Vector2(74,40))
+	if host.get_viewport_rect().size.x>=1200.0: WorkspaceArt.place(top,"DARKNET",Vector2(88,54))
 	top.add_child(brand)
 	_label(brand,"DARKNET //",34,MARKET_ACCENT)
 	_label(brand,"ЗАКРЫТЫЙ РЫНОК  /  ВЫМЫШЛЕННАЯ СЕТЬ",12,AMBER)

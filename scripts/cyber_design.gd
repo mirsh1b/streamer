@@ -284,10 +284,10 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(detail)
 	# Artwork is decorative, never a mouse target or a compact-layout minimum.
-	if width(ui)>=1050.0:
+	if width(ui)>=760.0:
 		var art := TextureRect.new()
 		art.texture = VisualKit.texture(page,true)
-		art.custom_minimum_size = Vector2(88,58)
+		art.custom_minimum_size = Vector2(100,60) if width(ui)>=1050.0 else Vector2(76,46)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.size_flags_vertical = Control.SIZE_SHRINK_CENTER

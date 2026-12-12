@@ -528,9 +528,8 @@ static func _link_navigation(ui, nav: VBoxContainer) -> void:
 	var mark := PanelContainer.new()
 	mark.add_theme_stylebox_override("panel",_link_style(Color("#3b2865"),Color("#8256db")))
 	brand.add_child(mark)
-	var brand_icon := Art.view(LinkVisuals.icon("LINK"),Vector2(30,30))
-	brand_icon.modulate=Color("#d0b6ff")
-	mark.add_child(brand_icon)
+	var brand_icon := preload("res://scripts/ui_workspace_art.gd").place(mark,"SOCIAL",Vector2(38,30))
+	brand_icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var wordmark := VBoxContainer.new()
 	wordmark.add_theme_constant_override("separation",0)
 	brand.add_child(wordmark)

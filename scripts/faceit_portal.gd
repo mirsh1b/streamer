@@ -109,8 +109,7 @@ static func header(ui) -> void:
 		line(ui,text,"ЛОКАЛЬНАЯ СЕССИЯ ПЛАТФОРМЫ",10,MUTED)
 	else:
 		line(ui,text,"Данные карьеры и аккаунтов сохраняются.",12,MUTED)
-	var art := Art.view(Art.faceit_banner(),Vector2(175,88) if logged_in else Vector2(220,128))
-	row.add_child(art)
+	preload("res://scripts/ui_workspace_art.gd").place(row,"FACEIT",Vector2(120,72) if logged_in else Vector2(168,100))
 	var exit_button: Button=orange_button(ui,"← ВЫХОД",Callable(ui,"_exit_faceit_workspace"),false)
 	exit_button.name="FaceitExitWorkspace"
 	exit_button.custom_minimum_size=Vector2(104,42)

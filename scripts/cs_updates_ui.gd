@@ -3,6 +3,7 @@ extends RefCounted
 const Meta = preload("res://scripts/cs_meta.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const Design = preload("res://scripts/cyber_design.gd")
+const WorkspaceArt = preload("res://scripts/ui_workspace_art.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const ORANGE := Color("#f4ae59")
 const GREEN := Color("#7cdda8")
@@ -130,6 +131,7 @@ static func build(ui) -> void:
 	var nameplate := VBoxContainer.new()
 	nameplate.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	nameplate.add_theme_constant_override("separation",3)
+	if Design.width(ui)>=960.0: WorkspaceArt.place(h,"CS_UPDATES",Vector2(96,58))
 	h.add_child(nameplate)
 	label(nameplate,"NEXT ROUND / ОБНОВЛЕНИЯ ИГРОВОЙ МЕТЫ",14,ORANGE)
 	label(nameplate,"Обновления CS2",38)

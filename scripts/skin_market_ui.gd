@@ -1,5 +1,6 @@
 extends VBoxContainer
 const SharedUI = preload("res://scripts/interface_ui.gd")
+const WorkspaceArt = preload("res://scripts/ui_workspace_art.gd")
 const Motion = preload("res://scripts/ui_motion.gd")
 const Market = preload("res://scripts/skin_market.gd")
 const Catalog = preload("res://scripts/skin_catalog.gd")
@@ -151,6 +152,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	var brand := VBoxContainer.new()
 	brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	brand.add_theme_constant_override("separation",1)
+	if embedded and layout_width>=1200.0: WorkspaceArt.place(header_row,"SKIN_MARKET",Vector2(90,54))
 	header_row.add_child(brand)
 	var header := Label.new()
 	if embedded:

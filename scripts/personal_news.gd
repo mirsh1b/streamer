@@ -1120,10 +1120,7 @@ static func build(ui,parent: Control) -> void:
 	heading.add_child(ui._label(_t(ui,"Новостная лента","Newsroom"),26,ui.TEXT,true))
 	heading.add_child(ui._label(_t(ui,"День %d  ·  %d ELO","Day %d  ·  %d ELO")%[int(ui.career.get("day",1)),int(account.get("elo",650))],13,Design.MUTED,true))
 	if Design.width(ui)>=1000.0:
-		var art:=NewsArt.banner(header,"NEWS",58)
-		art.custom_minimum_size.x=96
-		art.size_flags_horizontal=Control.SIZE_SHRINK_END
-		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		preload("res://scripts/ui_workspace_art.gd").place(header,"NEWS",Vector2(96,58))
 	# Persist the initial front-page selection as well as clicked filters.
 	# Re-selecting the active tab is a no-op, not an absent state value.
 	if not ui.has_meta("news_filter"): ui.set_meta("news_filter","FRONT")

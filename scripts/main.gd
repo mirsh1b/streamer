@@ -4694,9 +4694,13 @@ func _mail_action(action: String,id: int) -> void:
 
 func _build_inbox() -> void:
 	ProCareer.offers(career)
+	var title_row:=HFlowContainer.new()
+	page_container.add_child(title_row)
+	preload("res://scripts/ui_workspace_art.gd").place(title_row,"INBOX",Vector2(76,46))
 	var heading := _label("Почта",24,TEXT,true)
 	heading.name = "MailPageTitle"
-	page_container.add_child(heading)
+	heading.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	title_row.add_child(heading)
 	if not mail_notice.is_empty():
 		page_container.add_child(_label(mail_notice,14,ACCENT,true))
 	MailUI.build(self,page_container)
