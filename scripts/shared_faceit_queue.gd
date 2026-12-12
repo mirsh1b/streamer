@@ -13,7 +13,7 @@ const STEP := 15
 const POLL_MINUTES := Policy.POLL_MINUTES
 const MAX_WAIT_MINUTES := Policy.MAX_WAIT_MINUTES
 const STATUS := "QUEUED FOR FACEIT"
-const DECLINE_COOLDOWN := 20
+const DECLINE_COOLDOWN := 30
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("shared_faceit_queue",{}) if c.get("shared_faceit_queue",{}) is Dictionary else {}
@@ -71,10 +71,37 @@ static func compatible_pool(entries: Dictionary, candidates: Array, center: floa
 	Policy.order_candidates(pool,center)
 	return pool
 
-# Only the manual session has a pending human offer. It is not restored as
-# an active match after a restart; the actual NPC queue survives unchanged.
+# The controller registers intent; the dispatcher alone selects a lobby.
+# Offers are transient on reload, just like an interrupted manual session.
 static func begin_human(c: Dictionary, party: Array, now: int) -> void:
 	state(c)["human"] = {"phase":"SEARCHING","since":now,"party":party.duplicate(),"ids":[]}
+	state(c)["last_player_declines"]=0
+
+# A read-only scheduling view. Explicitly registered parties have the same
+# start and deadline for every member; never manufacture persistent NPC arrivals.
+static func scheduling_entries(c: Dictionary, registered_group: Array) -> Dictionary:
+	var entries := entries_of(c)
+	if registered_group.is_empty(): return entries
+	var view := entries.duplicate()
+	var since := int(state(c)["human"].get("since",0))
+	for person in registered_group:
+		view[Accounts.owner_id(str(person["id"]))]={"since":since,"until":since+MAX_WAIT_MINUTES}
+	return view
+
+static func publish_offer(c: Dictionary, lobby: Dictionary) -> void:
+	reserve_human(c,lobby,false)
+	state(c)["human"]["lobby"]=lobby
+
+static func take_offer(c: Dictionary) -> Dictionary:
+	var human: Dictionary=state(c)["human"]
+	if human.get("phase","")!="OFFER": return {}
+	var lobby: Dictionary=human.get("lobby",{})
+	human.erase("lobby")
+	return lobby
+
+static func occupied_room(c: Dictionary) -> int:
+	var phase := str(state(c)["human"].get("phase",""))
+	return 1 if phase in ["OFFER","PLAYING"] else 0
 
 static func set_human_radius(c: Dictionary, radius: int) -> void:
 	var human: Dictionary = state(c)["human"]
@@ -157,7 +184,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	# Expired or malformed entries cannot survive reload / time jumps.
 	for id in entries.keys():
 		var row = entries[id]
-		if not row is Dictionary or now<int(row.get("since",now+1)) or now>=int(row.get("until",0)):
+		if not row is Dictionary or now<int(row.get("since",now+1)) or (now>=int(row.get("until",0)) and not id in pending):
 			_leave_owner(s,str(id),now,STEP)
 	if int(s["tick"])==tick:
 		# Work, school, practice and restrictions can change between arrival
@@ -253,13 +280,13 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 
 # Each invitation is resolved once. The nonce is stored, so reopening a UI
 # cannot reroll the same offer. Human-party members already agreed to queue.
-static func invite(c: Dictionary, lobby: Dictionary, day: int, minute: int, require_queue: bool = true) -> Array:
+static func invite(c: Dictionary, lobby: Dictionary, day: int, minute: int, require_queue: bool = true, entry_view: Variant = null) -> Array:
 	if require_queue:
 		var invalid:=LFG.invalid_members(c,lobby)
 		if not invalid.is_empty(): return invalid
 	var s := state(c)
 	var now := stamp(day,minute)
-	var entries: Dictionary = s["entries"]
+	var entries: Dictionary = entry_view if entry_view is Dictionary else s["entries"]
 	var party: Array = lobby.get("party_ids",[])
 	var rejected: Array = []
 	s["serial"] = int(s["serial"])+1
@@ -281,7 +308,7 @@ static func invite(c: Dictionary, lobby: Dictionary, day: int, minute: int, requ
 	for id in rejected:
 		_leave_owner(s,Accounts.owner_id(str(id)),now,DECLINE_COOLDOWN)
 	s["declined"] = int(s["declined"])+rejected.size()
-	if not rejected.is_empty(): LFG.prune(c,entries,now)
+	if not rejected.is_empty(): LFG.prune(c,s["entries"],now)
 	return rejected
 
 static func consume(c: Dictionary, lobby: Dictionary) -> void:

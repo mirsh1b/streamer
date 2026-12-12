@@ -281,8 +281,7 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 						_contract_observe(c,"PARTNER_UNAVAILABLE")
 						await advance.call(mini(30,Calendar.NIGHT-minute),false,[])
 						return "WAIT"
-				# Use the same registered search as manual play. A failed
-				# instant poll used to idle 30 minutes while LIVE took arrivals.
+				# Register intent; the common LIVE dispatcher delivers a completed offer.
 				var ranges := Rules.search_ranges(c,party)
 				if ranges.is_empty():
 					_contract_observe(c,"NO_LOBBY")
@@ -301,7 +300,8 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 					var elapsed := SharedQueue.stamp(int(c["day"]),int(Calendar.state(c)["minute"]))-search_start
 					if elapsed<=waited: break
 					waited=elapsed
-					if waited>=SharedQueue.MAX_WAIT_MINUTES or _stopping(stop_requested) or not Calendar.reason(c,kind).is_empty(): break
+					if _stopping(stop_requested) or not Calendar.reason(c,kind).is_empty(): break
+					if waited>=SharedQueue.MAX_WAIT_MINUTES and SharedQueue.state(c)["human"].get("phase","")!="OFFER": break
 					var radius := SharedQueue.Policy.stage_radius(ranges,waited)
 					SharedQueue.set_human_radius(c,radius)
 					lobby=World.search_shared(c,party,map_name,seed_value,radius)

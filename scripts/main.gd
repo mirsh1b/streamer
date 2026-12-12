@@ -2098,7 +2098,7 @@ func _run_match() -> void:
 		var after := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
 		if after<=before: break
 		waited_minutes=after-started_at
-		if waited_minutes>=SEARCH_LIMIT_MINUTES: break
+		if waited_minutes>=SEARCH_LIMIT_MINUTES and SharedQueue.state(career)["human"].get("phase","")!="OFFER": break
 		radius=SharedQueue.Policy.stage_radius(ranges,waited_minutes)
 		SharedQueue.set_human_radius(career,radius)
 		_update_queue_status(radius,waited_minutes)
@@ -2133,6 +2133,7 @@ func _run_match() -> void:
 
 func _show_queue_rejection() -> void:
 	var declined := int(SharedQueue.state(career).get("last_player_declines",0))
+	SharedQueue.state(career)["last_player_declines"]=0
 	if declined<=0: return
 	match_status = ("Матч отклонён (%d NPC) · продолжаем поиск") % declined
 	if is_instance_valid(match_status_label): match_status_label.text = match_status
@@ -2334,7 +2335,7 @@ func _cancel_search(refresh: bool = true) -> void:
 
 func _decline_match(expired: bool = false) -> void:
 	var now := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
-	SharedQueue.leave(career,"you",now,30)
+	SharedQueue.leave(career,"you",now,SharedQueue.DECLINE_COOLDOWN)
 	_cancel_search()
 	match_status = "Поиск заблокирован на 30 игровых минут после отклонения матча." if not expired else "Поиск заблокирован на 30 игровых минут: время принятия истекло."
 	_show_page(active_page)
@@ -3089,26 +3090,10 @@ func _refresh_live_details() -> void:
 
 
 func _request_rematch() -> void:
-	if match_busy or activity_busy or not Calendar.reason(career, "FACEIT").is_empty():
-		return
-	clock_running = false
-	var previous: Dictionary = room_result.get("lobby", {})
-	var next := FaceitWorld.rematch(career, previous, true)
-	if not next.is_empty() and not SharedQueue.invite(career,next,int(career["day"]),int(Calendar.state(career)["minute"]),false).is_empty():
-		next = {}
-	if next.is_empty():
-		var warning := _label("REMATCH UNAVAILABLE — players may be resting or unavailable.",13,RED,true)
-		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		fixed_page_bar.add_child(warning)
-		return
-	room_open = false
-	match_busy = true
-	queue_generation += 1
-	pending_lobby = next
-	pending_lobby["queue_accepted"] = 9
-	SharedQueue.begin_human(career,pending_lobby.get("party_ids",[]),SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
-	_show_page("FACEIT")
-	_offer_match(queue_generation)
+	# Play again is a normal new search, never an instant private ranked room.
+	if match_busy or activity_busy or not Calendar.reason(career,"FACEIT").is_empty(): return
+	room_open=false
+	await _run_match()
 
 
 func _set_profile_tab(tab: String) -> void:

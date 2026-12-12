@@ -250,9 +250,10 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	var room_limit := CLOCK_ROOM_LIMIT if clock_driven else LIMIT
 	if Activity.weekend(day): room_limit = room_limit*2
 	var target := room_limit
+	var controller_rooms := Queue.occupied_room(career)
 	if int(s["last_spawn"])>absolute:
 		s["last_spawn"] = -1
-	if active.size() >= target or (int(s["last_spawn"]) >= 0 and absolute-int(s["last_spawn"]) < SPAWN_INTERVAL):
+	if active.size()+controller_rooms >= target or (int(s["last_spawn"]) >= 0 and absolute-int(s["last_spawn"]) < SPAWN_INTERVAL):
 		return
 	s["last_spawn"] = absolute
 	# Keep the existing 15-minute room creation capacity budget, even
@@ -300,83 +301,111 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			rare.append(profile)
 		else:
 			candidates.append(profile)
-	# Do not let background rooms repeatedly take all the compatible arrivals
-	# before an older registered search can poll them. Other candidates may
-	# still play; nothing is added to the queue and no NPC is taken offline.
-	var held := World.waiting_search_owners(career,candidates,by_id,day,at)
-	if not held.is_empty():
-		# Protect the entire registered duo if an older human search holds one.
-		for row in LFG.locked(career).values():
-			if row["members"].any(func(id): return held.has(id)):
-				for id in row["members"]: held[id]=true
-		candidates = candidates.filter(func(p: Dictionary) -> bool: return not held.has(Accounts.owner_id(str(p["id"]))))
-		rare = rare.filter(func(p: Dictionary) -> bool: return not held.has(Accounts.owner_id(str(p["id"]))))
-		duo_loans = duo_loans.filter(func(p: Dictionary) -> bool: return not held.has(Accounts.owner_id(str(p["id"]))))
-	target = mini(room_limit,active.size()+floori(float(candidates.size()+DarknetDuo.ready_loan_count(duo_loans,candidates))/10.0))
+	# Explicit controller intent is projected into the same group/owner view.
+	# Its members are neither held for a later poll nor admitted twice.
+	var registered := World.registered_ranked_group(career,day,at,by_id,busy)
+	var explicit_groups: Array=[]
+	if not registered.is_empty():
+		explicit_groups.append(registered)
+		for person in registered:
+			var owner := Accounts.owner_id(str(person["id"]))
+			excluded_owners.erase(owner)
+			candidates=candidates.filter(func(row): return Accounts.owner_id(str(row["id"]))!=owner)
+			rare=rare.filter(func(row): return Accounts.owner_id(str(row["id"]))!=owner)
+			duo_loans=duo_loans.filter(func(row): return Accounts.owner_id(str(row["id"]))!=owner)
+			candidates.append(person)
+	var entry_view := Queue.scheduling_entries(career,registered)
+	if not registered.is_empty():
+		var human: Dictionary=Queue.state(career)["human"]
+		var center := World.average(registered)
+		var radius := RankedPolicy.radius_at(center,int(human["since"]),absolute)
+		var paid_groups: Array=[]
+		var compatible := World.ranked_candidate_pool(career,candidates,duo_loans,registered,center,radius,absolute,paid_groups,explicit_groups,entry_view)
+		compatible=compatible.filter(func(row):
+			var id := str(row["id"])
+			return not Rules.is_blocked(career,id) and not Rules.is_blocked(career,Accounts.owner_id(id)))
+		human["diagnostics"]={"stamp":absolute,"radius":radius,"queued":Queue.count(career),"compatible":compatible.size()}
+	target = mini(room_limit,active.size()+controller_rooms+floori(float(candidates.size()+DarknetDuo.ready_loan_count(duo_loans,candidates))/10.0))
 	var started := 0
 	var attempts := 0
 	var attempted: Dictionary = {}
-	var anchors := World.ranked_anchors(career,candidates,duo_loans,absolute)
+	var anchors := World.ranked_anchors(career,candidates,duo_loans,absolute,explicit_groups,entry_view)
 	var cursor := 0
-	while active.size()<target and (candidates.size()>=9 or candidates.size()+duo_loans.size()>=10) and started<spawn_limit and attempts<maxi(24,spawn_limit*4) and cursor<anchors.size():
+	while active.size()+controller_rooms<target and (candidates.size()>=9 or candidates.size()+duo_loans.size()>=10) and started<spawn_limit and attempts<maxi(24,spawn_limit*4) and cursor<anchors.size():
 		var search: Dictionary = anchors[cursor]
 		cursor+=1
 		if attempted.has(search["key"]): continue
 		attempted[search["key"]]=true
 		attempts+=1
-		var fixed: Array = search["fixed"]
-		var center := World.average(fixed)
-		var radius := RankedPolicy.radius_at(center,int(search["since"]),absolute)
-		var paid_groups: Array=[]
-		var pool := World.ranked_candidate_pool(career,candidates,duo_loans,fixed,center,radius,absolute,paid_groups)
-		if pool.size()+paid_groups.size()*2<10-fixed.size(): continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = ("%d/%d/%d/%s" % [absolute,int(s["serial"]),attempts,str(search["key"])]).hash()
-		var eligible: Array = Queue.compatible_pool(Queue.entries_of(career),rare,center,mini(radius,World.ACCOUNT_BUYER_MAX_GAP),absolute)
-		var picked: Array = []
-		if World.rare_account_buyer_roll(rng) and not eligible.is_empty():
-			picked.append(eligible[rng.randi_range(0,eligible.size()-1)])
-		var assembled := World.assemble_ranked(career,fixed,pool,picked,pool.duplicate(),day,at,rng,radius>=400,true,paid_groups)
+		var assembled := World.ranked_attempt(career,search,candidates,duo_loans,rare,day,at,rng,explicit_groups,entry_view)
 		if assembled.is_empty(): continue
-		var ours: Array = []
-		var theirs: Array = []
-		for selected in assembled["ours"]:
-			var p := World.live_snapshot(selected)
-			p["potential_account_buyer"] = World.potential_account_buyer(selected)
-			ours.append(p)
-		for selected in assembled["theirs"]:
-			var p := World.live_snapshot(selected)
-			p["potential_account_buyer"] = World.potential_account_buyer(selected)
-			theirs.append(p)
-		# Last admission barrier: all ten physical people must be unique
-		# and free, regardless of which FACEIT account they selected.
+		var selected: Array=assembled["ours"]+assembled["theirs"]
+		var controller_match := selected.any(func(person): return str(person["id"])=="you")
 		var owners: Dictionary={}
-		for person in ours+theirs:
+		for person in selected:
 			var owner := Accounts.owner_id(str(person["id"]))
-			if owner.is_empty() or owners.has(owner) or busy.has(owner) or excluded_owners.has(owner) or not by_id.has(owner): break
+			if owner.is_empty() or owners.has(owner) or busy.has(owner) or excluded_owners.has(owner) or (owner!="you" and not by_id.has(owner)): break
 			owners[owner]=true
 		if owners.size()!=10: continue
-		var invitation := {"ours":ours,"theirs":theirs,"party_groups":assembled["party_groups"]}
-		var rejected := Queue.invite(career,invitation,day,at)
+		var ours: Array = []
+		var theirs: Array = []
+		if not controller_match:
+			for person in assembled["ours"]:
+				var snapshot := World.live_snapshot(person)
+				snapshot["potential_account_buyer"]=World.potential_account_buyer(person)
+				ours.append(snapshot)
+			for person in assembled["theirs"]:
+				var snapshot := World.live_snapshot(person)
+				snapshot["potential_account_buyer"]=World.potential_account_buyer(person)
+				theirs.append(snapshot)
+		var player_lobby: Dictionary={}
+		if controller_match:
+			player_lobby=World.dispatched_player_lobby(career,assembled,day,absolute)
+			if player_lobby.is_empty(): continue
+		var invitation := {"ours":assembled["ours"] if controller_match else ours,"theirs":assembled["theirs"] if controller_match else theirs,"party_groups":assembled["party_groups"]}
+		var rejected := Queue.invite(career,invitation,day,at,true,entry_view)
+		if controller_match: Queue.state(career)["last_player_declines"]=rejected.size()
 		if not rejected.is_empty():
-			candidates = candidates.filter(func(person: Dictionary) -> bool: return Queue.queued(career,str(person["id"])))
-			duo_loans = duo_loans.filter(func(person: Dictionary) -> bool: return Queue.queued(career,str(person["id"])))
-			rare = rare.filter(func(person: Dictionary) -> bool: return Queue.queued(career,str(person["id"])))
-			anchors=World.ranked_anchors(career,candidates,duo_loans,absolute)
+			var rejected_owners := {}
+			for rejected_id in rejected: rejected_owners[Accounts.owner_id(str(rejected_id))]=true
+			if registered.any(func(person): return rejected_owners.has(Accounts.owner_id(str(person["id"])))):
+				var group_owners := {}
+				for person in registered: group_owners[Accounts.owner_id(str(person["id"]))]=true
+				candidates=candidates.filter(func(person): return not group_owners.has(Accounts.owner_id(str(person["id"]))))
+				registered=[]
+				explicit_groups=[]
+			entry_view=Queue.scheduling_entries(career,registered)
+			candidates=candidates.filter(func(person): return entry_view.has(Accounts.owner_id(str(person["id"]))))
+			duo_loans=duo_loans.filter(func(person): return Queue.queued(career,str(person["id"])))
+			rare=rare.filter(func(person): return Queue.queued(career,str(person["id"])))
+			anchors=World.ranked_anchors(career,candidates,duo_loans,absolute,explicit_groups,entry_view)
 			cursor=0
 			continue
-		Queue.consume(career,invitation)
-		for person in ours+theirs:
+		if controller_match:
+			Queue.publish_offer(career,player_lobby)
+			controller_rooms+=1
+			registered=[]
+			explicit_groups=[]
+		else:
+			Queue.consume(career,invitation)
+		for person in selected:
 			var owner := Accounts.owner_id(str(person["id"]))
 			busy[owner]=true
-			Activity.recover_break(by_id[owner],day,at)
+			if not controller_match: Activity.recover_break(by_id[owner],day,at)
 		candidates = candidates.filter(func(person: Dictionary) -> bool: return not owners.has(Accounts.owner_id(str(person["id"]))))
 		duo_loans = duo_loans.filter(func(person: Dictionary) -> bool: return not owners.has(Accounts.owner_id(str(person["id"]))))
 		rare = rare.filter(func(person: Dictionary) -> bool: return not owners.has(Accounts.owner_id(str(person["id"]))))
-		anchors=World.ranked_anchors(career,candidates,duo_loans,absolute)
+		entry_view=Queue.scheduling_entries(career,registered)
+		anchors=World.ranked_anchors(career,candidates,duo_loans,absolute,explicit_groups,entry_view)
 		cursor=0
 		s["spawned_in_window"]=int(s["spawned_in_window"])+1
 		s["serial"] = int(s["serial"]) + 1
+		started += 1
+		if controller_match: continue
+		var radius := int(assembled["radius"])
+		var center := float(assembled["center"])
 		var id := str(int(s["serial"]))
 		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]
 		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name, "party_groups": assembled["party_groups"], "search_range": radius, "search_center": center, "search_wait_minutes":absolute-int(search["since"]), "wide": radius>=400}
@@ -421,7 +450,6 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			s["follow_news"].push_front({"id":id,"day":day,"name":", ".join(followed),"map":map_name})
 			while s["follow_news"].size()>30:
 				s["follow_news"].pop_back()
-		started += 1
 
 
 # Shared constructor for ordinary viewing and private replay jobs. It owns
