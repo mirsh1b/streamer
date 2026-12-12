@@ -3,6 +3,9 @@ const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Pro = preload("res://scripts/pro_career.gd")
+const ClubRoles = preload("res://scripts/club_role_plan.gd")
+const Nicknames = preload("res://scripts/npc_nicknames.gd")
+const Roles = preload("res://scripts/role_system.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -18,7 +21,9 @@ func _initialize() -> void:
 		for d in b["roster"]:
 			assert(not used.has(d["id"]))
 			used[d["id"]]=true
-		assert(Market.lineup(c,tag,false).size()==5)
+		var starters:=Market.lineup(c,tag,false)
+		assert(starters.size()==5 and ClubRoles.unique(starters))
+	_check_spirit_roles(c,s)
 	var pol := Market.club(c,"POL")
 	var balance := int(pol["cash"])
 	var payroll := Market.wage_bill(c,"POL")
@@ -80,6 +85,44 @@ func _initialize() -> void:
 	_audit_transfers()
 	print("PASS: persistent club identities, financial ledger, market, role competition, save migration.")
 	quit()
+
+# Regression for the alphabetic seed-order bug, not a match simulation.
+func _check_spirit_roles(c: Dictionary,s: Dictionary) -> void:
+	var tag := ""
+	for division in Data.scene_rosters():
+		for club in division["teams"]:
+			if club["name"]=="Spirit": tag=str(club["tag"])
+	assert(not tag.is_empty())
+	var expected := {"chopper":"IGL","donk":"ENTRY","sh1ro":"AWP","tN1R":"RIFLER","zweih":"SUPPORT"}
+	var club: Dictionary=s["clubs"][tag]
+	var roster: Array=club["roster"]
+	var originals := {}
+	for name in expected:
+		var slot: int=Nicknames.NAMES.find(name)
+		assert(slot>=0)
+		originals["npc_%04d"%slot]=expected[name]
+	var checked := 0
+	for deal in roster:
+		var id := str(deal["id"])
+		if originals.has(id):
+			assert(deal["role"]==originals[id])
+			checked+=1
+	assert(checked==5)
+	# Reproduce the old saved contract order, keeping financial/history fields.
+	for i in range(5): roster[i]["role"]=Roles.ROLES[i]
+	var before: Array=roster.duplicate(true)
+	s.erase("club_role_schema_v1")
+	club.erase("club_role_schema_v1")
+	assert(Market._migrate_seed_roles(s,Market._profile_index(c)))
+	for i in range(roster.size()):
+		var deal: Dictionary=roster[i]
+		var id := str(deal["id"])
+		if originals.has(id): assert(deal["role"]==originals[id])
+		var copy: Dictionary=deal.duplicate(true)
+		copy.erase("role")
+		before[i].erase("role")
+		assert(copy==before[i])
+	assert(ClubRoles.unique(Market.lineup(c,tag,false)))
 
 # Advance the real market one day at a time, before the bounded news log
 # can discard events. This isolates the market, not full match simulation.

@@ -15,6 +15,13 @@ static func preferred(p: Dictionary) -> String:
 	if role.is_empty(): role=str(p.get("preferred_role",""))
 	return role if role in Roles.ROLES else ""
 
+static func specialization_bonus(p: Dictionary,role: String) -> float:
+	if role!=preferred(p): return 0.0
+	if reference(p).is_empty(): return 120.0
+	# Keep the only verified AWPer / caller even if an elite rifler has
+	# higher generic ability; actual role conflicts still use mastery.
+	return 10000.0 if role in ["AWP","IGL"] else 1000.0
+
 # Exact maximum-score assignment for up to five players / five unique roles.
 # A known specialist is more important than a raw OVR advantage; genuine
 # vacancies or duplicate specialties are resolved by individual role mastery.
@@ -30,15 +37,11 @@ static func assign(team: Array,locked: Dictionary={},contracted: Dictionary={}) 
 		ids[id]=true
 		var p: Dictionary=raw.duplicate(true)
 		Roles.init_profile(p)
-		var main := preferred(p)
-		var verified := not reference(p).is_empty()
 		var values: Array[float]=[]
 		for role in Roles.ROLES:
-			var score := Allocation.role_score(p,role)
-			if role==main:
-				score+=600.0 if verified and role in ["AWP","IGL"] else (300.0 if verified else 100.0)
+			var score := Allocation.role_score(p,role)+specialization_bonus(p,role)
 			if role==str(contracted.get(id,"")): score+=80.0
-			if role==str(locked.get(id,"")): score+=100000.0
+			if role==str(locked.get(id,"")): score+=1000000.0
 			values.append(score)
 		var next := {}
 		for mask in range(32):

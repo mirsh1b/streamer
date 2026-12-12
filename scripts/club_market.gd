@@ -103,21 +103,27 @@ static func _rebalance_all_club_payroll(c: Dictionary, market_state: Dictionary)
 
 # Repair initial positional contracts once. Never touch wages, duration,
 # results, earned mastery or the role of a later legitimate signing.
-static func _migrate_seed_roles(c: Dictionary,s: Dictionary,index: Dictionary) -> bool:
+static func _migrate_seed_roles(s: Dictionary,index: Dictionary) -> bool:
 	if bool(s.get("club_role_schema_v1",false)): return true
 	if index.is_empty(): return false
+	var complete := true
+	# An incomplete legacy club must not block repair of the other 47.
 	for division in Data.scene_rosters():
 		for club_data in division["teams"]:
-			var tag := str(club_data["tag"])
-			var b: Dictionary=s.get("clubs",{}).get(tag,{})
-			if b.is_empty() or not b.get("roster") is Array: return false
-			for deal in b["roster"]:
-				if not deal is Dictionary or not index.has(str(deal.get("id",""))): return false
-	# All referenced people are present, so the migration is safe to mark done.
-	for division in Data.scene_rosters():
-		for club_data in division["teams"]:
-			var b: Dictionary=s["clubs"][club_data["tag"]]
+			var b: Dictionary=s.get("clubs",{}).get(club_data["tag"],{})
+			if b.is_empty() or not b.get("roster") is Array:
+				complete=false
+				continue
+			if bool(b.get("club_role_schema_v1",false)): continue
 			var roster: Array=b["roster"]
+			var ready := not roster.is_empty()
+			for deal in roster:
+				if not deal is Dictionary or not index.has(str(deal.get("id",""))):
+					ready=false
+					break
+			if not ready:
+				complete=false
+				continue
 			var original := {}
 			for i in range(club_data["players"].size()):
 				var slot: int=Nicknames.NAMES.find(club_data["players"][i])
@@ -146,14 +152,20 @@ static func _migrate_seed_roles(c: Dictionary,s: Dictionary,index: Dictionary) -
 				elif initial:
 					var main := ClubRoles.preferred(p)
 					if not main.is_empty(): deal["role"]=main
-			if eligible.is_empty(): continue
+			if eligible.is_empty():
+				b["club_role_schema_v1"]=true
+				continue
 			var assigned := ClubRoles.assign(team,locked)
+			if assigned.is_empty():
+				complete=false
+				continue
 			for i in range(mini(5,roster.size())):
 				var deal: Dictionary=roster[i]
 				var id := str(deal["id"])
 				if eligible.has(id) and assigned.has(id): deal["role"]=assigned[id]
-	s["club_role_schema_v1"]=true
-	return true
+			b["club_role_schema_v1"]=true
+	if complete: s["club_role_schema_v1"]=true
+	return complete
 
 static func _assign_new_club_roles(roster: Array,index: Dictionary,tier: int) -> void:
 	var team: Array=[]
@@ -179,7 +191,7 @@ static func state(c: Dictionary) -> Dictionary:
 				break
 		if complete:
 			if not bool(current.get("club_role_schema_v1",false)):
-				_migrate_seed_roles(c,current,_profile_index(c))
+				_migrate_seed_roles(current,_profile_index(c))
 			if not bool(current.get("salary_distribution_v1",false)):
 				_rebalance_all_club_payroll(c,current)
 				current["salary_distribution_v1"]=true
@@ -269,7 +281,9 @@ static func state(c: Dictionary) -> Dictionary:
 				var days: int = 7 + posmod(str(p["id"]).hash(), int(CONTRACT_DAYS[tier]))
 				var main := ClubRoles.preferred(p)
 				roster.append(_new_deal(p,tier,main if not main.is_empty() else role,int(c["day"]),days))
-			if saved_roster.is_empty(): _assign_new_club_roles(roster,index,tier)
+			if saved_roster.is_empty():
+				_assign_new_club_roles(roster,index,tier)
+				saved["club_role_schema_v1"]=true
 			var club_defaults := {"tag": tag, "tier": tier, "cash": START_CASH[tier], "income": 0, "wages": 0, "operations": 0, "transfer_in": 0, "transfer_out": 0, "prizes": 0, "bonuses": 0, "sponsor": 0, "ledger": []}
 			for key in club_defaults:
 				if not saved.has(key) or (key == "ledger" and not saved[key] is Array):
@@ -277,7 +291,7 @@ static func state(c: Dictionary) -> Dictionary:
 			saved["tier"] = tier
 			saved["roster"] = roster
 			s["clubs"][tag] = saved
-	_migrate_seed_roles(c,s,index)
+	_migrate_seed_roles(s,index)
 	if not bool(s.get("salary_distribution_v1",false)):
 		_rebalance_all_club_payroll(c,s)
 		s["salary_distribution_v1"]=true
@@ -472,21 +486,17 @@ static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callabl
 static func prepare_lobby(lobby: Dictionary, map_name: String) -> void:
 	if lobby.get("ours",[]).size()!=5 or lobby.get("theirs",[]).size()!=5: return
 	for side in ["ours","theirs"]:
-		var team: Array = lobby.get(side,[])
+		var team: Array=lobby[side]
 		if not ClubRoles.unique(team): ClubRoles.repair_lineup(team)
+		if not ClubRoles.unique(team): return
+	for side in ["ours","theirs"]:
+		var team: Array=lobby[side]
 		var roles := {}
 		var ct := {}
-		var used: Array = []
 		var positions := Roles.positions(map_name).duplicate()
 		for p in team:
 			var id := str(p["id"])
-			var role := str(p.get("role",p.get("preferred_role","ENTRY")))
-			if role in used or not role in Roles.ROLES:
-				for fallback in Roles.ROLES:
-					if not fallback in used:
-						role = fallback
-						break
-			used.append(role)
+			var role := str(p["role"])
 			var position := Roles.preferred_ct(map_name,role)
 			if not position in positions:
 				position = str(positions[0])

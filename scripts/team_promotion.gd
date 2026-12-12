@@ -2,6 +2,7 @@ extends RefCounted
 # Whole-five recruitment is an alternative path, not a bypass of contracts.
 const A = preload("res://scripts/faceit_accounts.gd")
 const Roles = preload("res://scripts/role_system.gd")
+const ClubRoles = preload("res://scripts/club_role_plan.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Mail = preload("res://scripts/player_mail.gd")
@@ -107,7 +108,7 @@ static func assign(players: Array,roles: Array) -> Dictionary:
 		var candidate:=assign(rest,roles.slice(1))
 		if candidate.is_empty(): continue
 		candidate["roles"][role]=str(p["id"])
-		candidate["score"]=float(candidate["score"])+skill
+		candidate["score"]=float(candidate["score"])+skill+ClubRoles.specialization_bonus(p,role)
 		if best.is_empty() or float(candidate["score"])>float(best["score"]): best=candidate
 	return best
 
