@@ -124,9 +124,8 @@ static func roster_tile(ui,parent: Control,p: Dictionary,tag: String,compact: bo
 	portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	row.add_child(portrait)
 	var stats:=D.row(tile,true,4)
-	stat(stats,"ELO",str(int(p.get("elo",0))),ICE,true)
 	stat(stats,"OVR","%.1f"%Attributes.overall(Attributes.ensure(p.duplicate(true))),AMBER,true)
-	HLTVScene.player_metrics(ui,tile,str(p["id"]))
+	HLTVScene.player_metrics(ui,tile,str(p["id"]),p)
 
 static func overview_life(ui,parent: Control,tag: String,signed: bool,compact: bool) -> void:
 	var wide:=D.width(ui)>=790.0
@@ -381,9 +380,9 @@ static func member(ui,parent: Control,p: Dictionary,deal: Dictionary,starter: bo
 	row.add_child(ui._profile_button(str(p["id"]),str(p["name"]),34,130))
 	var details := D.column(row)
 	line(ui,details,"%s · %s"%["Основа" if starter else "Резерв",ui._t(str(deal.get("role",p.get("preferred_role",""))))],D.CYAN if starter else D.VIOLET)
-	line(ui,details,"%d ELO · %.1f OVR · $%d / %s · %s %d"%[int(p.get("elo",0)),Attributes.overall(Attributes.ensure(p.duplicate(true))),int(deal.get("daily",0))*7,"нед.","до дня",int(deal.get("end",0))],D.WHITE)
+	line(ui,details,"%.1f OVR · $%d / %s · %s %d"%[Attributes.overall(Attributes.ensure(p.duplicate(true))),int(deal.get("daily",0))*7,"нед.","до дня",int(deal.get("end",0))],D.WHITE)
 
-	HLTVScene.player_metrics(ui,details,str(p["id"]))
+	HLTVScene.player_metrics(ui,details,str(p["id"]),p)
 
 static func _open_cup_result(ui,event: Dictionary) -> void:
 	var mvp: Dictionary=event.get("mvp",{})

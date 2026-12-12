@@ -10,6 +10,8 @@ const Art = preload("res://scripts/visual_assets.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Contract = preload("res://scripts/career_contract_data.gd")
 const Stats = preload("res://scripts/pro_stats.gd")
+const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const INK := Color("#e6edf5")
 const MUTED := Color("#a1afbf")
@@ -19,6 +21,8 @@ const DARK := Color("#192632")
 const ROW := Color("#22313f")
 const HEADER := Color("#324b62")
 const TILE := Color("#1b2a37")
+const ELO_INK := Color("#d9c18e")
+const METRIC_SPECS := [["K/D","kd","Убийства / смерти"],["ADR","adr","Средний урон за раунд"],["AVG","avg_kills","Среднее число убийств за карту"],["RTG","rating","Средний рейтинг официальных карт"]]
 const PER_PAGE := 20
 const CARD_PAGE := 6
 const RANK_PAGE := 30
@@ -117,8 +121,39 @@ static func open_player(ui,id: String) -> void:
 	ui._open_career_page("PRO_STATS")
 	if ui.has_meta("hltv_pending_player"): ui.remove_meta("hltv_pending_player")
 
+# FACEIT is account rating, not the professional OVR or official match rating.
+# The human's primary account is the same one used by Pro.lineup.
+static func faceit_elo(ui,id: String,profile: Dictionary={}) -> int:
+	if id.is_empty(): return -1
+	if id=="you": return int(Accounts.primary(ui.career,"elo",-1))
+	var person: Dictionary=profile
+	if person.is_empty():
+		person=Accounts.alias_record(ui.career,id) if id.begins_with("npc_alt_") else Accounts.owner(ui.career,id)
+	if person.is_empty() or bool(person.get("faceit_no_account",false)) or person.has("retired_day"): return -1
+	return int(person.get("elo",-1))
+
+static func faceit_strip(ui,parent: Control,id: String,profile: Dictionary={},expand: bool=true) -> void:
+	var elo := faceit_elo(ui,id,profile)
+	var caption := "%d ELO"%elo if elo>=100 else "FACEIT —"
+	var b := link(ui,parent,caption,Callable(ui,"_open_context_profile").bind(id,"FACEIT"),expand)
+	b.name="HLTVFaceitRank_"+id
+	compact_skin(b,TILE)
+	b.custom_minimum_size=Vector2(92,22)
+	b.alignment=HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_font_size_override("font_size",12)
+	b.add_theme_color_override("font_color",ELO_INK if elo>=100 else MUTED)
+	if elo>=100:
+		b.icon=LevelBadge.texture(elo)
+		b.expand_icon=true
+		b.add_theme_constant_override("icon_max_width",20)
+		b.tooltip_text=LevelBadge.description(elo,true)+"\nОткрыть профиль FACEIT"
+	else:
+		b.tooltip_text="Нет доступного рейтинга FACEIT"
+		b.disabled=true
+
 # All four values are one button: the decorative grid never intercepts input.
-static func player_metrics(ui,parent: Control,id: String) -> void:
+static func player_metrics(ui,parent: Control,id: String,profile: Dictionary={}) -> void:
+	faceit_strip(ui,parent,id,profile)
 	var p: Dictionary=player_index(ui).get(id,{})
 	var b := link(ui,parent,"",open_player.bind(ui,id),true)
 	b.name="HLTVPlayerMetrics_"+id
@@ -249,7 +284,7 @@ static func _club_row(ui,parent: Control,team: Dictionary,rank: Dictionary,contr
 		hover_skin.set_content_margin_all(4)
 		player.add_theme_stylebox_override("hover",hover_skin)
 		tile.add_child(player)
-		player_metrics(ui,tile,id)
+		player_metrics(ui,tile,id,member)
 	if lineup.is_empty(): text(ui,roster,"Состав пока не опубликован",12,MUTED)
 
 # The catalog spends its space on clubs, not repeated headings and card chrome.
@@ -275,7 +310,7 @@ static func compact_player(ui,parent: Control,member: Dictionary,index: Dictiona
 	var cell := VBoxContainer.new()
 	cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	cell.custom_minimum_size.x=116
-	cell.add_theme_constant_override("separation",0)
+	cell.add_theme_constant_override("separation",1)
 	parent.add_child(cell)
 	var player: Button=ui._profile_button(id,nick,24,90)
 	player.name="HLTVCompactPlayer_"+id
@@ -284,17 +319,19 @@ static func compact_player(ui,parent: Control,member: Dictionary,index: Dictiona
 	player.custom_minimum_size.y=24
 	player.add_theme_constant_override("icon_max_width",20)
 	cell.add_child(player)
+	faceit_strip(ui,cell,id,member)
 	var b := link(ui,cell,"",open_player.bind(ui,id),true)
 	b.name="HLTVPlayerMetrics_"+id
 	compact_skin(b,TILE)
-	b.custom_minimum_size.y=20
+	b.custom_minimum_size.y=30
 	b.tooltip_text="%s · %d карт\nK/D %s · ADR %s\nAVG %s · RTG %s\nОткрыть статистику"%[nick,int(p.get("maps",0)),metric(p,"kd"),metric(p,"adr"),metric(p,"avg_kills"),metric(p,"rating")]
 	var values := HBoxContainer.new()
 	values.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	values.add_theme_constant_override("separation",1)
 	b.add_child(values)
 	values.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for key in ["kd","adr","avg_kills","rating"]:
+	for spec in METRIC_SPECS:
+		var key := str(spec[1])
 		var value := metric(p,key)
 		# Integers in the dense list, full precision on hover and in the profile.
 		if key in ["adr","avg_kills"] and int(p.get("maps",0))>0:
@@ -303,9 +340,17 @@ static func compact_player(ui,parent: Control,member: Dictionary,index: Dictiona
 		if key=="rating" and value!="—":
 			var rating := float(p.get(key,0))
 			tint=D.GREEN if rating>=1.15 else (D.RED if rating<0.90 else INK)
-		var label := text(ui,values,value,11,tint,key=="rating",true)
+		var column := VBoxContainer.new()
+		column.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		column.add_theme_constant_override("separation",0)
+		values.add_child(column)
+		var title := text(ui,column,str(spec[0]),10,MUTED,true,true)
+		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var label := text(ui,column,value,12,tint,key=="rating",true)
 		label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	b.custom_minimum_size.y=maxf(30.0,values.get_combined_minimum_size().y)
 
 static func compact_club_row(ui,parent: Control,team: Dictionary,rank: Dictionary,contract: Dictionary,index: Dictionary,alternate: bool) -> void:
 	var tag := str(team.get("tag",""))
@@ -432,8 +477,9 @@ static func _render(ui,list: VBoxContainer,teams: Array,ranks: Dictionary,state:
 	if ranking and not filtered.is_empty(): _rank_row(ui,list,{},wide,false,true)
 	var index: Dictionary=player_index(ui) if compact and not ranking and not filtered.is_empty() else {}
 	if not ranking and compact and not filtered.is_empty():
-		var legend := block(list,HEADER,3)
-		text(ui,legend,"МЕСТО / КЛУБ / ОЧКИ  ·  СОСТАВЫ: K/D  |  ADR  |  AVG  |  RTG",11,INK,true)
+		var legend := block(list,HEADER,4)
+		var guide := text(ui,legend,"МЕСТО / КЛУБ / ОЧКИ  ·  FACEIT: уровень и ELO  ·  K/D: убийства/смерти  ·  ADR: урон/раунд  ·  AVG: убийства/карта  ·  RTG: рейтинг",11,INK,true)
+		guide.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	for i in range(first,mini(first+page_size,filtered.size())):
 		var team: Dictionary=filtered[i]
 		var rank: Dictionary=ranks.get(str(team.get("tag","")),{})

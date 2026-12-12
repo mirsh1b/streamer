@@ -415,14 +415,20 @@ static func _name(ui,row: Control,id: String,name: String,callback: Callable) ->
 	button.icon = Art.avatar(id)
 	button.expand_icon = true
 	button.add_theme_constant_override("icon_max_width",30)
-	button.custom_minimum_size = Vector2(160,38)
+	button.custom_minimum_size = Vector2(160,28)
 	button.add_theme_font_size_override("font_size",15)
 	button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	button.add_theme_color_override("font_color",BLUE)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(button)
+	var identity := VBoxContainer.new()
+	identity.custom_minimum_size.x=180
+	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	identity.add_theme_constant_override("separation",0)
+	row.add_child(identity)
+	identity.add_child(button)
+	HLTVDirectory.faceit_strip(ui,identity,id,{},false)
 
 static func _pager(ui,body: VBoxContainer,opts: Dictionary,total: int,size: int = PAGE_SIZE) -> void:
 	var pages := maxi(1,ceili(float(total)/size))
@@ -455,7 +461,7 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 	if bool(opts["expanded"]):
 		specs = [["Карты","maps",48],["K/D","kd",48],["ADR","adr",48],["AVG","avg_kills",48],["KAST","kast",52],["HS%","hs_pct",48],["RTG","rating",56]]
 	var header := _line(ui,table)
-	var name: Label = ui._label("Игрок",13,BLUE,true)
+	var name: Label = ui._label("Игрок / FACEIT",13,BLUE,true)
 	name.custom_minimum_size.x = 180
 	name.add_theme_font_size_override("font_size",14)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -746,7 +752,7 @@ static func _roster_view(ui,body: VBoxContainer,opts: Dictionary) -> void:
 		if query.is_empty() or str(p["name"]).to_lower().contains(query) or str(p["team"]).to_lower().contains(query) or ClubNames.club_display_name(str(p["team"])).to_lower().contains(query):
 			visible_rows.append(p)
 	var header := _line(ui,box)
-	var label: Label=ui._label("Игрок / команда / роль",13,BLUE,true)
+	var label: Label=ui._label("Игрок / FACEIT / команда / роль",13,BLUE,true)
 	label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	header.add_child(label)
 	for key in ["K/D","ADR","AVG","RTG"]: _cell(ui,header,key,58,BLUE)
@@ -927,6 +933,7 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 	if nickname.is_empty(): nickname = id
 	var identity := World.profile(ui.career,id)
 	ProfileName.add(ui,details,identity,nickname,26,WHITE,200.0,"HLTVProfileName")
+	HLTVDirectory.faceit_strip(ui,details,id,{},false)
 	var dossier := PersonDossier.build(ui.career,id)
 	var membership: Dictionary=dossier.get("membership",{})
 	if membership.get("status","")=="ACTIVE":
