@@ -35,7 +35,7 @@ func _build_shell() -> void:
 	var mark := top.get_child(0) as Control
 	mark.custom_minimum_size = Vector2(90, 45)
 	var title := top.get_child(1) as Label
-	title.text = "NEXT / ROUND   ·   FROM FACEIT TO LEGEND"
+	title.text = "FROM FACEIT TO LEGEND"
 	title.add_theme_color_override("font_color", MENU_INK)
 	var badge := top.get_child(top.get_child_count()-1) as Label
 	badge.text = _local("●  ОФЛАЙН-КАРЬЕРА", "●  OFFLINE CAREER")
@@ -110,7 +110,7 @@ func _home_badge(parent: Control) -> void:
 	badge.custom_minimum_size = Vector2(160, 50)
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	badge.add_theme_stylebox_override("panel", _home_box(HOME_ACCENT, HOME_ACCENT, 10, 0, 0))
-	var caption := _home_label("NEXT ROUND", 22, HOME_BG, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	var caption := _home_label("FTL", 22, HOME_BG, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 	caption.custom_minimum_size.y = 50
 	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	badge.add_child(caption)
@@ -366,7 +366,7 @@ func _build_home() -> void:
 
 	var engine_version_info: Dictionary = Engine.get_version_info()
 	var engine_version_label := "%d.%d" % [int(engine_version_info.get("major", 0)), int(engine_version_info.get("minor", 0))]
-	var footer := _home_label("NEXT ROUND  ·  ЛОКАЛЬНАЯ КАРЬЕРА  ·  GODOT " + engine_version_label, 12, Color("#71869a"), true)
+	var footer := _home_label("FROM FACEIT TO LEGEND  ·  ЛОКАЛЬНАЯ КАРЬЕРА  ·  GODOT " + engine_version_label, 12, Color("#71869a"), true)
 	footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(footer)
 

@@ -44,7 +44,7 @@ func _ready() -> void:
 	content.add_child(brand_row)
 
 	var brand := Label.new()
-	brand.text = "NEXT ROUND"
+	brand.text = "FROM FACEIT TO LEGEND"
 	brand.add_theme_font_size_override("font_size", 11)
 	brand.add_theme_color_override("font_color", Color("#ff895b"))
 	brand.add_theme_constant_override("outline_size", 0)

@@ -881,7 +881,7 @@ func _show_page(page_id: String) -> void:
 			elif not faceit_workspace:
 				FaceitUI.link_guest(self)
 			else:
-				_add_page_header("NEXT ROUND / ОБЩЕНИЕ","FRIENDS" if faceit_workspace else "LINK","")
+				_add_page_header("FTL / ОБЩЕНИЕ","FRIENDS" if faceit_workspace else "LINK","")
 				var login := _card(page_container,"FRIENDS" if faceit_workspace else "LINK","",0)
 				login.add_child(_label("Войди в FACEIT, чтобы пользоваться друзьями и сообщениями.",14,TEXT,false))
 				login.add_child(_button("FACEIT",Callable(self,"_set_faceit_tab").bind("ACCOUNTS"),true))

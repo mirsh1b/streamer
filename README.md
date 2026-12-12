@@ -1,6 +1,6 @@
-# From faceit to legend
+# From FACEIT to Legend
 
-**From faceit to legend** is a career-management simulator about starting as an unknown Counter-Strike player and working toward the professional scene.
+**From FACEIT to Legend** is a career-management simulator about starting as an unknown Counter-Strike player and working toward the professional scene.
 
 ## Core design principle
 

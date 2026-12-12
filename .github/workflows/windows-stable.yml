@@ -238,7 +238,7 @@ jobs:
               exit 0
             fi
           else
-            gh release create "$tag" NextRound.exe NextRound.pck manifest.json --draft --target main --title "NEXT ROUND ${SOURCE_SHA:0:7}" --notes "Automatically published from successful Windows export and Windows startup smoke test (Actions run $SOURCE_RUN). Full gameplay validation is independent; this is not a claim that every gameplay test passed. Game source commit: $SOURCE_SHA. The release tag is a distribution identifier; its Git target is main at publication, because the Actions token cannot tag historical commits with changed workflows."
+            gh release create "$tag" NextRound.exe NextRound.pck manifest.json --draft --target main --title "From FACEIT to Legend ${SOURCE_SHA:0:7}" --notes "Automatically published from successful Windows export and Windows startup smoke test (Actions run $SOURCE_RUN). Full gameplay validation is independent; this is not a claim that every gameplay test passed. Game source commit: $SOURCE_SHA. The release tag is a distribution identifier; its Git target is main at publication, because the Actions token cannot tag historical commits with changed workflows."
           fi
           gh release edit "$tag" --draft=false --prerelease=false --latest
           gh release view "$tag" --json tagName,isDraft,isPrerelease,assets,url

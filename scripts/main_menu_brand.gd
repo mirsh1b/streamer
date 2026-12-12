@@ -1,7 +1,7 @@
 extends "res://scripts/main_menu.gd"
 ## Launch screen only; the established career, settings and recovery pages stay intact.
 
-const BRAND_NAME := "From faceit to legend"
+const BRAND_NAME := "From FACEIT to Legend"
 const BRAND_RED := Color("#ff3038")
 const BRAND_WHITE := Color("#f5f2f1")
 var brand_top: Control
@@ -111,7 +111,7 @@ func _build_home() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation",12)
 	frame.add_child(header)
-	var identity := _home_text("NEXT ROUND  /  CAREER SIMULATOR","NEXT ROUND  /  CAREER SIMULATOR",15,Color("#dfe3eb"))
+	var identity := _home_text("FROM FACEIT TO LEGEND  /  CAREER SIMULATOR","FROM FACEIT TO LEGEND  /  CAREER SIMULATOR",15,Color("#dfe3eb"))
 	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	header.add_child(identity)
 	header.add_child(_home_text("●  ОФЛАЙН-КАРЬЕРА","●  OFFLINE CAREER",13,Color("#a3b3a8")))

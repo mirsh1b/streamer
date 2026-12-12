@@ -1,4 +1,4 @@
-# NEXT ROUND — launch menu redesign 01–05
+# From FACEIT to Legend — launch menu redesign 01–05
 
 Scope: approved main menu, career slots, settings, character creation, and world-creation overlay. The new scene script extends the previous menu presentation and preserves the existing boot safeguards, save-slot API, callbacks, localization, settings persistence, nickname validation, role choice, portrait gallery and generation task. The slot count is read from SaveManager and the history choices from WorldTask.DAY_OPTIONS. No economy, simulation, results, save format or progression changes.
 
@@ -18,7 +18,7 @@ The local preview-only input handler for the archived loading screenshot is not 
 ## Approved launch-menu implementation (2026-12-11)
 
 - Implemented in `scripts/main_menu_redesign.gd` on `main`.
-- Visual direction follows the approved concept: navy background, geometric arena treatment, orange NEXT ROUND badge and primary action, five fixed launch actions, career progression card and offline-simulation marker.
+- Visual direction follows the approved concept: navy background, geometric arena treatment, orange FTL badge and primary action, five fixed launch actions, career progression card and offline-simulation marker.
 - The launch page uses the existing SaveManager slot API and existing navigation callbacks. It does not change save format, simulation rules, player progression, or world generation.
 - Internal pages retain their existing navigation shell and page builders.
 - No game simulation, automated test suite, or new GitHub Actions run was started for this menu-only change, in accordance with the owner's explicit instruction. Runtime visual verification remains pending.

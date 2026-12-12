@@ -232,7 +232,7 @@ jobs:
           immutable=$(python -c 'import json; print(json.load(open("dist/launcher-manifest.json"))["tag"])')
           major=$(python -c 'import json; print(int(json.load(open("dist/launcher-manifest.json"))["product_major"]))')
           [[ "$major" =~ ^[1-9][0-9]{0,2}$ ]]
-          title="NEXT ROUND Launcher v$major"
+          title="From FACEIT to Legend Launcher v$major"
           notes="Windows x64 launcher v$major. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
           if ! gh release view "$immutable" >/dev/null 2>&1; then
             gh release create "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz --target main --prerelease --latest=false --title "$title · build $GITHUB_RUN_NUMBER"

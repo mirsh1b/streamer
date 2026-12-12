@@ -1187,7 +1187,7 @@ func _set_enabled() -> void:
 	overflow.disabled = busy
 	SharedUI.set_button_hint(overflow,busy_hint,"Остальные открытые вкладки")
 	address.editable = not busy
-	address.tooltip_text = busy_hint if busy else "Внутренний адрес сайта NEXT ROUND"
+	address.tooltip_text = busy_hint if busy else "Внутренний адрес сайта From FACEIT to Legend"
 	go_button.disabled = busy
 	SharedUI.set_button_hint(go_button,busy_hint,"Перейти")
 	skin_shortcut.disabled = busy

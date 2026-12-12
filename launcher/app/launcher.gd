@@ -114,7 +114,7 @@ func _ready() -> void:
 		return
 	if OS.has_environment("NR_LAUNCHER_TEST"): print("LAUNCHER DIAGNOSTICS data=",OS.get_user_data_dir()," root=",U.root()," args=",args)
 	get_window().min_size = Vector2i(960,540)
-	get_window().title="NEXT ROUND — Лаунчер "+_self_product_version()
+	get_window().title="From FACEIT to Legend — Лаунчер "+_self_product_version()
 	local = U.installed()
 	news_cache = News.snapshot(U.read("user://release-news.json"))
 	var saved_patch := U.read(U.state_path("pending-update.json"))
@@ -490,7 +490,7 @@ func build() -> void:
 	artwork.stretch_mode=TextureRect.STRETCH_SCALE
 	artwork.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hero_card.add_child(artwork)
-	label("NEXT ROUND  /  CAREER SIMULATOR",Rect2(28,16,382,30),15,Color("f7a16b"),true,hero_card)
+	label("FROM FACEIT TO LEGEND",Rect2(28,16,382,30),15,Color("f7a16b"),true,hero_card)
 	hero_state_card=panel(Rect2(418,17,260,28),"1a2026","39404a",hero_card)
 	hero_state_card.name="LauncherHeroStateCard"
 	hero_state=label("●  ПРОВЕРКА СОСТОЯНИЯ",Rect2(10,1,240,26),13,MUTED,true,hero_state_card)
@@ -657,7 +657,7 @@ func build() -> void:
 		var node := get_child(index) as Control
 		if node!=null: home_controls.append(node)
 	var footer := panel(Rect2(40,878,1584,22),"0d1014","252933")
-	label("NEXT ROUND  /  ЛОКАЛЬНАЯ КАРЬЕРА",Rect2(12,1,640,20),12,MUTED,true,footer)
+	label("FROM FACEIT TO LEGEND  /  ЛОКАЛЬНАЯ КАРЬЕРА",Rect2(12,1,640,20),12,MUTED,true,footer)
 	var self_build_text := "№%d"%_self_number() if _self_number()>0 else "DEV"
 	var footer_build := label("Лаунчер "+_self_product_version()+" · сборка "+self_build_text,Rect2(650,1,420,20),12,MUTED,false,footer)
 	footer_build.name="LauncherFooterVersion"
@@ -712,7 +712,7 @@ func show_tab(tab: int) -> void:
 		3:
 			var shots := panel(Rect2(35,100,1498,230),"15191e","343b45",overlay)
 			label("МЕДИАТЕКА / ЛОКАЛЬНЫЕ ФАЙЛЫ",Rect2(24,18,1400,26),14,ORANGE,true,shots)
-			label("Скриншоты From faceit to legend",Rect2(24,52,1400,45),27,WHITE,true,shots)
+			label("Скриншоты From FACEIT to Legend",Rect2(24,52,1400,45),27,WHITE,true,shots)
 			label("Сохраняй моменты своей карьеры на этом ПК.",Rect2(24,104,1400,35),18,MUTED,false,shots)
 			var open_shots := button("Открыть папку",Rect2(24,155,260,52),open_screenshots,false,shots)
 			open_shots.name="OpenScreenshots"
@@ -1167,7 +1167,7 @@ func show_download_log() -> void:
 		return
 	var dialog := AcceptDialog.new()
 	dialog.name = "LaunchDiagnostics"
-	dialog.title = "NEXT ROUND · Диагностика загрузки и запуска"
+	dialog.title = "From FACEIT to Legend · Диагностика загрузки и запуска"
 	dialog.theme=dialog_theme()
 	dialog.ok_button_text="Закрыть"
 	var viewer := TextEdit.new()

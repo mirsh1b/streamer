@@ -288,7 +288,7 @@ func _build_shell() -> void:
 	var top := HBoxContainer.new()
 	frame.add_child(top)
 	top.add_child(GameBrand.view(Vector2(116,58),false,"MenuHeaderBrand"))
-	top.add_child(_label("From faceit to legend", 20, TEXT))
+	top.add_child(_label("From FACEIT to Legend", 20, TEXT))
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(space)
@@ -325,7 +325,7 @@ func _build_shell() -> void:
 	var build_label := _label(BuildInfo.diagnostic(), 12, MUTED, true)
 	build_label.tooltip_text = ProjectSettings.globalize_path("res://")
 	frame.add_child(build_label)
-	print("NEXT ROUND BUILD: ", BuildInfo.diagnostic(), " | project: ", ProjectSettings.globalize_path("res://"))
+	print("FTL BUILD: ", BuildInfo.diagnostic(), " | project: ", ProjectSettings.globalize_path("res://"))
 
 
 func _navigate_view(view: String) -> void:
@@ -582,7 +582,7 @@ func _build_create() -> void:
 func _build_world_history_picker(parent: Control, ru: bool) -> void:
 	var panel := _panel(parent)
 	panel.add_theme_constant_override("separation", 10)
-	panel.add_child(_label("NEXT ROUND    /    СИМУЛЯЦИЯ МИРА    /    03", 12, LIME))
+	panel.add_child(_label("FROM FACEIT TO LEGEND    /    СИМУЛЯЦИЯ МИРА    /    03", 12, LIME))
 	panel.add_child(_label("Сколько дней симулировать?" if ru else "How many days to simulate?", 26, TEXT, true))
 	panel.add_child(_label("1 день — быстрый старт. Выбери больше дней для глубокой истории мира." if ru else "1 day is the quick start. Choose more days for deeper world history.", 14, MUTED, true))
 	var group := ButtonGroup.new()

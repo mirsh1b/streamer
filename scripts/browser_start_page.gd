@@ -308,7 +308,7 @@ static func _hero(parent: Control, ru: bool, height: float) -> void:
 	copy.add_theme_constant_override("separation", 7)
 	row.add_child(copy)
 
-	_label(copy, "NEXT ROUND  /  FROM FACEIT TO LEGEND", 12, ACCENT, true)
+	_label(copy, "FROM FACEIT TO LEGEND", 12, ACCENT, true)
 	var headline := _label(copy,
 		"Твоя киберспортивная жизнь — здесь" if ru else "Your competitive world starts here",
 		34, INK, true, true)
