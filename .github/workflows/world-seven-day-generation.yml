@@ -59,7 +59,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          timeout 180s godot --headless --path . --import 2>&1 | tee test-output/import.log
+          timeout 180s godot --headless --path . --import > "test-output/import.log" 2>&1 || { code=$?; tail -n 40 "test-output/import.log"; exit "$code"; }
+          echo "Godot import completed; full output saved in artifact."
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/import.log; then
             exit 1
           fi
@@ -97,7 +98,10 @@ jobs:
           if [[ -f "$log" ]]; then
             progress=$(grep -E '^WORLD HISTORY DAY|^PASS:|SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "$log" | tail -n 16 || true)
           fi
-          last_day=$(printf '%s\n' "$progress" | sed -nE 's/^WORLD HISTORY DAY ([0-9]+)\/7.*/\1/p' | tail -n 1)
+          last_day=""
+          if [[ -f "$log" ]]; then
+            last_day=$(sed -nE 's/^WORLD HISTORY DAY ([0-9]+)\/7.*/\1/p' "$log" | tail -n 1)
+          fi
           jq -n --arg revision "$GITHUB_SHA" --arg run_id "$GITHUB_RUN_ID" --arg outcome "$SIMULATION_OUTCOME" --arg progress "$progress" --argjson completed_days "${last_day:-0}" '{revision:$revision,run_id:$run_id,outcome:$outcome,requested_days:7,completed_days:$completed_days,progress:$progress}' > test-output/result.json
           { printf '### Seven-day simulation\n\nRevision: `%s`\n\nOutcome: %s; completed days: %s/7\n\n' "$GITHUB_SHA" "$SIMULATION_OUTCOME" "${last_day:-0}"; printf '```text\n%s\n```\n' "$progress"; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

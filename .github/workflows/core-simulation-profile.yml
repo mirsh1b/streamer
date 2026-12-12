@@ -51,7 +51,8 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p test-output
-          godot --headless --path . --import 2>&1 | tee test-output/import.log
+          godot --headless --path . --import > "test-output/import.log" 2>&1 || { code=$?; tail -n 40 "test-output/import.log"; exit "$code"; }
+          echo "Godot import completed; full output saved in artifact."
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
       - name: Compare exact NPC outcomes and save recovery
         run: |
@@ -95,7 +96,8 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p test-output
-          godot --headless --path . --import 2>&1 | tee test-output/import.log
+          godot --headless --path . --import > "test-output/import.log" 2>&1 || { code=$?; tail -n 40 "test-output/import.log"; exit "$code"; }
+          echo "Godot import completed; full output saved in artifact."
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
       - name: Profile one real calendar, 25-minute budget
         shell: bash
