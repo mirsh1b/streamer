@@ -956,7 +956,7 @@ func build() -> void:
 	for build_label in [installed_label,available_label]:
 		build_label.clip_text=true
 		build_label.add_theme_constant_override("line_spacing",0)
-	check_button = button("Проверить обновления",Rect2(64,654,220,30),check_remote)
+	check_button = button("Проверить обновления",Rect2(64,654,220,30),check_remote.bind(true))
 	check_button.name = "CheckUpdates"
 	check_button.add_theme_font_size_override("font_size",14)
 	discard_patch = button("Выбрать новый патч",Rect2(293,654,220,30),discard_pending)
@@ -1136,7 +1136,7 @@ func show_tab(tab: int) -> void:
 			label("01 / СЕРВИС РЕЛИЗОВ",Rect2(24,18,1400,26),14,ORANGE,true,service_card)
 			label("GitHub Releases: " + ("доступен" if online else "не проверен / недоступен"),Rect2(24,54,1400,45),26,GREEN if online else WHITE,true,service_card)
 			label("Проверка опубликованных версий игры и контроль целостности файлов.",Rect2(24,110,1400,42),18,MUTED,false,service_card)
-			button("Проверить обновления",Rect2(24,169,340,52),func(): show_tab(0); check_remote(),true,service_card).name = "ServicesCheck"
+			button("Проверить обновления",Rect2(24,169,340,52),func(): show_tab(0); check_remote(true),true,service_card).name = "ServicesCheck"
 			var offline_card := panel(Rect2(35,362,1498,145),"15191e","343b45",overlay)
 			label("02 / ОФЛАЙН-КАРЬЕРА",Rect2(24,18,1400,26),14,ORANGE,true,offline_card)
 			label("Игра работает офлайн. Реальных серверов FACEIT лаунчер не использует.",Rect2(24,57,1400,52),21,WHITE,false,offline_card)
@@ -2617,7 +2617,7 @@ func download_self_asset(url: String, path: String, size: int, digest: String) -
 		return true
 	return false
 
-func check_remote() -> bool:
+func check_remote(force_channel: bool=false) -> bool:
 	if U.active_account.is_empty() or busy or _game_running(): return false
 	checking_remote = true
 	busy = true
@@ -2627,7 +2627,7 @@ func check_remote() -> bool:
 	var expected := ""
 	var result: Array
 	if _live_artem():
-		var approved: Dictionary=await account_release_info.refresh_approved()
+		var approved: Dictionary=await account_release_info.refresh_approved(force_channel)
 		expected=account_release_info.approved_commit
 		result=[HTTPRequest.RESULT_SUCCESS,200,PackedStringArray(),JSON.stringify(approved).to_utf8_buffer()] if U.valid(approved) else [HTTPRequest.RESULT_CANT_CONNECT,0,PackedStringArray(),PackedByteArray()]
 	elif U.active_account=="artem666":
@@ -2641,7 +2641,7 @@ func check_remote() -> bool:
 			result=[HTTPRequest.RESULT_CANT_CONNECT,0,PackedStringArray(),PackedByteArray()]
 	elif is_instance_valid(account_release_info) and account_release_info.live_enabled:
 		# The main page and account list consume the same MAIN lookup.
-		var latest: Dictionary=await account_release_info.refresh_main()
+		var latest: Dictionary=await account_release_info.refresh_main(force_channel)
 		result=[HTTPRequest.RESULT_SUCCESS,200,PackedStringArray(),JSON.stringify(latest).to_utf8_buffer()] if U.valid(latest) else [HTTPRequest.RESULT_CANT_CONNECT,0,PackedStringArray(),PackedByteArray()]
 	else:
 		result=await request_manifest(_release_base()+"latest/download/manifest.json","manifest.json")
@@ -2726,7 +2726,7 @@ func update_game() -> void:
 		return
 	if _live_artem():
 		# Refresh/coalesce a manual request too, not only the background tick.
-		if not artem_auto_running and not await check_remote(): return
+		if not artem_auto_running and not await check_remote(true): return
 		if not online or not U.valid(remote): return
 		if not pending_patch.is_empty() and pending_patch.get("commit")!=remote.get("commit"):
 			status.text="Назначение версии изменилось · ожидаю обновление указателя"

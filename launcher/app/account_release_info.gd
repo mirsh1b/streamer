@@ -3,6 +3,15 @@ const U = preload("res://updater.gd")
 const NativeHTTP = preload("res://native_http.gd")
 const LIVE_SECONDS := 5.0
 const MIN_REFRESH_MS := 4000
+const GRANT_API := "https://api.github.com/repos/mirsh1b/streamer/contents/launcher/channels/artem666.json"
+const GRANT_RAW_ALT := "https://raw.githubusercontent.com/mirsh1b/streamer/refs/heads/main/launcher/channels/artem666.json"
+const GRANT_STATE := "user://approved-grant-revision.json"
+# Unauthenticated GitHub API requests have a shared per-IP quota. The regular
+# five-second watcher uses raw URLs; API verification is bounded independently.
+const API_INTERVAL_MS := 120000
+const API_MANUAL_MIN_MS := 20000
+const API_FAILURE_MS := 300000
+const API_FRESH_MS := 150000
 signal approved_changed(manifest: Dictionary)
 signal approved_checked
 signal main_changed(manifest: Dictionary)
@@ -20,6 +29,14 @@ var polling := false
 var last_poll_ms := -100000
 var next_poll_ms := 0
 var failures := 0
+var grant_api_last_ms := -1000000
+var grant_api_retry_ms := 0
+var grant_api_checked_ms := -1000000
+var grant_api_pointer: Dictionary = {}
+var grant_revision := -1
+var grant_revision_commit := ""
+var grant_state_loaded := false
+var raw_alternate := false
 
 func start_live() -> void:
 	if live_enabled: return
@@ -75,6 +92,77 @@ func _publish(manifest: Dictionary) -> void:
 	approved_manifest=manifest.duplicate(true)
 	approved_changed.emit(snapshot())
 
+func _grant_sequence(pointer: Dictionary) -> int:
+	# Legacy files without a revision are accepted only before a versioned grant
+	# has been observed. Every future grant, even a downgrade, increments this.
+	var value: Variant=pointer.get("revision",0)
+	if not (value is int or value is float) or not is_finite(float(value)) or float(value)<0.0 or float(value)>9007199254740991.0 or floor(float(value))!=float(value): return -1
+	if not U.hex(str(pointer.get("commit","")),40): return -1
+	return int(value)
+
+func _load_grant_state() -> void:
+	if grant_state_loaded: return
+	grant_state_loaded=true
+	var saved:=U.read(GRANT_STATE)
+	grant_revision=_grant_sequence(saved)
+	if grant_revision>=0: grant_revision_commit=str(saved.get("commit",""))
+
+func _accept_grant(pointer: Dictionary) -> bool:
+	var revision:=_grant_sequence(pointer)
+	if revision<0 or revision<grant_revision: return false
+	var commit:=str(pointer["commit"])
+	if revision==grant_revision and not grant_revision_commit.is_empty() and commit!=grant_revision_commit:
+		# A legacy unversioned grant is supported until the first revisioned
+		# grant arrives. Versioned revisions must never be reused.
+		if revision>0: return false
+	if revision!=grant_revision or commit!=grant_revision_commit:
+		grant_revision=revision
+		grant_revision_commit=commit
+		if revision>0: U.atomic_write(GRANT_STATE,{"revision":revision,"commit":commit})
+	return true
+
+func _decode_api_grant(payload: Dictionary) -> Dictionary:
+	# GitHub's normal Contents response contains base64 file bytes; raw
+	# representations may instead return the grant directly.
+	if _grant_sequence(payload)>=0: return payload
+	if payload.get("encoding","")!="base64": return {}
+	var encoded:=str(payload.get("content","")).replace("\n","").replace("\r","")
+	if encoded.is_empty() or encoded.length()>16384: return {}
+	var parsed: Variant=JSON.parse_string(Marshalls.base64_to_utf8(encoded))
+	return parsed if parsed is Dictionary and _grant_sequence(parsed)>=0 else {}
+
+func _resolve_grant(force: bool) -> Dictionary:
+	_load_grant_state()
+	var now:=Time.get_ticks_msec()
+	var nonce:="?ftl_live=%d-%d"%[int(Time.get_unix_time_from_system()*1000.0),Time.get_ticks_usec()]
+	# Alternate branch URL spellings so a cached entry for one cannot pin all
+	# five-second checks to the same edge-cache key.
+	raw_alternate=not raw_alternate
+	var raw_url:=GRANT_RAW_ALT if raw_alternate else U.ARTEM_POINTER
+	var pointer: Dictionary=await _json(raw_url+nonce,8192)
+	if _grant_sequence(pointer)<0:
+		pointer=await _json((U.ARTEM_POINTER if raw_alternate else GRANT_RAW_ALT)+nonce,8192)
+	var elapsed:=now-grant_api_last_ms
+	var api_due:=elapsed>=API_INTERVAL_MS or (force and elapsed>=API_MANUAL_MIN_MS)
+	if now>=grant_api_retry_ms and api_due:
+		grant_api_last_ms=now
+		var api_payload: Dictionary=await _json(GRANT_API+"?ref=main&ftl_live="+nonce.trim_prefix("?ftl_live="),32768,"application/vnd.github+json")
+		var fresh:=_decode_api_grant(api_payload)
+		if _grant_sequence(fresh)>=0:
+			grant_api_pointer=fresh
+			grant_api_checked_ms=Time.get_ticks_msec()
+			grant_api_retry_ms=0
+		else:
+			# Includes 403/429 rate-limit responses; do not hammer the API.
+			grant_api_retry_ms=Time.get_ticks_msec()+API_FAILURE_MS
+	# Choose a newer revision over a stale response, even if the newer grant
+	# deliberately authorizes an older game SHA. API wins an unversioned tie.
+	if Time.get_ticks_msec()-grant_api_checked_ms<=API_FRESH_MS and _grant_sequence(grant_api_pointer)>=0:
+		if _grant_sequence(grant_api_pointer)>_grant_sequence(pointer) or (_grant_sequence(grant_api_pointer)==_grant_sequence(pointer) and _grant_sequence(pointer)==0):
+			pointer=grant_api_pointer.duplicate(true)
+	if not _accept_grant(pointer): return {}
+	return pointer
+
 func refresh_approved(force: bool=false) -> Dictionary:
 	if polling:
 		await approved_checked
@@ -83,11 +171,7 @@ func refresh_approved(force: bool=false) -> Dictionary:
 	if not force and (now-last_poll_ms<MIN_REFRESH_MS or now<next_poll_ms): return snapshot()
 	polling=true
 	last_poll_ms=now
-	# A unique query plus no-cache avoids a stale raw.githubusercontent CDN
-	# response when main's small channel pointer changes. Origin propagation
-	# and connectivity still determine delivery time.
-	var pointer_url:=U.ARTEM_POINTER+"?ftl_live=%d-%d"%[int(Time.get_unix_time_from_system()*1000.0),Time.get_ticks_usec()]
-	var pointer: Dictionary=await _json(pointer_url,8192)
+	var pointer: Dictionary=await _resolve_grant(force)
 	var expected:=str(pointer.get("commit",""))
 	var result: Dictionary={}
 	if U.hex(expected,40):
@@ -117,7 +201,7 @@ func refresh_approved(force: bool=false) -> Dictionary:
 
 # Read-only channel metadata. This service owns its HTTP requests and never
 # touches the game's updater, authentication or active account.
-func _json(url: String, limit: int) -> Dictionary:
+func _json(url: String, limit: int, accept: String="application/json") -> Dictionary:
 	var request := HTTPRequest.new()
 	request.use_threads=true
 	request.timeout=12.0
@@ -125,7 +209,7 @@ func _json(url: String, limit: int) -> Dictionary:
 	add_child(request)
 	var body:=PackedByteArray()
 	var code:=0
-	if request.request(url,PackedStringArray(["Accept: application/json","Cache-Control: no-cache","Pragma: no-cache"]))==OK:
+	if request.request(url,PackedStringArray(["Accept: "+accept,"User-Agent: FTL-Launcher/1.0","Cache-Control: no-cache, no-store, max-age=0","Pragma: no-cache"]))==OK:
 		var response: Array=await request.request_completed
 		code=int(response[1])
 		if int(response[0])==HTTPRequest.RESULT_SUCCESS and code==200:
