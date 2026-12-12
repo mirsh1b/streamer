@@ -214,6 +214,16 @@ func _check_academy() -> void:
 	assert(Academy.enroll(p,"POL","AWP",100,120))
 	assert(not Academy.enroll(p,"LBC","IGL",100,120))
 	assert(Academy.active(p,100).is_empty())
+	var club: Dictionary={"academy_v1":{"id":p["id"],"role":"AWP","start":101,"until":129},"cash":500}
+	var index: Dictionary={p["id"]:p}
+	assert(Academy.refresh_club(club,index,"POL",100))
+	var restored: Dictionary=JSON.parse_string(JSON.stringify(club))
+	assert(Academy.refresh_club(restored,index,"POL",101))
+	assert(restored["cash"]==500)
+	var stale: Dictionary=club.duplicate(true)
+	stale["academy_v1"]["start"]=99
+	assert(not Academy.refresh_club(stale,index,"POL",101))
+	assert(not p["academy_v1"].has("closed_day"))
 	assert(not Academy.active(p,101).is_empty())
 	Academy.record_session(p,101,"AWP",30)
 	Academy.record_session(p,101,"AWP",30)
@@ -221,7 +231,8 @@ func _check_academy() -> void:
 	assert(p["academy_v1"]["sessions"]==2 and p["academy_v1"]["focus_sessions"]==1 and p["academy_v1"]["minutes"]==60)
 	assert(p["role_skills"]==before and p["elo"]==1250)
 	assert(Academy.active(p,129).is_empty())
-	Academy.finish(p,"POL",129)
+	assert(not Academy.refresh_club(club,index,"POL",129))
+	assert(not club.has("academy_v1") and club["cash"]==500)
 	assert(not Academy.available(p,156))
 	assert(Academy.enroll(p,"LBC","IGL",157,120))
 	assert(p["academy_history_v1"].size()==1)

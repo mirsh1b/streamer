@@ -832,11 +832,23 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 
 # A club funds at most one youth course at a time. This does not sign a
 # player, reserve their time, block other offers or grant promotion.
+static func _academy_eligible(p: Dictionary,day: int) -> bool:
+	return Academy.available(p,day) and not _ac_excluded(p) and not Special.is_identity(str(p["id"])) and str(p.get("npc_category",""))!="ATHLETE" and LinkConnections.npc_pro_linkable(p) and not Injuries.blocked(p,day) and Academy.willing(p,day)
+
 static func _academy_review(c: Dictionary,s: Dictionary,index: Dictionary,day: int,tree: SceneTree=null) -> void:
 	if day<=int(s.get("academy_review_day",0)): return
+	# Recover a missing club pointer from its paid personal ledger; never
+	# debit the budget a second time on restore.
 	var eligible: Array=[]
 	for p in index.values():
-		if not Academy.available(p,day) or not Academy.willing(p,day) or _ac_excluded(p) or Special.is_identity(str(p["id"])) or not LinkConnections.npc_pro_linkable(p) or Injuries.blocked(p,day): continue
+		var course:=Academy.pending_or_active(p,day)
+		if not course.is_empty():
+			var tag:=str(course["club"])
+			var club: Dictionary=s["clubs"].get(tag,{})
+			if not club.is_empty() and not Academy.refresh_club(club,index,tag,day):
+				club["academy_v1"]={"id":str(p["id"]),"role":course["role"],"start":course["start"],"until":course["until"]}
+			continue
+		if not _academy_eligible(p,day): continue
 		eligible.append(p)
 	var options:=Academy.options(eligible,day)
 	var claimed: Dictionary={}
@@ -852,15 +864,9 @@ static func _academy_review(c: Dictionary,s: Dictionary,index: Dictionary,day: i
 			await tree.process_frame
 			started=Time.get_ticks_usec()
 		var b: Dictionary=s["clubs"][tag]
-		var current: Dictionary=b.get("academy_v1",{}) if b.get("academy_v1") is Dictionary else {}
-		if not current.is_empty():
-			var person: Dictionary=index.get(str(current.get("id","")),{})
-			var course: Dictionary=person.get("academy_v1",{})
-			if not person.is_empty() and str(course.get("club",""))==str(tag) and not course.has("closed_day") and not person.has("retired_day") and str(person.get("career_life",{}).get("club","")).is_empty() and day<int(course.get("until",day)):
-				claimed[str(person["id"])]=true
-				continue
-			if not person.is_empty(): Academy.finish(person,str(tag),day)
-			b.erase("academy_v1")
+		if Academy.refresh_club(b,index,str(tag),day):
+			claimed[str(b["academy_v1"]["id"])]=true
+			continue
 		var tier:=clampi(int(b.get("tier",0)),0,2)
 		var cost:=int(Academy.COST[tier])
 		if not affordable(c,str(tag),0,cost): continue
@@ -872,7 +878,7 @@ static func _academy_review(c: Dictionary,s: Dictionary,index: Dictionary,day: i
 				var id:=str(candidate["id"])
 				if claimed.has(id) or int(candidate["elo"])<int(Academy.ENTRY_ELO[tier]): continue
 				var p: Dictionary=index.get(id,{})
-				if p.is_empty() or not Academy.enroll(p,str(tag),role,day,cost): continue
+				if not _academy_eligible(p,day) or int(p.get("elo",0))<int(Academy.ENTRY_ELO[tier]) or not Academy.enroll(p,str(tag),role,day,cost): continue
 				_post_club(b,"operations",-cost,day)
 				b["academy_v1"]={"id":id,"role":role,"start":day+1,"until":day+1+Academy.DURATION}
 				claimed[id]=true
@@ -893,11 +899,7 @@ static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null
 				await tree.process_frame
 				slice_started = Time.get_ticks_usec()
 			var b: Dictionary = s["clubs"][tag]
-			var course: Dictionary=b.get("academy_v1",{}) if b.get("academy_v1") is Dictionary else {}
-			if not course.is_empty() and day>=int(course.get("until",day)):
-				var trainee: Dictionary=index.get(str(course.get("id","")),{})
-				if not trainee.is_empty(): Academy.finish(trainee,str(tag),day)
-				b.erase("academy_v1")
+			if b.has("academy_v1"): Academy.refresh_club(b,index,str(tag),day)
 			var tier := int(b["tier"])
 			var wages := 0
 			for d in b["roster"]:

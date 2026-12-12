@@ -10,16 +10,48 @@ const COOLDOWN:=28
 const COST:=[120,480,1600]
 const ENTRY_ELO:=[900,1200,1500]
 
-static func active(p: Dictionary,day: int) -> Dictionary:
+# Includes an already paid course that starts tomorrow. A pending course
+# occupies the same single slot as an active one.
+static func pending_or_active(p: Dictionary,day: int) -> Dictionary:
 	if p.is_empty() or p.has("retired_day") or bool(p.get("retired",false)): return {}
 	if not str(p.get("career_life",{}).get("club","")).is_empty(): return {}
 	var row: Variant=p.get("academy_v1")
 	if not row is Dictionary or row.has("closed_day"): return {}
-	if day<int(row.get("start",day+1)) or day>=int(row.get("until",day)): return {}
-	if not str(row.get("role","")) in Roles.ROLES: return {}
+	var start:=int(row.get("start",0))
+	if start<1 or int(row.get("until",0))!=start+DURATION: return {}
+	if day<start-1 or day>=int(row["until"]): return {}
+	if str(row.get("club","")).is_empty() or not str(row.get("role","")) in Roles.ROLES: return {}
 	return row
 
+static func active(p: Dictionary,day: int) -> Dictionary:
+	var row:=pending_or_active(p,day)
+	return row if not row.is_empty() and day>=int(row["start"]) else {}
+
+# The club's lightweight pointer must identify this exact paid course,
+# not a later enrollment of the same person or a different organization.
+static func matches(pointer: Dictionary,p: Dictionary,tag: String) -> bool:
+	var course: Variant=p.get("academy_v1")
+	return course is Dictionary and not pointer.is_empty() and not p.is_empty() and str(pointer.get("id",""))==str(p.get("id","")) and str(course.get("club",""))==tag and int(pointer.get("start",-1))==int(course.get("start",-2)) and int(pointer.get("until",-1))==int(course.get("until",-2)) and str(pointer.get("role",""))==str(course.get("role",""))
+
+# Drop stale club pointers without ending an unrelated course. Keep the
+# personal report intact and never charge again during reconciliation.
+static func refresh_club(b: Dictionary,index: Dictionary,tag: String,day: int) -> bool:
+	var pointer: Variant=b.get("academy_v1")
+	if not pointer is Dictionary or pointer.is_empty():
+		b.erase("academy_v1")
+		return false
+	var p: Dictionary=index.get(str(pointer.get("id","")),{})
+	if matches(pointer,p,tag):
+		if not pending_or_active(p,day).is_empty(): return true
+		var row: Dictionary=p["academy_v1"]
+		if day>=int(row.get("until",day)) or p.has("retired_day") or bool(p.get("retired",false)) or not str(p.get("career_life",{}).get("club","")).is_empty():
+			finish(p,tag,day)
+	b.erase("academy_v1")
+	return false
+
 static func available(p: Dictionary,day: int) -> bool:
+	var id:=str(p.get("id",""))
+	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or bool(p.get("is_alias",false)): return false
 	if not str(p.get("career_life",{}).get("club","")).is_empty(): return false
 	var age:=int(p.get("development",{}).get("age",0))
 	if age<16 or age>21 or int(p.get("career_life",{}).get("pro_maps",0))>0: return false
@@ -64,7 +96,7 @@ static func priorities(roster: Array,index: Dictionary,day: int) -> Array:
 # Called once by the market after the whole course is funded. The personal
 # ledger is the sole source of truth; old reports survive re-enrollment.
 static func enroll(p: Dictionary,tag: String,role: String,day: int,cost: int) -> bool:
-	if tag.is_empty() or not role in Roles.ROLES or not available(p,day): return false
+	if tag.is_empty() or cost<=0 or not role in Roles.ROLES or not available(p,day): return false
 	if p.get("academy_v1") is Dictionary:
 		finish(p,str(p["academy_v1"].get("club","")),day)
 		var history: Array=p.get("academy_history_v1",[]) if p.get("academy_history_v1") is Array else []
@@ -77,7 +109,7 @@ static func enroll(p: Dictionary,tag: String,role: String,day: int,cost: int) ->
 # At most one existing 30-minute session is recorded per day.
 static func record_session(p: Dictionary,day: int,role: String,minutes: int) -> void:
 	var row:=active(p,day)
-	if row.is_empty() or minutes!=30 or int(row.get("last_session",-1))>=day: return
+	if row.is_empty() or not role in Roles.ROLES or minutes!=30 or int(row.get("last_session",-1))>=day: return
 	row["sessions"]=int(row.get("sessions",0))+1
 	row["minutes"]=int(row.get("minutes",0))+minutes
 	if role==row["role"]: row["focus_sessions"]=int(row.get("focus_sessions",0))+1
@@ -92,4 +124,4 @@ static func finish(p: Dictionary,tag: String,day: int) -> void:
 	# not an invented rating for a date no longer in recent history.
 	row["elo_end"]=int(p.get("elo",0))
 	row["elo_observed_day"]=day
-	row["outcome"]="ENDED" if day>=until else ("RETIRED" if p.has("retired_day") else ("SIGNED" if not str(p.get("career_life",{}).get("club","")).is_empty() else "ENDED"))
+	row["outcome"]="ENDED" if day>=until else ("RETIRED" if p.has("retired_day") or bool(p.get("retired",false)) else ("SIGNED" if not str(p.get("career_life",{}).get("club","")).is_empty() else "ENDED"))

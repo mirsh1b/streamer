@@ -533,9 +533,13 @@ static func _scouting(ui,parent: Control,b: Dictionary,day: int) -> void:
 	course_panel.name="ClubAcademyPanel"
 	_text(course_panel,"АКАДЕМИЯ · ИНДИВИДУАЛЬНАЯ ПОДГОТОВКА",14,INK,true)
 	var trainee: Dictionary=index.get(str(academy.get("id","")),{})
-	var course:=Academy.active(trainee,day)
+	var course: Dictionary={}
+	var pending: Dictionary={}
+	if Academy.matches(academy,trainee,str(b.get("tag",""))):
+		pending=Academy.pending_or_active(trainee,day)
+		course=Academy.active(trainee,day)
 	if course.is_empty():
-		if not trainee.is_empty() and day<int(academy.get("start",0)):
+		if not pending.is_empty():
 			_text(course_panel,"Курс согласован. Начало: следующий игровой день.",12,BLUE,false,true)
 		else: _text(course_panel,"Нет действующего курса. Набор на еженедельном обзоре рынка.",12,MUTED,false,true)
 	else:
