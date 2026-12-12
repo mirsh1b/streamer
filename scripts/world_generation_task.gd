@@ -51,7 +51,8 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	fresh["_world_generation_active"]=true
 	world.ensure_world(fresh,report,false)
 	if stop_requested.is_valid() and bool(stop_requested.call()): return {}
-	if fresh.get("faceit_players",[]).size()!=int(world.POPULATION): return {}
+	var people: Variant=fresh.get("faceit_players",[])
+	if not people is Array or not world.roster_complete(people,fresh): return {}
 	var seed_ratings: Dictionary={}
 	for p in fresh["faceit_players"]+accounts.state(fresh)["npc"].values(): seed_ratings[str(p["id"])]=int(p["elo"])
 	var live=live_script.new()

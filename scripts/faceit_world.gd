@@ -75,7 +75,12 @@ static func roster_complete(players: Array, career: Dictionary = {}) -> bool:
 	var extras := players.filter(func(row): return row is Dictionary and bool(row.get("public_return_extra_v1",false)))
 	if players.size()!=POPULATION+extras.size(): return false
 	var ordered := _ordered_prefix(players,career)
-	return not ordered.is_empty() and ordered==players
+	if ordered.is_empty() or ordered!=players: return false
+	# Extra identities must form a contiguous tail; they cannot hide a
+	# missing base catalog slot. Successors retain the extra-slot marker.
+	for i in range(players.size()):
+		if bool(players[i].get("public_return_extra_v1",false))!=(i>=POPULATION): return false
+	return true
 
 static func _ordered_prefix(players: Array, career: Dictionary) -> Array:
 	if players.is_empty(): return []
