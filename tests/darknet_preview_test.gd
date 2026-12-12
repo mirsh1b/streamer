@@ -21,8 +21,8 @@ func _initialize() -> void:
 	assert(Data.metrics(offers[0]["history"])["adr"]=="90.0")
 	assert(Data.boost_quote(650,750)==5)
 	assert(Data.boost_quote(1500,1600)==10)
-	assert(Data.boost_quote(950,1050)==6
-	assert(Data.boost_quote(650,657)==0))
+	assert(Data.boost_quote(950,1050)==6)
+	assert(Data.boost_quote(650,657)==0)
 	var before := JSON.stringify(c)
 	assert(not Data.change_draft(c,"sale","main",1000,_reject))
 	assert(JSON.stringify(c)==before)

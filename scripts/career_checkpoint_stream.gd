@@ -67,7 +67,7 @@ func write_checkpoint(path: String, career: Dictionary, source_path: String = ""
 		_frame_index=0
 		# Only a recursively frozen archive explicitly identified by the main
 		# thread can skip serialization. Reference identity alone is not safe.
-		var reuse_frozen := key=="world_prehistory" and not frozen_archive.is_empty() and is_same(career[key],frozen_archive) and is_same(previous.get("frozen_archive"),frozen_archive) and old.get("prefix","")==prefix and not _previous.is_empty()
+		var reuse_frozen: bool = key=="world_prehistory" and not frozen_archive.is_empty() and is_same(career[key],frozen_archive) and is_same(previous.get("frozen_archive"),frozen_archive) and old.get("prefix","")==prefix and not _previous.is_empty()
 		if reuse_frozen:
 			for frame in _previous:
 				if not _reuse(frame):
