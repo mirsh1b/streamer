@@ -6,6 +6,7 @@ const Awards = preload("res://scripts/faceit_season_awards.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
+const Board = preload("res://mockups/faceit_season/season_board.gd")
 const GOLD := Color("#f5ce83")
 const SILVER := Color("#d5d5d5")
 const BRONZE := Color("#e9a47e")
@@ -89,145 +90,72 @@ static func build(ui) -> void:
 	if not choices.has(ui.faceit_award_season):
 		ui.faceit_award_season = current
 	var number: int = ui.faceit_award_season
-	ui._add_page_header("FACEIT / SEASON AWARDS", "FACEIT Season Top 20", "Final Elo before reset decides the ranking. At least 10 season matches are required. Separate from professional awards.")
+	ui._add_page_header("FACEIT / СЕЗОННЫЙ РЕЙТИНГ", "Топ-200 FACEIT", "Минимум 10 матчей сезона · награды за топ-20 · рейтинг по итоговому ELO")
 	var back: Button = ui._button("BACK TO FACEIT", Callable(ui, "_faceit_open_play"), false)
 	back.name = "FaceitSeasonBack"
 	back.disabled = ui.match_busy or ui.activity_busy
 	ui.page_container.add_child(back)
-	ui._section_bar("FACEIT_SEASON_VIEW",[["TOP","Топ-20","Top 20"],["MINE","Мой результат","My result"],["ARCHIVE","Архив","Archive"]],"TOP")
+	ui._section_bar("FACEIT_SEASON_VIEW",[["TOP","Топ-200","Топ-200"],["MINE","Мой результат","Мой результат"],["ARCHIVE","Архив","Архив"]],"TOP")
 	var top_page: VBoxContainer=ui._section_content("TOP")
 	var own_page: VBoxContainer=ui._section_content("MINE")
 	var archive_page: VBoxContainer=ui._section_content("ARCHIVE")
-	var split: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1080.0 else VBoxContainer.new()
-	split.add_theme_constant_override("separation",12)
-	top_page.add_child(split)
-	var overview: VBoxContainer = ui._card(split, "FACEIT SEASON", "", 0)
-	var overview_frame:=overview.get_parent().get_parent() as PanelContainer
-	if not split.vertical:
-		overview_frame.custom_minimum_size.x=240
-		overview_frame.size_flags_horizontal=Control.SIZE_FILL
-	var season_title: Label=ui._label("Сезон %d"%number,32,ui.TEXT,true)
-	overview.add_child(season_title)
-	var picker := OptionButton.new()
-	picker.name = "FaceitSeasonPicker"
+	var picker_row:=HBoxContainer.new()
+	top_page.add_child(picker_row)
+	picker_row.add_child(ui._label("СЕЗОН",12,ui.MUTED,true))
+	var picker:=OptionButton.new()
+	picker.name="FaceitSeasonPicker"
 	for option in choices:
-		picker.add_item("%s %d%s" % [ui._t("SEASON"), option, " · " + ui._t("LIVE RACE") if int(option) == current else ""])
+		picker.add_item("Сезон %d%s"%[int(option)," · текущий" if int(option)==current else " · итоги"])
 	picker.select(choices.find(number))
 	picker.item_selected.connect(func(index: int):
-		ui.faceit_award_season = int(choices[index])
+		ui.faceit_award_season=int(choices[index])
 		ui.set_meta("season_top_page",0)
 		ui._show_page("FACEIT_SEASON"))
-	overview.add_child(picker)
-	skin(ui,overview,GOLD)
-	var archive: Dictionary = s["archive"].get(str(number), {})
-	var rows: Array = []
-	var personal: Dictionary = {}
-	var active_key := "you:" + Accounts.active_id(c)
-	if number == current:
-		rows = Awards.standings(c)
+	picker_row.add_child(picker)
+	var archive: Dictionary=s["archive"].get(str(number),{})
+	var rows: Array=[]
+	var personal: Dictionary={}
+	var active_key: String="you:"+Accounts.active_id(c)
+	if number==current:
+		rows= Awards.standings(c)
 		for p in rows:
-			if p["id"] == active_key:
-				personal = p
+			if str(p["id"])==active_key:
+				personal=p
 				break
-		_line(ui,overview,"ТЕКУЩИЙ СЕЗОН",ui.ACCENT)
-		var remaining: int=Rules.season_days_left(c)
-		var days: Label=ui._label(str(remaining),42,ui.ACCENT,true)
-		overview.add_child(days)
-		_line(ui,overview,"Дней осталось",ui.MUTED)
-		var progress:=ProgressBar.new()
-		progress.max_value=Rules.SEASON_DAYS
-		progress.value=clampi(Rules.SEASON_DAYS-remaining,0,Rules.SEASON_DAYS)
-		progress.show_percentage=false
-		progress.custom_minimum_size.y=8
-		progress.add_theme_stylebox_override("background",ui._make_style(Color("#242932"),Color("#383d45"),4))
-		progress.add_theme_stylebox_override("fill",ui._make_style(Color("#f28a45"),Color("#f28a45"),4))
-		overview.add_child(progress)
-		if int(s["tracked_from"]) > (Rules.season_period(int(c["day"])) - 1) * Rules.SEASON_DAYS + 1:
-			_line(ui, overview, ui._t("Partial season: NPC activity tracked from this update; no historic medals."), ui.MUTED)
 	else:
-		rows = archive.get("top", [])
-		personal = archive.get("own", {}).get(active_key, {})
-		_line(ui, overview, "%s · %s %d" % [ui._t("FINAL RESULTS"), ui._t("DAY"), int(archive.get("end_day", 0))], ui.ACCENT)
-		if bool(archive.get("partial", false)):
-			_line(ui, overview, ui._t("Partial season: NPC activity tracked from this update; no historic medals."), ui.MUTED)
-	var top: VBoxContainer = ui._card(split, "FACEIT SEASON TOP 20", "", 0)
-	(top.get_parent().get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	skin(ui,top,Color("#848484"))
-	if rows.is_empty():
-		var empty:=VBoxContainer.new()
-		empty.custom_minimum_size.y=160
-		empty.alignment=BoxContainer.ALIGNMENT_CENTER
-		top.add_child(empty)
-		var mark: Label=ui._label("◇",38,GOLD,true)
-		mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		empty.add_child(mark)
-		var title: Label=ui._label("Пока нет участников",21,ui.TEXT,true)
-		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		empty.add_child(title)
-		var caption: Label=ui._label("Требуется не менее 10 матчей сезона.",13,ui.MUTED,false)
-		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		empty.add_child(caption)
-	else:
-		var leader: Dictionary = rows[0]
-		var caption := "%s · %s · %d ELO" % [ui._t("CURRENT LEADER" if number == current else "FACEIT SEASON WINNER"), leader["name"], leader["elo"]]
-		var leader_id := str(leader["id"])
-		if bool(leader.get("own",false)) and leader_id!=active_key:
-			_line(ui,top,caption,ui.ACCENT)
-		else:
-			top.add_child(ui._profile_button("you" if bool(leader.get("own",false)) else leader_id,caption,26,100,"FACEIT"))
-	var limit := mini(20,rows.size())
-	var page_size := mini(top_page_size(ui.get_viewport_rect().size.y),clampi(floori((ui.page_scroll.size.y-410.0)/44.0),3,12))
-	var pages := maxi(1,ceili(float(limit)/float(page_size)))
-	var page := clampi(int(ui.get_meta("season_top_page",0)),0,pages-1)
-	ui.set_meta("season_top_page",page)
-	if not rows.is_empty():
-		_top_pager(ui,top,page,pages,limit,page_size,true)
-		var columns:=HBoxContainer.new()
-		columns.add_theme_constant_override("separation",8)
-		top.add_child(columns)
-		value(ui,columns,"#",45,ui.MUTED,11)
-		var player_title: Label=ui._label("ИГРОК",11,ui.MUTED,true)
-		player_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		columns.add_child(player_title)
-		value(ui,columns,"РОЛЬ",70,ui.MUTED,11)
-		value(ui,columns,"УРОВЕНЬ / ELO",128,ui.MUTED,11)
-		value(ui,columns,"ПРИРОСТ",60,ui.MUTED,11)
-		value(ui,columns,"ИГРЫ",44,ui.MUTED,11)
-	for index in range(page*page_size,mini(limit,(page+1)*page_size)):
-		var p: Dictionary = rows[index]
-		var frame:=PanelContainer.new()
-		var medal:=tint(int(p["rank"]))
-		var highlighted: bool=str(p["id"])==active_key
-		frame.add_theme_stylebox_override("panel",ui._make_style(Color("#282828").lerp(medal,0.12) if int(p["rank"])<=3 else Color("#232323"),ui.ACCENT if highlighted else medal.darkened(0.65),5))
-		top.add_child(frame)
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation",8)
-		frame.add_child(line)
-		value(ui,line,"#%02d"%int(p["rank"]),45,medal,15)
-		var id := str(p["id"])
-		var nickname := str(p["name"])
-		if bool(p["own"]) and id != active_key:
-			var own_label: Label = ui._label(nickname + " · " + ui._t("YOUR ACCOUNT"), 13, ui.TEXT, true)
-			own_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			own_label.clip_text = true
-			line.add_child(own_label)
-		else:
-			var button: Button = ui._profile_button("you" if bool(p["own"]) else id, nickname, 25, 115)
-			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-			button.add_theme_stylebox_override("hover",ui._make_style(Color("#424242"),medal,4))
-			line.add_child(button)
-		var preferred := RoleDisplay.preferred(p)
-		if number==current:
-			preferred=RoleDisplay.preferred(c if bool(p["own"]) else RoleWorld.profile(c,id))
-		value(ui,line,preferred,70,RoleDisplay.ink(preferred),11)
-		line.add_child(Badge.make(int(p["elo"]),ui.ui_language=="ru",32,int(p["rank"])))
-		value(ui,line,"%d ELO"%int(p["elo"]),88,ui.ACCENT,15)
-		value(ui,line,"%+d"%int(p["gain"]),60,Color("#79cf98") if int(p["gain"])>=0 else Color("#eb7878"))
-		value(ui,line,str(p["played"]),44,ui.MUTED)
-	if pages>1: _top_pager(ui,top,page,pages,limit,page_size,false)
+		rows=archive.get("top200",archive.get("top",[]))
+		personal=archive.get("own",{}).get(active_key,{})
+	var display: Array=[]
+	for source in rows.slice(0,200):
+		var p: Dictionary=source.duplicate()
+		p["active"]=str(p["id"])==active_key
+		var role:=RoleDisplay.preferred(p)
+		if role=="—" and number==current:
+			if not bool(p["own"]): role=RoleDisplay.preferred(RoleWorld.profile(c,str(p["id"])))
+			elif p["active"]: role=RoleDisplay.preferred(c)
+		p["role"]=str({"AWP":"СНАЙПЕР","ENTRY":"ЭНТРИ","RIFLER":"РИФЛЕР","SUPPORT":"САППОРТ","IGL":"КАПИТАН"}.get(role,"—"))
+		p["role_color"]=RoleDisplay.ink(role)
+		display.append(p)
+	var status: String="* — статистика по доступным матчам сезона; — нет данных."
+	if number!=current and not archive.has("top200"): status+=" Старый архив: сохранены только первые 20 мест."
+	if (number!=current and bool(archive.get("partial",false))) or (number==current and int(s["tracked_from"])>(Rules.season_period(int(c["day"]))-1)*Rules.SEASON_DAYS+1): status+=" Сезон отслеживался не полностью."
+	var board:=Board.new()
+	board.name="FaceitSeasonBoard"
+	board.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	board.custom_minimum_size.y=maxf(500.0,ui.page_scroll.size.y-145.0)
+	top_page.add_child(board)
+	var profile_factory:=func(p: Dictionary) -> Button:
+		var id:=str(p["id"])
+		var title:=str(p["name"])
+		if bool(p["own"]) and id!=active_key:
+			var own_button:=Button.new()
+			own_button.text=title+" · ваш аккаунт"
+			own_button.disabled=true
+			return own_button
+		return ui._profile_button("you" if bool(p["own"]) else id,title,30,145,"FACEIT")
+	var badge_factory:=func(elo: int) -> TextureRect:
+		return Badge.make(elo,true,31)
+	board.configure(display,{"embedded":true,"number":number,"live":number==current,"days_left":Rules.season_days_left(c) if number==current else 0,"days_total":Rules.SEASON_DAYS,"eligible":rows.size() if number==current else int(archive.get("eligible",rows.size())),"personal":personal,"status":status,"viewport_height":ui.get_viewport_rect().size.y,"profile_factory":profile_factory,"badge_factory":badge_factory})
 	var mine: VBoxContainer = ui._card(own_page, "YOUR SEASON RESULT", Accounts.nickname(c), 0)
 	skin(ui,mine,Color("#f28a45"))
 	if personal.is_empty():
