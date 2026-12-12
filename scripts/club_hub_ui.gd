@@ -125,6 +125,7 @@ static func roster_tile(ui,parent: Control,p: Dictionary,tag: String,compact: bo
 	var stats:=D.row(tile,true,4)
 	stat(stats,"ELO",str(int(p.get("elo",0))),ICE,true)
 	stat(stats,"OVR","%.1f"%Attributes.overall(Attributes.ensure(p.duplicate(true))),AMBER,true)
+	HLTVScene.player_metrics(ui,tile,str(p["id"]))
 
 static func overview_life(ui,parent: Control,tag: String,signed: bool,compact: bool) -> void:
 	var wide:=D.width(ui)>=790.0
@@ -208,6 +209,7 @@ static func build(ui) -> void:
 	if wanted.is_empty():
 		HLTVScene.ranking_page(ui,ui.page_container,rankings)
 		return
+	HLTVScene.masthead(ui,ui.page_container,"CLUBS")
 	var selected: Dictionary = rankings[0]
 	var tags: Array[String] = []
 	var toolbar: BoxContainer=D.row(ui.page_container,true,5)
@@ -311,6 +313,7 @@ static func build(ui) -> void:
 				grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 				roster.add_child(grid)
 				for p in starters: roster_tile(ui,grid,p,tag,compact or D.width(ui)<1040.0)
+			HLTVScene.result_preview(ui,ui.page_container,tag)
 			overview_life(ui,ui.page_container,tag,signed,compact)
 		1:
 			var card := D.accent_card(ui,ui.page_container,"Контракты и состав","",accent)
@@ -378,6 +381,8 @@ static func member(ui,parent: Control,p: Dictionary,deal: Dictionary,starter: bo
 	var details := D.column(row)
 	line(ui,details,"%s · %s"%["Основа" if starter else "Резерв",ui._t(str(deal.get("role",p.get("preferred_role",""))))],D.CYAN if starter else D.VIOLET)
 	line(ui,details,"%d ELO · %.1f OVR · $%d / %s · %s %d"%[int(p.get("elo",0)),Attributes.overall(Attributes.ensure(p.duplicate(true))),int(deal.get("daily",0))*7,"нед.","до дня",int(deal.get("end",0))],D.WHITE)
+
+	HLTVScene.player_metrics(ui,details,str(p["id"]))
 
 static func _open_cup_result(ui,event: Dictionary) -> void:
 	var mvp: Dictionary=event.get("mvp",{})

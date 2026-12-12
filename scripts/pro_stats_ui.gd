@@ -5,6 +5,7 @@ const RoleDisplay = preload("res://scripts/role_choice.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 
 const Stats = preload("res://scripts/pro_stats.gd")
+const HLTVDirectory = preload("res://scripts/hltv_scene_ui.gd")
 const PersonDossier = preload("res://scripts/identity_pro_dossier.gd")
 const ClubReport = preload("res://scripts/identity_club_report.gd")
 const Visuals = preload("res://scripts/identity_career_visuals.gd")
@@ -141,6 +142,7 @@ static func _hero(ui,parent: Control) -> void:
 	actions.add_child(scene_button)
 
 static func build(ui) -> void:
+	HLTVDirectory.masthead(ui,ui.page_container,"PRO_STATS")
 	var root := panel(ui,ui.page_container)
 	root.name = "ProStatisticsPortal"
 	_hero(ui,root)
@@ -150,6 +152,8 @@ static func build(ui) -> void:
 		var saved: Variant=ui.get_meta("hltv_statistics_view_state",{})
 		if saved is Dictionary: opts.merge(saved,true)
 	ui.set_meta("hltv_statistics_view_state",opts)
+	var pending_player := str(ui.get_meta("hltv_pending_player",""))
+	if ui.has_meta("hltv_pending_player"): ui.remove_meta("hltv_pending_player")
 	var pending_match := int(ui.get_meta("hltv_pending_match",-1))
 	if ui.has_meta("hltv_pending_match"):
 		ui.remove_meta("hltv_pending_match")
@@ -224,7 +228,9 @@ static func build(ui) -> void:
 	var find_button := _action(ui,"НАЙТИ",func(): _search(search.text,ui,body,opts))
 	find_button.custom_minimum_size.x=72
 	filters.add_child(find_button)
-	if pending_match>0:
+	if not pending_player.is_empty():
+		_enter(ui,body,opts,"player",{"player":pending_player})
+	elif pending_match>0:
 		_enter(ui,body,opts,"match",{"match":pending_match})
 	else:
 		_render(ui,body,opts)
@@ -445,9 +451,9 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(heading)
 	title.add_child(_action(ui,"Обычная" if bool(opts["expanded"]) else "Подробная",_toggle_columns.bind(ui,body,opts)))
-	var specs: Array = [["Карты","maps",56],["Раунды","rounds",68],["K-D Diff","diff",72],["K/D","kd",55],["Rating","rating",64]]
+	var specs: Array = [["Карты","maps",48],["K/D","kd",48],["ADR","adr",48],["AVG","avg_kills",48],["RTG","rating",56]]
 	if bool(opts["expanded"]):
-		specs = [["Карты","maps",56],["K/D","kd",55],["ADR","adr",55],["KAST","kast",60],["HS%","hs_pct",55],["Rating","rating",64]]
+		specs = [["Карты","maps",48],["K/D","kd",48],["ADR","adr",48],["AVG","avg_kills",48],["KAST","kast",52],["HS%","hs_pct",48],["RTG","rating",56]]
 	var header := _line(ui,table)
 	var name: Label = ui._label("Игрок",13,BLUE,true)
 	name.custom_minimum_size.x = 180
@@ -486,7 +492,7 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 		for spec in specs:
 			var key := str(spec[1])
 			var value := float(p[key])
-			var label := str(int(value)) if key in ["maps","rounds"] else ("%+d" % int(value) if key=="diff" else ("%.1f%%" % value if key in ["kast","hs_pct"] else ("%.0f" % value if key=="adr" else "%.2f" % value)))
+			var label := str(int(value)) if key in ["maps","rounds"] else ("%+d" % int(value) if key=="diff" else ("%.1f%%" % value if key in ["kast","hs_pct"] else ("%.1f" % value if key in ["adr","avg_kills"] else "%.2f" % value)))
 			var tint := WHITE
 			if key == "rating":
 				tint = GREEN if value>=1.15 else (RED if value<0.90 else WHITE)
@@ -734,6 +740,11 @@ static func _roster_view(ui,body: VBoxContainer,opts: Dictionary) -> void:
 	for p in roster:
 		if query.is_empty() or str(p["name"]).to_lower().contains(query) or str(p["team"]).to_lower().contains(query) or ClubNames.club_display_name(str(p["team"])).to_lower().contains(query):
 			visible_rows.append(p)
+	var header := _line(ui,box)
+	var label: Label=ui._label("Игрок / команда / роль",13,BLUE,true)
+	label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	header.add_child(label)
+	for key in ["K/D","ADR","AVG","RTG"]: _cell(ui,header,key,58,BLUE)
 	var offset := int(opts["page"])*PAGE_SIZE
 	for i in range(offset,mini(offset+PAGE_SIZE,visible_rows.size())):
 		var p: Dictionary = visible_rows[i]
@@ -745,6 +756,9 @@ static func _roster_view(ui,body: VBoxContainer,opts: Dictionary) -> void:
 		link.custom_minimum_size.x=80
 		row.add_child(link)
 		_cell(ui,row,str(p["role"]),100)
+		var summary: Dictionary=HLTVDirectory.player_index(ui).get(str(p["id"]),{})
+		for key in ["kd","adr","avg_kills","rating"]:
+			_cell(ui,row,HLTVDirectory.metric(summary,key),58)
 	if visible_rows.is_empty(): box.add_child(ui._label("Нет игроков по запросу.",13,MUTED,false))
 	_pager(ui,body,opts,visible_rows.size())
 
@@ -803,6 +817,9 @@ static func _club_overview(ui,body: VBoxContainer,opts: Dictionary,box: VBoxCont
 			Visuals.label(card,str(member["role"]),13,BLUE)
 			Visuals.label(card,"%.2f RTG"%float(member["rating"]) if member.has("rating") else "— RTG",20,GREEN if float(member.get("rating",0))>=1.15 else WHITE)
 			Visuals.label(card,"%d карт за клуб"%member["maps"],12,MUTED)
+			var summary: Dictionary=HLTVDirectory.player_index(ui).get(id,{})
+			Visuals.label(card,"K/D %s · ADR %s"%[HLTVDirectory.metric(summary,"kd"),HLTVDirectory.metric(summary,"adr")],12,WHITE)
+			Visuals.label(card,"AVG %s · RTG %s"%[HLTVDirectory.metric(summary,"avg_kills"),HLTVDirectory.metric(summary,"rating")],12,WHITE)
 	Visuals.label(box,"ПОСЛЕДНИЕ РЕЗУЛЬТАТЫ · 5 КАРТ",14,BLUE)
 	if report["recent"].is_empty():
 		Visuals.label(box,"Сохранённых официальных результатов пока нет.",13,MUTED)
@@ -834,10 +851,18 @@ static func _group_view(ui,body: VBoxContainer,opts: Dictionary,_maps: Array) ->
 		box=panel(ui,body,"ИСТОРИЧЕСКАЯ СТАТИСТИКА ИГРОКОВ")
 	var ranking := Stats.rankings(group_maps,1,"","rating",name if key=="team" else "")
 	box.add_child(ui._label("%d карт · %d игроков" % [group_maps.size(),ranking.size()],14,MUTED,false))
+	var columns := _line(ui,box)
+	var name_label: Label=ui._label("Игрок",13,BLUE,true)
+	name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	columns.add_child(name_label)
+	for spec in [["K/D",58],["ADR",58],["AVG",58],["RTG",65],["Карты",60]]: _cell(ui,columns,str(spec[0]),int(spec[1]),BLUE)
 	for i in range(mini(12,ranking.size())):
 		var p: Dictionary = ranking[i]
 		var row := _line(ui,box,i%2==0)
 		_name(ui,row,str(p["id"]),str(p["name"]),_player.bind(ui,body,opts,str(p["id"])))
+		_cell(ui,row,"%.2f" % float(p["kd"]),58)
+		_cell(ui,row,"%.1f" % float(p["adr"]),58)
+		_cell(ui,row,"%.1f" % float(p["avg_kills"]),58)
 		_cell(ui,row,"%.2f" % float(p["rating"]),65,GREEN if float(p["rating"])>=1.15 else WHITE)
 		_cell(ui,row,str(p["maps"]),60)
 	if not group_maps.is_empty(): _results(ui,body,opts,group_maps)
@@ -933,7 +958,7 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 		teams.add_child(team_link)
 	var performance := panel(ui,box,"СТАТИСТИКА МАТЧЕЙ")
 	var metrics := Visuals.flow(performance)
-	for spec in [["Карты",str(p["maps"])],["Победы, %","%.1f%%"%(100.0*float(p["wins"])/maxf(1.0,float(p["maps"])))],["Rating","%.2f"%float(p["rating"])],["K/D","%.2f"%float(p["kd"])],["ADR","%.1f"%float(p["adr"])],["KAST","%.1f%%"%float(p["kast"])],["KPR","%.2f"%float(p["kpr"])],["DPR","%.2f"%float(p["dpr"])],["HS%","%.1f%%"%float(p["hs_pct"])]]:
+	for spec in [["Карты",str(p["maps"])],["Победы, %","%.1f%%"%(100.0*float(p["wins"])/maxf(1.0,float(p["maps"])))],["Rating","%.2f"%float(p["rating"])],["K/D","%.2f"%float(p["kd"])],["ADR","%.1f"%float(p["adr"])],["AVG kills","%.1f"%float(p["avg_kills"])],["KAST","%.1f%%"%float(p["kast"])],["KPR","%.2f"%float(p["kpr"])],["DPR","%.2f"%float(p["dpr"])],["HS%","%.1f%%"%float(p["hs_pct"])]]:
 		Visuals.tile(metrics,str(spec[0]),str(spec[1]),BLUE if str(spec[0])=="Rating" else WHITE,104.0)
 	if not identity.is_empty() and not bool(identity.get("is_alias",false)) and not id.begins_with("npc_alt_"):
 		ProfileLayout.biography_content(ui,panel(ui,body),identity)

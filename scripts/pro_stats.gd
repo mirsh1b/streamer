@@ -146,6 +146,7 @@ static func rankings(maps: Array,minimum: int = 1,query: String = "",sort_key: S
 	for t in totals.values():
 		if int(t["maps"]) < minimum or (not query.is_empty() and not str(t["name"]).to_lower().contains(query.to_lower())):
 			continue
+		t["avg_kills"] = float(t["kills"])/maxf(1.0,float(t["maps"]))
 		t["rating"] = float(t["rating_sum"])/maxf(1.0,float(t["maps"]))
 		t["kd"] = float(t["kills"])/maxf(1.0,float(t["deaths"]))
 		t["diff"] = int(t["kills"])-int(t["deaths"])
