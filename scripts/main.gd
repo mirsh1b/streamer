@@ -23,6 +23,9 @@ var mail_filter := "ALL"
 var mail_selected := 0
 var mail_page := 0
 var mail_notice := ""
+var mail_query := ""
+var mail_sort := 0
+var mail_category := 0
 const PartySessions = preload("res://scripts/party_sessions.gd")
 const NPCActivity = preload("res://scripts/npc_activity.gd")
 const SharedQueue = preload("res://scripts/shared_faceit_queue.gd")
@@ -7648,6 +7651,9 @@ func _build_dynamic_career(parent: Control, goal_parent: Control, transfer_paren
 
 
 func _cyber_band() -> int:
+	if active_page=="INBOX" and is_instance_valid(page_scroll):
+		var mail_width := page_scroll.size.x
+		return 20000+(2 if mail_width>=1400.0 else (1 if mail_width>=1080.0 else 0))*100+floori(page_scroll.size.y/64.0)
 	if active_page=="FACEIT_MONTHLY":
 		var monthly_layout: Script=load("res://scripts/faceit_monthly_layout.gd")
 		return 10000+int(monthly_layout.band(monthly_layout.content_width(self)))

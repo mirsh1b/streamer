@@ -187,6 +187,57 @@ static func folder_matches(m: Dictionary,folder: String) -> bool:
 	if folder=="NETWORK": return is_connection(m)
 	return true
 
+const CATEGORY_FILTERS := [["","Все типы"],["contract","Контракты"],["network","Связи"],["reward","Награды"],["finance","Финансы"],["medical","Здоровье"],["security","Безопасность"],["career","Карьера"],["message","Сообщения"]]
+const SORT_LABELS := ["Сначала новые","Сначала старые","Непрочитанные первыми","Требуют ответа"]
+
+static func category_name(category: String) -> String:
+	for entry in CATEGORY_FILTERS:
+		if entry[0]==category: return str(entry[1])
+	return "Сообщения"
+
+static func preview(ui,m: Dictionary) -> String:
+	var raw := str(m.get("detail","")).strip_edges()
+	if not raw.is_empty():
+		return Strings.event_text(raw,ui.ui_language).replace("\n"," ").replace("\r"," ").strip_edges()
+	return category_name(letter_category(m))
+
+static func filtered(ui,messages: Array) -> Array:
+	var result: Array=[]
+	var query: String=ui.mail_query.strip_edges().to_lower()
+	var category_index := clampi(int(ui.mail_category),0,CATEGORY_FILTERS.size()-1)
+	var category := str(CATEGORY_FILTERS[category_index][0])
+	var sort_mode: int=ui.mail_sort
+	var priority := {}
+	for m in messages:
+		if not m is Dictionary or not folder_matches(m,ui.mail_filter): continue
+		var kind := letter_category(m)
+		if not category.is_empty() and kind!=category: continue
+		if not query.is_empty():
+			var haystack := " ".join(PackedStringArray([sender(ui,m),subject(ui,m),preview(ui,m),category_name(kind),str(m.get("tag","")),str(m.get("sender","")),str(m.get("detail",""))])).to_lower()
+			var matches := true
+			for word in query.split(" ",false):
+				if not haystack.contains(word):
+					matches=false
+					break
+			if not matches: continue
+		if sort_mode==3: priority[int(m["id"])]=not Mail.opportunity(ui.career,m).is_empty()
+		result.append(m)
+	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if sort_mode==2 and bool(a.get("read",false))!=bool(b.get("read",false)):
+			return not bool(a.get("read",false))
+		if sort_mode==3:
+			var aa := bool(priority.get(int(a["id"]),false))
+			var bb := bool(priority.get(int(b["id"]),false))
+			if aa!=bb: return aa
+			if aa and int(a.get("expires",0))!=int(b.get("expires",0)):
+				return int(a.get("expires",0))<int(b.get("expires",0))
+		var ad := int(a.get("day",0))
+		var bd := int(b.get("day",0))
+		if ad!=bd: return ad<bd if sort_mode==1 else ad>bd
+		return int(a["id"])<int(b["id"]) if sort_mode==1 else int(a["id"])>int(b["id"])
+	)
+	return result
+
 static func build(ui,parent: Control) -> void:
 	Mail.sync(ui.career)
 	var box: VBoxContainer=ui._card(parent,"","",0)
@@ -307,11 +358,6 @@ static func build(ui,parent: Control) -> void:
 		var note := ink_label(ui,"Письма появляются по реальным событиям карьеры.",12,SECONDARY)
 		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		folders.add_child(note)
-	var visible: Array=[]
-	for m in messages:
-		if m is Dictionary and folder_matches(m,ui.mail_filter): visible.append(m)
-	var pages := maxi(1,ceili(float(visible.size())/12.0))
-	ui.mail_page=clampi(ui.mail_page,0,pages-1)
 	var folder_tint := BLUE
 	for spec in FOLDERS:
 		if spec[0]==ui.mail_filter: folder_tint=letter_tint(str(spec[2]))
@@ -332,54 +378,71 @@ static func build(ui,parent: Control) -> void:
 	var folder_title := ink_label(ui,folder_name,20,folder_tint,true)
 	folder_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	list_head.add_child(folder_title)
-	list_head.add_child(ink_label(ui,str(visible.size()),15,folder_tint,true))
+	var count_label := ink_label(ui,"",15,folder_tint,true)
+	count_label.name="MailResultCount"
+	list_head.add_child(count_label)
 	list.add_child(HSeparator.new())
-	var rows := VBoxContainer.new()
-	rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	rows.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override("separation",6)
-	if not visible.is_empty():
-		var scroller := ScrollContainer.new()
-		scroller.name="MailListScroll"
-		scroller.size_flags_vertical=Control.SIZE_EXPAND_FILL
-		scroller.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-		list.add_child(scroller)
-		scroller.add_child(rows)
-	else:
-		list.add_child(rows)
-	for m in visible.slice(ui.mail_page*12,(ui.mail_page+1)*12):
-		letter_row(ui,rows,m,selected,busy)
-	if visible.is_empty():
-		var empty := VBoxContainer.new()
-		empty.name="MailEmptyState"
-		empty.size_flags_vertical=Control.SIZE_EXPAND_FILL
-		empty.alignment=BoxContainer.ALIGNMENT_CENTER
-		empty.add_theme_constant_override("separation",9)
-		rows.add_child(empty)
-		var glyph := icon_view(letter_icon("archive" if ui.mail_filter=="ARCHIVE" else "message"),Vector2(52,52))
-		glyph.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-		empty.add_child(glyph)
-		var heading := ink_label(ui,"Папка пуста",18,INK,true)
-		heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		empty.add_child(heading)
-		var hints := {"UNREAD":"Нет непрочитанных сообщений.","OFFERS":"Предложения клубов появятся здесь.","NETWORK":"Знакомства и приглашения в миксы появятся здесь.","ARCHIVE":"Архивированные письма можно найти здесь."}
-		var note := ink_label(ui,str(hints.get(ui.mail_filter,"Новые письма будут появляться по ходу карьеры.")),14,SECONDARY)
-		note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		empty.add_child(note)
-	if pages>1:
-		var pager := HBoxContainer.new()
-		pager.alignment=BoxContainer.ALIGNMENT_CENTER
-		list.add_child(pager)
-		var prev := button(ui,pager,"‹","MailPrev",Callable(ui,"_mail_page").bind(-1))
-		action_style(prev)
-		prev.disabled=ui.mail_page<=0
-		UISizes.set_button_hint(prev,"Первая страница","Предыдущая страница")
-		pager.add_child(ink_label(ui,"%d / %d"%[ui.mail_page+1,pages],13,SECONDARY))
-		var next := button(ui,pager,"›","MailNext",Callable(ui,"_mail_page").bind(1))
-		action_style(next)
-		next.disabled=ui.mail_page+1>=pages
-		UISizes.set_button_hint(next,"Последняя страница","Следующая страница")
+	var search_row := HBoxContainer.new()
+	search_row.add_theme_constant_override("separation",6)
+	list.add_child(search_row)
+	var search := LineEdit.new()
+	search.name="MailSearch"
+	search.placeholder_text="Поиск по теме или отправителю"
+	search.text=ui.mail_query
+	search.max_length=120
+	search.clear_button_enabled=true
+	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	search.custom_minimum_size=Vector2(0,36)
+	search.add_theme_stylebox_override("normal",pane_style(Color("#0e1928"),Color("#3a506b"),7))
+	search.add_theme_stylebox_override("focus",pane_style(Color("#142337"),folder_tint,7))
+	search.add_theme_color_override("font_color",INK)
+	search.add_theme_color_override("font_placeholder_color",SECONDARY)
+	search_row.add_child(search)
+	var filters := HFlowContainer.new()
+	filters.add_theme_constant_override("h_separation",6)
+	filters.add_theme_constant_override("v_separation",5)
+	list.add_child(filters)
+	var category_select := OptionButton.new()
+	category_select.name="MailCategory"
+	category_select.fit_to_longest_item=false
+	category_select.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	category_select.custom_minimum_size.x=125
+	for entry in CATEGORY_FILTERS: category_select.add_item(str(entry[1]))
+	category_select.select(clampi(int(ui.mail_category),0,CATEGORY_FILTERS.size()-1))
+	action_style(category_select,false,folder_tint)
+	filters.add_child(category_select)
+	var sort_select := OptionButton.new()
+	sort_select.name="MailSort"
+	sort_select.fit_to_longest_item=false
+	sort_select.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	sort_select.custom_minimum_size.x=135
+	for label in SORT_LABELS: sort_select.add_item(label)
+	sort_select.select(clampi(int(ui.mail_sort),0,SORT_LABELS.size()-1))
+	action_style(sort_select,false,folder_tint)
+	filters.add_child(sort_select)
+	var results := VBoxContainer.new()
+	results.name="MailResults"
+	results.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	results.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	results.add_theme_constant_override("separation",6)
+	list.add_child(results)
+	render_results(ui,results,count_label,messages,selected,busy,folder_tint)
+	search.text_changed.connect(func(value: String):
+		ui.mail_query=value
+		ui.mail_page=0
+		render_results(ui,results,count_label,messages,selected,busy,folder_tint)
+	)
+	category_select.item_selected.connect(func(index: int):
+		ui.mail_category=index
+		ui.mail_page=0
+		render_results(ui,results,count_label,messages,selected,busy,folder_tint)
+	)
+	sort_select.item_selected.connect(func(index: int):
+		ui.mail_sort=index
+		ui.mail_page=0
+		render_results(ui,results,count_label,messages,selected,busy,folder_tint)
+	)
+
 	if wide:
 		var reader_frame := PanelContainer.new()
 		reader_frame.name="MailReadingPane"
@@ -413,6 +476,62 @@ static func build(ui,parent: Control) -> void:
 		else:
 			letter_view(ui,reader,selected)
 
+static func render_results(ui,results: VBoxContainer,count_label: Label,messages: Array,selected: Dictionary,busy: bool,folder_tint: Color) -> void:
+	for child in results.get_children():
+		results.remove_child(child)
+		child.queue_free()
+	var visible := filtered(ui,messages)
+	count_label.text=str(visible.size())
+	var pages := maxi(1,ceili(float(visible.size())/12.0))
+	ui.mail_page=clampi(ui.mail_page,0,pages-1)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	rows.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation",6)
+	if not visible.is_empty():
+		var scroller := ScrollContainer.new()
+		scroller.name="MailListScroll"
+		scroller.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		scroller.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		results.add_child(scroller)
+		scroller.add_child(rows)
+	else:
+		results.add_child(rows)
+	for m in visible.slice(ui.mail_page*12,(ui.mail_page+1)*12):
+		letter_row(ui,rows,m,selected,busy)
+	if visible.is_empty():
+		var empty := VBoxContainer.new()
+		empty.name="MailEmptyState"
+		empty.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		empty.alignment=BoxContainer.ALIGNMENT_CENTER
+		empty.add_theme_constant_override("separation",9)
+		rows.add_child(empty)
+		var glyph := icon_view(letter_icon("archive" if ui.mail_filter=="ARCHIVE" else "message"),Vector2(52,52))
+		glyph.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		empty.add_child(glyph)
+		var searching: bool=not ui.mail_query.strip_edges().is_empty() or ui.mail_category!=0
+		var heading := ink_label(ui,"Ничего не найдено" if searching else "Папка пуста",18,INK,true)
+		heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_child(heading)
+		var hints := {"UNREAD":"Нет непрочитанных сообщений.","OFFERS":"Предложения клубов появятся здесь.","NETWORK":"Знакомства и приглашения в миксы появятся здесь.","ARCHIVE":"Архивированные письма можно найти здесь."}
+		var note := ink_label(ui,"Измени запрос или выбери другой тип письма." if searching else str(hints.get(ui.mail_filter,"Новые письма будут появляться по ходу карьеры.")),14,SECONDARY)
+		note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		empty.add_child(note)
+	if pages>1:
+		var pager := HBoxContainer.new()
+		pager.alignment=BoxContainer.ALIGNMENT_CENTER
+		results.add_child(pager)
+		var prev := button(ui,pager,"‹","MailPrev",Callable(ui,"_mail_page").bind(-1))
+		action_style(prev,false,folder_tint)
+		prev.disabled=ui.mail_page<=0
+		UISizes.set_button_hint(prev,"Первая страница","Предыдущая страница")
+		pager.add_child(ink_label(ui,"%d–%d / %d"%[ui.mail_page*12+1,mini((ui.mail_page+1)*12,visible.size()),visible.size()],13,SECONDARY))
+		var next := button(ui,pager,"›","MailNext",Callable(ui,"_mail_page").bind(1))
+		action_style(next,false,folder_tint)
+		next.disabled=ui.mail_page+1>=pages
+		UISizes.set_button_hint(next,"Последняя страница","Следующая страница")
+
 static func letter_row(ui,rows: Control,m: Dictionary,selected: Dictionary,busy: bool) -> void:
 	var fresh := not bool(m.get("read",false))
 	var category := letter_category(m)
@@ -420,7 +539,7 @@ static func letter_row(ui,rows: Control,m: Dictionary,selected: Dictionary,busy:
 	var chosen := not selected.is_empty() and int(m["id"])==int(selected["id"])
 	var open := button(ui,rows,"","MailOpen_"+str(m["id"]),Callable(ui,"_mail_open").bind(int(m["id"])))
 	open.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	open.custom_minimum_size.y=78
+	open.custom_minimum_size.y=94
 	open.clip_contents=true
 	var normal := letter_style(tint,fresh)
 	normal.bg_color=Color("#161f2b").lerp(tint,0.30 if chosen else (0.16 if fresh else 0.075))
@@ -462,6 +581,11 @@ static func letter_row(ui,rows: Control,m: Dictionary,selected: Dictionary,busy:
 	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.autowrap_mode=TextServer.AUTOWRAP_OFF
 	words.add_child(title)
+	var snippet := ink_label(ui,preview(ui,m),12,SECONDARY)
+	snippet.clip_text=true
+	snippet.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	snippet.autowrap_mode=TextServer.AUTOWRAP_OFF
+	words.add_child(snippet)
 	var date_col := VBoxContainer.new()
 	date_col.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	date_col.alignment=BoxContainer.ALIGNMENT_CENTER
