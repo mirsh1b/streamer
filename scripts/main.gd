@@ -1323,7 +1323,9 @@ func _faceit_jump_to(anchor: String) -> void:
 
 
 func _refresh_topbar() -> void:
-	_refresh_clock()
+	# _show_page has already built the FACEIT strip from the committed world.
+	# Repeating its complete population scan here blocks the same UI frame.
+	_refresh_clock(false)
 	career_status_label.text = "%s\n%s" % [str(career.get("player_name", "ROOKIE")), InterfaceUI.career_status(ContractData.status(career),ui_language)]
 	career_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 

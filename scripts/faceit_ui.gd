@@ -72,13 +72,21 @@ static func update_online_label(ui, label: Label, supplied: Dictionary={}) -> vo
 		var cache:=_online_cache(ui)
 		# A cooperative clock step may have yielded during a world mutation.
 		# Reuse its last committed presentation until the step publishes.
-		if bool(ui.get_meta("faceit_online_sampling",false)) or bool(ui.clock_step_active) or bool(ui.live_page_refreshing):
+		if bool(ui.get_meta("faceit_online_sampling",false)) or bool(ui.clock_step_active):
 			population=cache.get("population",{})
 			if population.is_empty(): return
+		elif bool(ui.live_page_refreshing) and not cache.is_empty():
+			population=cache["population"]
 		else:
 			# Explicit page navigation may follow arbitrary same-minute activity,
 			# moderation or account changes. Reconcile rather than guess.
 			population=_remember_online(ui,Rules.online_projection(ui.career))
+	var current_elo:=int(ui.career.get("elo",650))
+	# A repeated queue notification with identical data should not traverse
+	# the full level-tile tree and update theme resources again.
+	if label.get_meta("faceit_rendered_population",{})==population and int(label.get_meta("faceit_rendered_elo",-1))==current_elo: return
+	label.set_meta("faceit_rendered_population",population)
+	label.set_meta("faceit_rendered_elo",current_elo)
 	var online_caption := str(population["online"])
 	if label.text!=online_caption: label.text=online_caption
 	var frame: Node = label
@@ -255,7 +263,7 @@ static func _queue_activity(ui,card: Control) -> void:
 		badge.custom_minimum_size=Vector2(39,39) if spacious else Vector2(24,24)
 		badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		row.add_child(badge)
-		var count: Label=ui._label("0",19 if spacious else 14,WHITE,true)
+		var count: Label=ui._label("—",19 if spacious else 14,WHITE,true)
 		count.name="Count"
 		count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		count.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -276,7 +284,9 @@ static func refresh_online(ui,cooperative: bool=false,queue_event: bool=false) -
 	if not is_instance_valid(ui.page_container): return
 	var label := ui.page_container.find_child("FaceitOnlineCount",true,false) as Label
 	if not is_instance_valid(label) or label.is_queued_for_deletion(): return
-	if bool(ui.get_meta("faceit_online_sampling",false)): return
+	if bool(ui.get_meta("faceit_online_sampling",false)):
+		if queue_event: ui.set_meta("faceit_online_pending_event",true)
+		return
 	if not cooperative:
 		var cache:=_online_cache(ui)
 		var population: Dictionary={}
@@ -297,7 +307,11 @@ static func refresh_online(ui,cooperative: bool=false,queue_event: bool=false) -
 	var projection: Dictionary=await Rules.online_projection_cooperative(source,ui.get_tree())
 	if not is_instance_valid(ui): return
 	ui.remove_meta("faceit_online_sampling")
+	var pending_event:=bool(ui.get_meta("faceit_online_pending_event",false))
+	if ui.has_meta("faceit_online_pending_event"): ui.remove_meta("faceit_online_pending_event")
 	if not is_same(source,ui.career) or account!=Accounts.active_id(ui.career): return
+	# A queue mutation arriving while the read yielded must not be dropped.
+	if pending_event: projection=Rules.online_projection_events(source,projection)
 	var population:=_remember_online(ui,projection)
 	if ui.active_page!="FACEIT" or not is_instance_valid(ui.page_container): return
 	label=ui.page_container.find_child("FaceitOnlineCount",true,false) as Label

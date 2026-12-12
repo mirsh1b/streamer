@@ -2045,7 +2045,9 @@ static func _projection_context(career: Dictionary) -> Dictionary:
 	# Queue entries are mutable; only membership matters for this projection.
 	s["queue"]=s["queue"].duplicate()
 	s["members"]={}
-	s["roster_size"]=career.get("faceit_players",[]).size()
+	var roster: Array=career.get("faceit_players",[])
+	s["roster_size"]=roster.size()
+	s["roster"]=roster
 	return s
 
 static func online_projection(career: Dictionary) -> Dictionary:
@@ -2084,7 +2086,7 @@ static func _projection_contribution(s: Dictionary,row: Vector2i,delta: int) -> 
 # normal scanner and subtract their previous contribution before adding the new.
 static func online_projection_events(career: Dictionary,previous: Dictionary) -> Dictionary:
 	var s:=_projection_context(career)
-	if previous.is_empty() or int(previous.get("day",-1))!=int(s["day"]) or int(previous.get("minute",-1))!=int(s["minute"]) or int(previous.get("roster_size",-1))!=int(s["roster_size"]):
+	if previous.is_empty() or int(previous.get("day",-1))!=int(s["day"]) or int(previous.get("minute",-1))!=int(s["minute"]) or int(previous.get("roster_size",-1))!=int(s["roster_size"]) or not is_same(previous.get("roster"),s["roster"]):
 		return online_projection(career)
 	var changed: Dictionary={}
 	for field in ["queue","party","reserved","live"]:
@@ -2099,8 +2101,12 @@ static func online_projection_events(career: Dictionary,previous: Dictionary) ->
 		for id in s["reserved"]: changed[id]=true
 	# Keep the NPC-only counters; _online_finish adds the signed-in human
 	# and copies the level arrays so repeated reads cannot accumulate the player.
-	for field in ["available","in_match","accepting","searching","queue_elo_bands","queue_levels","members"]:
+	for field in ["available","in_match","accepting","searching"]:
 		s[field]=previous[field]
+	# Copy-on-write: no mutation of a previously published projection. A no-op
+	# event can share the previous containers because subsequent writes detach.
+	for field in ["queue_elo_bands","queue_levels","members"]:
+		s[field]=previous[field] if changed.is_empty() else previous[field].duplicate()
 	var members: Dictionary=s["members"]
 	for raw in changed:
 		var id:=str(raw)
