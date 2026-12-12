@@ -129,6 +129,8 @@ var bench_active := false
 var bench_cancel := false
 var bench_pid := -1
 var bench_stage := ""
+var bench_phase := ""
+var bench_started_ms := 0
 var bench_report: Dictionary = {}
 var bench_cpu: Dictionary = {}
 var bench_cuda: Dictionary = {}
@@ -1262,6 +1264,51 @@ func _lab_button(b: Button, fill: String, edge: String) -> void:
 	b.add_theme_color_override("font_disabled_color",Color("a3b1c8"))
 	b.add_theme_font_size_override("font_size",15)
 
+# Container-owned sizes: theme minimums and DPI can never move a control over
+# its neighbour. Only the scroll viewport is explicitly sized.
+func _lab_surface(parent: Control, fill: String, edge: String, spacing: int = 8) -> VBoxContainer:
+	var surface := PanelContainer.new()
+	surface.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin := style(Color(fill),Color(edge),10)
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+		skin.set_content_margin(side,12.0)
+	surface.add_theme_stylebox_override("panel",skin)
+	parent.add_child(surface)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation",spacing)
+	surface.add_child(body)
+	return body
+
+func _lab_text(parent: Control, value: String, px: int, tint: Color, bold: bool=false) -> Label:
+	var item := label(value,Rect2(),px,tint,bold,parent)
+	item.clip_text=false
+	item.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	item.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	return item
+
+func _lab_action(parent: Control, value: String, action: Callable, fill: String, edge: String, minimum: int=36) -> Button:
+	var item := button(value,Rect2(),action,false,parent)
+	_lab_button(item,fill,edge)
+	item.custom_minimum_size.y=minimum
+	item.clip_text=true
+	item.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	return item
+
+func _lab_meter(parent: Control, node_name: String, tint: String, minimum: int) -> ProgressBar:
+	var meter := ProgressBar.new()
+	meter.name=node_name
+	meter.show_percentage=false
+	meter.custom_minimum_size.y=minimum
+	meter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	meter.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for key in ["background","fill"]:
+		var color := Color("1d3049") if key=="background" else Color(tint)
+		var skin := style(color,color,4)
+		for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: skin.set_content_margin(side,0.0)
+		meter.add_theme_stylebox_override(key,skin)
+	parent.add_child(meter)
+	return meter
+
 func show_cuda_mode() -> void:
 	if busy or _game_running(): return
 	_start_gpu_probe()
@@ -1278,94 +1325,90 @@ func show_cuda_mode() -> void:
 	dialog.theme=dialog_theme()
 	var shell := style(Color("0b1321"),Color("e27b45"),14)
 	shell.set_border_width_all(2)
-	shell.content_margin_left=18
-	shell.content_margin_right=18
-	shell.content_margin_top=16
-	shell.content_margin_bottom=16
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: shell.set_content_margin(side,14.0)
 	dialog.add_theme_stylebox_override("panel",shell)
 	dialog.get_ok_button().hide()
-	var content := Control.new()
-	content.custom_minimum_size=Vector2(790,553)
-	dialog.add_child(content)
-	var head := panel(Rect2(0,0,790,78),"14233b","355071",content)
-	var stripe := panel(Rect2(0,0,5,78),"ef884a","ef884a",head)
-	stripe.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	label("FTL  /  PERFORMANCE LAB",Rect2(17,7,650,24),14,Color("f6ac75"),true,head)
-	label("Выбери свой вычислительный режим",Rect2(17,30,706,37),25,Color("e8f4ff"),true,head)
-	var close := button("×",Rect2(741,13,35,35),func(): bench_cancel=true; dialog.queue_free(),false,head)
-	_lab_button(close,"20344b","49647f")
+	var view_size := get_viewport_rect().size
+	var screen_size := Vector2(DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen()).size)
+	var width := clampf(minf(view_size.x,screen_size.x)-72.0,320.0,820.0)
+	var height := clampf(minf(view_size.y,screen_size.y)-100.0,260.0,680.0)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size=Vector2(width,height)
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	dialog.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",10)
+	scroll.add_child(content)
+
+	var head := _lab_surface(content,"14233b","355071",4)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation",10)
+	head.add_child(header)
+	_lab_text(header,"FTL  /  PERFORMANCE LAB",14,Color("f6ac75"),true)
+	var close := _lab_action(header,"×",func(): bench_cancel=true; dialog.queue_free(),"20344b","49647f",32)
+	close.size_flags_horizontal=Control.SIZE_SHRINK_END
+	close.custom_minimum_size.x=38
 	close.tooltip_text="Закрыть · активный тест будет отменён"
-	var hardware := label("Видеокарта: "+str(_gpu_state()["name"]),Rect2(4,82,782,25),15,WHITE,true,content)
+	_lab_text(head,"Выбери вычислительный режим",24,WHITE,true)
+	var hardware := _lab_text(head,"Видеокарта: "+str(_gpu_state()["name"]),14,WHITE,true)
 	hardware.name="DetectedGPU"
-	hardware.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	hardware.mouse_filter=Control.MOUSE_FILTER_PASS
+	var cards: BoxContainer = HBoxContainer.new() if width>=690.0 else VBoxContainer.new()
+	cards.add_theme_constant_override("separation",10)
+	content.add_child(cards)
 	var cpu_chosen := compute_mode=="cpu"
 	var cuda_available := _cuda_selectable()
-	var cpu_card := panel(Rect2(0,113,389,151),"10263b","62b5f6" if cpu_chosen else "294e70",content)
-	var gpu_card := panel(Rect2(401,113,389,151),"172b22","94df66" if not cpu_chosen else "426848",content)
-	label("01 / STABLE",Rect2(14,6,355,21),12,Color("79c9ff"),true,cpu_card)
-	label("CPU · Стабильный",Rect2(14,28,355,31),22,WHITE,true,cpu_card)
-	label("Симуляция на процессоре · AMD / Intel / NVIDIA",Rect2(14,64,361,23),13,Color("b8d7f0"),false,cpu_card)
-	label("Прежние правила · рекомендуемый по умолчанию",Rect2(14,88,361,22),13,Color("83b4df"),false,cpu_card)
-	var cpu_action := button("●  Выбран" if cpu_chosen else "Выбрать CPU",Rect2(14,114,361,29),func(): dialog.queue_free(); select_cpu_mode(),false,cpu_card)
+	var cpu_card := _lab_surface(cards,"10263b","62b5f6" if cpu_chosen else "294e70",6)
+	var gpu_card := _lab_surface(cards,"172b22","94df66" if not cpu_chosen else "426848",6)
+	_lab_text(cpu_card,"01 / STABLE",12,Color("79c9ff"),true)
+	_lab_text(cpu_card,"CPU · Стабильный",21,WHITE,true)
+	_lab_text(cpu_card,"Расчёты на процессоре · AMD / Intel",14,Color("b8d7f0"))
+	_lab_text(cpu_card,"Рекомендуемый режим по умолчанию",13,Color("83b4df"))
+	var cpu_action := _lab_action(cpu_card,"●  Выбран" if cpu_chosen else "Выбрать CPU",func(): dialog.queue_free(); select_cpu_mode(),"1c4568","4f9bd9")
 	cpu_action.name="ChooseComputeCPU"
 	cpu_action.disabled=cpu_chosen
-	_lab_button(cpu_action,"1c4568","4f9bd9")
-	label("02 / BETA",Rect2(14,6,355,21),12,Color("b7ed83"),true,gpu_card)
-	label("CUDA · Гибрид CPU/GPU",Rect2(14,28,355,31),21,WHITE,true,gpu_card)
-	label("Подходящие пакеты FACEIT / DM — на GPU",Rect2(14,64,361,23),13,Color("c4e7b5"),false,gpu_card)
-	var gpu_badge := label("",Rect2(14,88,361,22),14,GREEN,true,gpu_card)
+	_lab_text(gpu_card,"02 / BETA",12,Color("b7ed83"),true)
+	_lab_text(gpu_card,"CUDA · CPU/GPU",21,WHITE,true)
+	_lab_text(gpu_card,"Подходящие пакеты FACEIT / DM — на GPU",14,Color("c4e7b5"))
+	var gpu_badge := _lab_text(gpu_card,"",13,GREEN,true)
 	gpu_badge.name="GPUCompatibility"
-	var gpu_action := button("●  Выбран" if not cpu_chosen else ("Выбрать CUDA" if cuda_available else "CUDA недоступна"),Rect2(14,114,361,29),func(): dialog.queue_free(); enable_cuda_mode(),false,gpu_card)
+	var gpu_action := _lab_action(gpu_card,"●  Выбран" if not cpu_chosen else ("Выбрать CUDA" if cuda_available else "CUDA недоступна"),func(): dialog.queue_free(); enable_cuda_mode(),"345326","8cca60")
 	gpu_action.name="ChooseComputeCUDA"
 	gpu_action.disabled=not cpu_chosen or not cuda_available
-	_lab_button(gpu_action,"345326","8cca60")
-	var lab := panel(Rect2(0,274,790,205),"111e32","39577a",content)
-	label("03 / BENCHMARK",Rect2(15,8,355,21),12,Color("ffb77d"),true,lab)
-	label("Сравнение вычислений",Rect2(15,30,500,29),23,WHITE,true,lab)
-	var run := button("▶  БЕНЧМАРК · ~1 МИН",Rect2(516,13,259,43),_start_benchmark,true,lab)
+
+	var lab := _lab_surface(content,"111e32","39577a",8)
+	_lab_text(lab,"03 / BENCHMARK",12,Color("ffb77d"),true)
+	_lab_text(lab,"Сравнение вычислений",23,WHITE,true)
+	var run := _lab_action(lab,"▶  ЗАПУСТИТЬ БЕНЧМАРК",_start_benchmark,"9e461e","ff9d59",40)
 	run.name="RunComputeBenchmark"
-	_lab_button(run,"9e461e","ff9d59")
-	var bar := ProgressBar.new()
-	bar.name="BenchmarkProgress"
-	bar.position=Vector2(15,66)
-	bar.size=Vector2(760,7)
-	bar.show_percentage=false
-	bar.add_theme_stylebox_override("background",style(Color("1d3049"),Color("304a68"),5))
-	bar.add_theme_stylebox_override("fill",style(Color("f3a15f"),Color("ffc590"),5))
-	lab.add_child(bar)
-	var stage := label("",Rect2(15,78,760,24),14,Color("bbd5ed"),true,lab)
+	_lab_meter(lab,"BenchmarkProgress","f3a15f",9)
+	var stage := _lab_text(lab,"",14,Color("bbd5ed"),true)
 	stage.name="BenchmarkStage"
-	var cpu_line := label("",Rect2(15,104,760,24),14,Color("87caff"),true,lab)
+	var cpu_line := _lab_text(lab,"",14,Color("87caff"),true)
 	cpu_line.name="BenchmarkCPU"
-	var gpu_line := label("",Rect2(15,129,760,24),14,Color("b7ed83"),true,lab)
+	_lab_meter(lab,"BenchmarkCPUBar","65b9f4",6)
+	var gpu_line := _lab_text(lab,"",14,Color("b7ed83"),true)
 	gpu_line.name="BenchmarkCUDA"
-	for track in [["BenchmarkCPUBar",126,"65b9f4"],["BenchmarkCUDABar",151,"a9df75"]]:
-		var meter := ProgressBar.new()
-		meter.name=str(track[0])
-		meter.position=Vector2(15,int(track[1]))
-		meter.size=Vector2(760,4)
-		meter.show_percentage=false
-		meter.add_theme_stylebox_override("background",style(Color("1d3049"),Color("1d3049"),3))
-		meter.add_theme_stylebox_override("fill",style(Color(str(track[2])),Color(str(track[2])),3))
-		lab.add_child(meter)
-	var advice := label("",Rect2(15,155,760,24),15,Color("ffd098"),true,lab)
+	_lab_meter(lab,"BenchmarkCUDABar","a9df75",6)
+	var advice := _lab_text(lab,"",14,Color("ffd098"),true)
 	advice.name="BenchmarkAdvice"
-	label("Реальные ядра · одинаковые seed · p95 пакета · карьера не загружается",Rect2(15,179,760,20),12,Color("8da9c9"),false,lab)
-	var available := label(_compute_availability(),Rect2(4,484,782,22),14,_gpu_color(),true,content)
+	_lab_text(lab,"Одинаковые входные данные · реальные ядра · задержка p95 · без загрузки карьеры",12,Color("8da9c9"))
+	var logs := _lab_action(lab,"Открыть папку отчётов",func(): open_folder(ProjectSettings.globalize_path("user://benchmarks")),"1c3046","426383",32)
+	logs.name="BenchmarkLogs"
+
+	var footer := _lab_surface(content,"101a2a","29415a",5)
+	var available := _lab_text(footer,_compute_availability(),14,_gpu_color(),true)
 	available.name="ComputePackageStatus"
-	var requirements := label("* "+_compute_requirements(),Rect2(4,506,782,20),12,Color("a3b8d0"),false,content)
-	requirements.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	requirements.mouse_filter=Control.MOUSE_FILTER_PASS
+	var requirements := _lab_text(footer,_compute_requirements(),12,Color("a3b8d0"))
 	requirements.tooltip_text=requirements.text
-	var retry:=button("↻ Проверить GPU",Rect2(4,529,206,23),func(): gpu_probe_finished=-1; _start_gpu_probe(),false,content)
+	var retry:=_lab_action(footer,"↻ Проверить GPU",func(): gpu_probe_finished=-1; _start_gpu_probe(),"1c3046","426383",32)
 	retry.name="RetryGPUProbe"
-	_lab_button(retry,"1c3046","426383")
-	label("Toolkit не нужен · fallback CPU · копия карьеры перед включением CUDA",Rect2(220,529,560,23),12,Color("a3b8d0"),false,content)
+	_lab_text(footer,"Toolkit не нужен · fallback CPU · копия карьеры перед включением CUDA",12,Color("a3b8d0"))
 	dialog.confirmed.connect(func(): bench_cancel=true; dialog.queue_free())
 	dialog.canceled.connect(func(): bench_cancel=true; dialog.queue_free())
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(842,598))
+	dialog.popup_centered(Vector2i(int(width+32),int(height+38)))
 	_refresh_gpu_dialog()
 	_bench_render()
 
@@ -1445,10 +1488,19 @@ func _bench_render() -> void:
 	var advice:=dialog.find_child("BenchmarkAdvice",true,false) as Label
 	if not is_instance_valid(run): return
 	run.disabled=not bench_active and (not _bench_capable() or busy or _game_running() or checking_remote)
-	run.text="■ ОСТАНОВИТЬ ТЕСТ" if bench_active else "▶  БЕНЧМАРК · ~1 МИН"
+	run.text=("ОТМЕНА…" if bench_cancel else "■ ОСТАНОВИТЬ ТЕСТ") if bench_active else "▶  ЗАПУСТИТЬ БЕНЧМАРК"
+	if bench_active and bench_cancel: run.disabled=true
 	run.tooltip_text="CPU + CUDA: по 28 с нагрузки + запуск и проверка файлов" if _bench_capable() else "Обнови игру до версии с Performance Lab"
 	bar.value=bench_progress*100.0
-	stage.text=("CPU" if bench_stage=="cpu" else "CUDA")+" · "+("FACEIT" if bench_report.get("phase")=="faceit" else "DM" if bench_report.get("phase")=="dm" else "подготовка")+" · %d%% · %d задач"%[int(bench_progress*100.0),int(bench_report.get("jobs",0))] if bench_active else ("Тест готов к запуску · ~56 секунд нагрузки" if _bench_capable() else "Для бенчмарка нужна новая установленная сборка")
+	if bench_active:
+		var elapsed := maxi(0,(Time.get_ticks_msec()-bench_started_ms)/1000)
+		var mode_text := "CPU" if bench_stage=="cpu" else "CUDA"
+		var phase_text: String = {"faceit":"FACEIT","dm":"DM"}.get(str(bench_report.get("phase","")),"")
+		var activity_text: String = {"startup":"запуск ядра","reference":"подготовка эталона","warmup":"прогрев","sample":"измерение"}.get(str(bench_report.get("step","")),bench_phase)
+		stage.text=("%s · %s %s · %d с · %d задач" % [mode_text,phase_text,activity_text,elapsed,int(bench_report.get("jobs",0))]).strip_edges()
+		if bench_report.has("progress"): stage.text+=" · %d%%"%int(float(bench_report["progress"])*100.0)
+	else:
+		stage.text=bench_message if not bench_message.is_empty() else ("Тест готов · 28 с нагрузки на режим" if _bench_capable() else "Для бенчмарка нужна новая установленная сборка")
 	if not bench_active and bench_progress>=1.0: stage.text="Результат · %d CPU-потоков · производительность ядер, не FPS"%int(bench_cpu.get("workers",0))
 	if _bench_report_valid(bench_cpu): stage.tooltip_text=str(bench_cpu.get("cpu",""))+" · SHA "+bench_commit.left(12)
 	stage.mouse_filter=Control.MOUSE_FILTER_PASS
@@ -1472,6 +1524,7 @@ func _bench_render() -> void:
 	if is_instance_valid(cpu_bar): cpu_bar.value=100.0*cpu_score/max_score
 	if is_instance_valid(cuda_bar): cuda_bar.value=100.0*cuda_score/max_score
 	advice.text=_bench_advice()
+	advice.visible=not advice.text.is_empty() and (bench_active or advice.text!=stage.text)
 	advice.tooltip_text=advice.text
 	advice.mouse_filter=Control.MOUSE_FILTER_PASS
 	var cpu_action:=dialog.find_child("ChooseComputeCPU",true,false) as Button
@@ -1479,35 +1532,74 @@ func _bench_render() -> void:
 	if is_instance_valid(cpu_action): cpu_action.disabled=bench_active or compute_mode=="cpu"
 	if is_instance_valid(gpu_action) and bench_active: gpu_action.disabled=true
 
+func _bench_latest_report(path: String,mode: String) -> Dictionary:
+	var latest := {}
+	for candidate in [path,path+".next.json"]:
+		var data := U.read(candidate)
+		if int(data.get("protocol",0))!=1 or data.get("mode")!=mode: continue
+		if latest.is_empty() or int(data.get("sequence",0))>int(latest.get("sequence",0)):
+			latest=data
+	return latest
+
+func _bench_error(message: String, log_path: String) -> Dictionary:
+	var detail := ""
+	var file := FileAccess.open(log_path,FileAccess.READ)
+	if file!=null:
+		file.seek(maxi(0,file.get_length()-8192))
+		var tail := file.get_as_text()
+		file.close()
+		for line in tail.split("\n"):
+			var clean := line.strip_edges()
+			if clean.begins_with("SCRIPT ERROR") or clean.begins_with("ERROR:") or clean.contains("Parse Error"):
+				detail=clean.left(220)
+	if not detail.is_empty(): message+=" · "+detail
+	return {"state":"error","error":message,"log":log_path}
+
 func _bench_run_mode(mode: String,path: String,base: float,span: float) -> Dictionary:
 	bench_stage=mode
+	bench_phase="запуск игрового процесса"
 	bench_report={}
+	bench_started_ms=Time.get_ticks_msec()
+	_bench_render()
 	var report:=bench_base+"-"+mode+".json"
 	var log_path:=bench_base+"-"+mode+".log"
+	# The executable is the exact verified standalone build. No new game,
+	# no world generation; the explicit scene and user arguments isolate it.
 	var args:=PackedStringArray(["--headless","--max-fps","60","--log-file",log_path,"--scene","res://scenes/compute_benchmark.tscn","--","--ftl-benchmark",mode,report])
 	bench_pid=OS.create_process(path,args)
-	if bench_pid<=0: return {"state":"error","error":"Не удалось создать процесс"}
+	if bench_pid<=0: return _bench_error("Не удалось создать процесс",log_path)
 	var started:=Time.get_ticks_msec()
+	var last_seen:=started
+	var signature := ""
+	var terminal_since := -1
 	while true:
-		if bench_cancel or Time.get_ticks_msec()-started>60000:
-			if OS.is_process_running(bench_pid): OS.kill(bench_pid)
-			bench_pid=-1
-			return {"state":"cancelled" if bench_cancel else "error","error":"Отмена" if bench_cancel else "Превышено время ожидания"}
-		var running:=OS.is_process_running(bench_pid)
-		var data:=U.read(report)
-		if int(data.get("protocol",0))==1 and data.get("mode")==mode:
+		var now:=Time.get_ticks_msec()
+		var data:=_bench_latest_report(report,mode)
+		if not data.is_empty():
+			var next_signature := JSON.stringify(data)
+			if next_signature!=signature:
+				last_seen=now
+				signature=next_signature
 			bench_report=data
 			bench_progress=base+span*clampf(float(data.get("progress",0)),0.0,1.0)
+			if data.get("state") in ["done","error","unavailable"] and terminal_since<0: terminal_since=now
 		_bench_render()
+		var running:=OS.is_process_running(bench_pid)
+		if bench_cancel:
+			if running: OS.kill(bench_pid)
+			bench_pid=-1
+			return {"state":"cancelled","error":"Отмена"}
 		if not running:
 			bench_pid=-1
-			if int(data.get("protocol",0))!=1 or data.get("mode")!=mode:
-				return {"state":"error","error":"Нет отчёта от игровой сборки"}
-			if data.get("state")=="done" and not _bench_report_valid(data):
-				return {"state":"error","error":"Некорректный отчёт измерения"}
-			if data.get("state")=="running":
-				return {"state":"error","error":"Процесс завершился до конца теста"}
+			if data.is_empty(): return _bench_error("Игра завершилась без отчёта",log_path)
+			if data.get("state")=="done" and not _bench_report_valid(data): return _bench_error("Некорректный отчёт измерения",log_path)
+			if data.get("state") not in ["done","error","unavailable"]: return _bench_error("Процесс завершился до конца измерения",log_path)
 			return data
+		var stalled := now-last_seen>(30000 if data.is_empty() else 18000)
+		if now-started>90000 or (terminal_since>=0 and now-terminal_since>8000) or (terminal_since<0 and stalled):
+			OS.kill(bench_pid)
+			bench_pid=-1
+			return _bench_error("Нет ответа при запуске" if data.is_empty() else "Процесс перестал обновлять отчёт ("+str(data.get("step","измерение"))+")",log_path)
 		await get_tree().create_timer(0.25).timeout
 	return {}
 
@@ -1522,16 +1614,21 @@ func _start_benchmark() -> void:
 	bench_progress=0.0
 	bench_message=""
 	bench_stage="cpu"
+	bench_phase="проверка целостности установленной игры"
+	bench_started_ms=Time.get_ticks_msec()
 	bench_report={}
 	bench_cpu={}
 	bench_cuda={}
 	refresh()
+	_bench_render()
 	var manifest:=local.duplicate(true)
 	var verified: Variant=await run_disk(Callable(U,"verify_launch").bind(manifest))
 	if verified!=true or bench_cancel:
 		bench_message="Тест отменён" if bench_cancel else "Файлы игры повреждены · проверь установку"
 	else:
-		await _await_gpu_probe(true)
+		bench_phase="проверка совместимости CUDA"
+		_bench_render()
+		if _has_cuda_payload(): await _await_gpu_probe()
 		var use_cuda:=_cuda_selectable()
 		bench_commit=str(manifest["commit"])
 		bench_gpu=_bench_adapter_key()
@@ -1555,6 +1652,7 @@ func _start_benchmark() -> void:
 	bench_active=false
 	busy=false
 	bench_cancel=false
+	bench_phase=""
 	refresh()
 	_bench_render()
 	log_download("Performance Lab: "+_bench_advice())
@@ -1581,7 +1679,7 @@ func _refresh_gpu_dialog() -> void:
 		available.text=_compute_availability()
 		available.add_theme_color_override("font_color",color)
 		available.tooltip_text=available.text
-		available.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		available.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 		available.mouse_filter=Control.MOUSE_FILTER_PASS
 	if is_instance_valid(action):
 		var selectable := _cuda_selectable()

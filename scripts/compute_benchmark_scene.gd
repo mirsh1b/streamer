@@ -9,9 +9,13 @@ func _ready() -> void:
 		get_tree().quit(2)
 		return
 	engine=Worker.new()
+	engine.mode=args[1]
+	engine.report_path=args[2]
+	engine.publish({"state":"running","step":"startup","progress":0.0,"jobs":0})
 	worker=Thread.new()
 	if worker.start(Callable(engine,"run").bind(args[1],args[2]))!=OK:
 		worker=null
+		engine.publish({"state":"error","error":"Unable to start benchmark worker"})
 		get_tree().quit(2)
 		return
 

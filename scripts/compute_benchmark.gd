@@ -17,6 +17,7 @@ var report_path := ""
 var workers := 1
 var last_report_at := 0
 var reference_digest := ""
+var sequence := 0
 
 func fixture(i:int,r:RandomNumberGenerator) -> PackedFloat64Array:
 	var model:=4
@@ -110,23 +111,39 @@ func wave(hybrid: bool) -> Dictionary:
 	return {"us":maxi(1,Time.get_ticks_usec()-start),"accepted":accepted,"mismatch":mismatch}
 
 func publish(data: Dictionary) -> void:
+	sequence+=1
 	data["protocol"]=1
 	data["mode"]=mode
-	var file:=FileAccess.open(report_path+".tmp",FileAccess.WRITE)
-	if file==null: return
+	data["sequence"]=sequence
+	var temporary := report_path+".tmp"
+	var file:=FileAccess.open(temporary,FileAccess.WRITE)
+	if file==null:
+		push_error("Benchmark report cannot be opened: "+temporary)
+		return
 	file.store_string(JSON.stringify(data))
+	file.flush()
 	file.close()
-	# A short Windows read lock must not lose the final measurement.
+	# Keep a second atomic destination if Windows has the current file open.
 	for attempt in range(5):
-		if DirAccess.rename_absolute(report_path+".tmp",report_path)==OK: return
+		if DirAccess.rename_absolute(temporary,report_path)==OK: return
+		if DirAccess.rename_absolute(temporary,report_path+".next.json")==OK: return
 		OS.delay_msec(10)
+	push_error("Benchmark report cannot be replaced: "+report_path)
 
 func sample(k: int,hybrid: bool,completed: Dictionary) -> Dictionary:
-	if not prepare(k): return {"error":"Native kernel rejected the reference fixtures"}
+	var phase := "faceit" if k==0 else "dm"
+	publish({"state":"running","phase":phase,"step":"reference","progress":float(k)*0.5,"jobs":0,"results":completed})
+	if not prepare(k): return {"error":"Native kernel rejected the "+phase+" reference fixtures"}
 	var warm_start := Time.get_ticks_usec()
+	publish({"state":"running","phase":phase,"step":"warmup","progress":float(k)*0.5,"jobs":0,"results":completed})
 	while Time.get_ticks_usec()-warm_start<WARM_US:
 		var warm := wave(hybrid)
 		if int(warm["mismatch"])>0: return {"error":"Trace or RNG mismatch during warmup"}
+		var now := Time.get_ticks_usec()
+		if now-last_report_at>=350000:
+			last_report_at=now
+			publish({"state":"running","phase":phase,"step":"warmup","progress":clampf((float(k)*(WARM_US+SAMPLE_US)+now-warm_start)/(2.0*(WARM_US+SAMPLE_US)),0.0,1.0),"jobs":0,"results":completed})
+	publish({"state":"running","phase":phase,"step":"sample","progress":(float(k)*(WARM_US+SAMPLE_US)+WARM_US)/(2.0*(WARM_US+SAMPLE_US)),"jobs":0,"results":completed})
 	var started:=Time.get_ticks_usec()
 	var jobs:=0
 	var gpu_jobs:=0
@@ -149,7 +166,7 @@ func sample(k: int,hybrid: bool,completed: Dictionary) -> Dictionary:
 		if mismatch>0: return {"error":"Trace or RNG mismatch during measurement"}
 		if now-last_report_at>=350000:
 			last_report_at=now
-			publish({"state":"running","phase":"faceit" if k==0 else "dm","progress":clampf((float(k)*(WARM_US+SAMPLE_US)+WARM_US+duration)/(2.0*(WARM_US+SAMPLE_US)),0.0,1.0),"jobs":jobs,"gpu_jobs":gpu_jobs,"results":completed})
+			publish({"state":"running","phase":phase,"step":"sample","progress":clampf((float(k)*(WARM_US+SAMPLE_US)+WARM_US+duration)/(2.0*(WARM_US+SAMPLE_US)),0.0,1.0),"jobs":jobs,"gpu_jobs":gpu_jobs,"results":completed})
 	latencies.sort()
 	var metrics:=Cuda.metrics() if hybrid else {}
 	var counters: Dictionary=metrics.get("faceit" if k==0 else "dm",{})
@@ -159,6 +176,7 @@ func run(request: String,path: String) -> int:
 	mode=request
 	report_path=path
 	workers=Scheduler.capacity()
+	publish({"state":"running","step":"startup","progress":0.0,"jobs":0})
 	if not ClassDB.class_exists(NATIVE) or not ClassDB.class_has_method(NATIVE,&"combat_checked") or not ClassDB.class_has_method(NATIVE,&"dm_slice_v1"):
 		publish({"state":"error","error":"Native CPU kernels unavailable"})
 		return 2
@@ -169,7 +187,6 @@ func run(request: String,path: String) -> int:
 	Scheduler.register_coordinator()
 	var results: Dictionary={}
 	for k in range(2):
-		publish({"state":"running","phase":"faceit" if k==0 else "dm","progress":float(k)*0.5,"jobs":0,"gpu_jobs":0,"results":results})
 		var result:=sample(k,hybrid,results)
 		if result.has("error"):
 			Scheduler.unregister_coordinator()
