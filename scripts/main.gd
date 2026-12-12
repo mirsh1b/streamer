@@ -1361,12 +1361,13 @@ func _build_faceit_activity(parent: Control) -> void:
 
 
 func _build_faceit_queue(parent: Control) -> void:
+	var spacious := MatchmakingDesign.roomy(self)
 	var map_row:=HBoxContainer.new()
 	parent.add_child(map_row)
-	var mode:=_label("EU CENTRAL  ·  "+MatchFormat.label()+"  ·  5V5",12,MUTED,true)
+	var mode:=_label("EU CENTRAL  ·  "+MatchFormat.label()+"  ·  5V5",17 if spacious else 12,MUTED,true)
 	mode.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	map_row.add_child(mode)
-	var preferred:=_label(selected_map,13,FACEIT_ORANGE,true)
+	var preferred:=_label(selected_map,17 if spacious else 13,FACEIT_ORANGE,true)
 	preferred.name="FaceitPreferredMap"
 	preferred.tooltip_text=FaceitPortal.words(self,"Preferred map; final vote is after match acceptance.","Предпочтительная карта; окончательное голосование после поиска.")
 	preferred.mouse_filter=Control.MOUSE_FILTER_PASS
@@ -1398,7 +1399,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	var day_state := Calendar.state(career)
 	var readiness:=PanelContainer.new()
 	readiness.name="FaceitReadiness"
-	readiness.add_theme_stylebox_override("panel",MatchmakingDesign.skin(Color("#18202a"),Color("#374553"),6,4))
+	readiness.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	parent.add_child(readiness)
 	var gauges:=HBoxContainer.new()
 	gauges.add_theme_constant_override("separation",10)
@@ -1409,7 +1410,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	energy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	energy.add_theme_constant_override("separation",3)
 	gauges.add_child(energy)
-	var fatigue_line:=_label("%s %.0f/100"%[_t("FATIGUE"),fatigue],12,fatigue_tint,true)
+	var fatigue_line:=_label("%s %.0f/100"%[_t("FATIGUE"),fatigue],17 if spacious else 12,fatigue_tint,true)
 	fatigue_line.name="FaceitFatigue"
 	fatigue_line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	energy.add_child(fatigue_line)
@@ -1423,7 +1424,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	streak.add_theme_constant_override("separation",3)
 	gauges.add_child(streak)
 	var used:=int(day_state["matches_since_break"])
-	var games_label:=_label(FaceitPortal.words(self,"MATCHES WITHOUT BREAK","МАТЧИ БЕЗ ПЕРЕРЫВА"),10,MUTED,true)
+	var games_label:=_label(FaceitPortal.words(self,"MATCHES WITHOUT BREAK","МАТЧИ БЕЗ ПЕРЕРЫВА"),16 if spacious else 10,MUTED,true)
 	games_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	games_label.text += "  %d"%used
 	streak.add_child(games_label)
@@ -3769,6 +3770,8 @@ func _on_map_selected(index: int) -> void:
 		map_picker_ref.select(index)
 	var preferred:=page_container.find_child("FaceitPreferredMap",true,false) as Label
 	if is_instance_valid(preferred): preferred.text=selected_map
+	var artwork := fixed_page_bar.find_child("FaceitLobbyArtwork",true,false) as TextureRect
+	if is_instance_valid(artwork): artwork.texture=VisualAssets.map_art(selected_map)
 	_refresh_map_cards()
 
 
@@ -3784,19 +3787,23 @@ func _build_map_cards(parent: Control = null) -> void:
 	var target: Control=page_container if parent==null else parent
 	var card:=FaceitPortal.panel(self,target,FaceitPortal.words(self,"MAP PREFERENCE","ПРЕДПОЧТИТЕЛЬНАЯ КАРТА"),0)
 	card.name="FaceitMapPool"
-	MatchmakingDesign.compact_surface(card)
+	var spacious := MatchmakingDesign.roomy(self)
+	MatchmakingDesign.lobby_surface(card,spacious)
 	var heading:=card.get_child(0) as Label
 	if is_instance_valid(heading):
+		heading.text="Предпочтительная карта"
+		heading.add_theme_color_override("font_color",FaceitPortal.WHITE)
+		heading.add_theme_font_size_override("font_size",26 if spacious else 16)
 		heading.tooltip_text=FaceitPortal.words(self,"Choose your preference. The final map is decided by the match vote.","Выбери предпочтение. Итоговая карта определяется голосованием участников.")
 		heading.mouse_filter=Control.MOUSE_FILTER_PASS
 	var row:=HFlowContainer.new()
-	row.add_theme_constant_override("h_separation",5)
+	row.add_theme_constant_override("h_separation",12 if spacious else 5)
 	row.add_theme_constant_override("v_separation",5)
 	card.add_child(row)
 	for i in range(VisualAssets.MAPS.size()):
 		var map_name: String=VisualAssets.MAPS[i]
 		var button:=MatchmakingDesign.map_card(row,map_name,VisualAssets.map_art(map_name),Callable(self,"_on_map_selected").bind(i),ui_language=="ru",true)
-		if get_viewport_rect().size.y>=1000.0: button.custom_minimum_size.y=108
+		if spacious: button.custom_minimum_size.y=112 if match_busy else 184
 		map_cards.append(button)
 	_refresh_map_cards()
 

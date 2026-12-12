@@ -69,7 +69,7 @@ static func update_online_label(ui, label: Label) -> void:
 	var own_level := Rules.level(int(ui.career.get("elo",650)))
 	var own_count := frame.find_child("FaceitOwnQueueLevel",true,false) as Label
 	if is_instance_valid(own_count):
-		own_count.text=Portal.words(ui,"YOUR LVL %d · %d","ТВОЙ УР. %d · %d")%[own_level,int(levels[own_level-1])]
+		own_count.text=Portal.words(ui,"YOUR LVL %d · %d","Уровень %d · в поиске %d")%[own_level,int(levels[own_level-1])]
 		own_count.tooltip_text=Portal.words(ui,"Searching at your official FACEIT level, including you if queued.","Ищут на вашем официальном уровне FACEIT, включая вас, если вы в поиске.")
 	for i in range(10):
 		var tile := frame.find_child("FaceitQueueLevel%d"%(i+1),true,false) as PanelContainer
@@ -126,14 +126,7 @@ static func _activity_icon(key: String,tint: Color) -> Texture2D:
 static func _activity_metric(ui,parent: Control,title: String,key: String,tint: Color) -> Label:
 	var cell := PanelContainer.new()
 	cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var skin: StyleBoxFlat=ui._make_style(Color("#122238").lerp(tint,0.12),Color("#325477"),5)
-	skin.border_width_left=2
-	skin.border_color=tint.darkened(0.55)
-	skin.content_margin_left=6
-	skin.content_margin_right=6
-	skin.content_margin_top=3
-	skin.content_margin_bottom=3
-	cell.add_theme_stylebox_override("panel",skin)
+	cell.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	parent.add_child(cell)
 	var values := HBoxContainer.new()
 	values.add_theme_constant_override("separation",5)
@@ -150,24 +143,23 @@ static func _activity_metric(ui,parent: Control,title: String,key: String,tint: 
 	details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",0)
 	values.add_child(details)
-	var caption: Label=ui._label(title,10,MUTED,false)
+	var caption: Label=ui._label(title,16 if MatchmakingDesign.roomy(ui) else 12,MUTED,false)
 	caption.clip_text=true
 	details.add_child(caption)
-	var number: Label=ui._label("0",20,tint,true)
+	var number: Label=ui._label("0",30 if MatchmakingDesign.roomy(ui) else 20,tint,true)
 	number.name=key
 	details.add_child(number)
 	return number
 
 static func _queue_activity(ui,card: Control) -> void:
+	var spacious := MatchmakingDesign.roomy(ui)
 	var frame := PanelContainer.new()
 	frame.name="FaceitActivitySummary"
 	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var frame_skin: StyleBoxFlat=ui._make_style(Color("#102035"),Color("#345678"),6)
-	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]: frame_skin.set_content_margin(side,3.0)
-	frame.add_theme_stylebox_override("panel",frame_skin)
+	frame.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	card.add_child(frame)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation",3)
+	body.add_theme_constant_override("separation",17 if spacious else 4)
 	frame.add_child(body)
 	var metrics := HBoxContainer.new()
 	metrics.add_theme_constant_override("separation",4)
@@ -178,7 +170,7 @@ static func _queue_activity(ui,card: Control) -> void:
 	var section := HBoxContainer.new()
 	section.add_theme_constant_override("separation",4)
 	body.add_child(section)
-	var title: Label=ui._label(Portal.words(ui,"QUEUE BY LEVEL","ПОИСК ПО УРОВНЯМ"),11,MUTED,true)
+	var title: Label=ui._label(Portal.words(ui,"QUEUE BY LEVEL","ПОИСК ПО УРОВНЯМ"),15 if spacious else 12,MUTED,true)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title.clip_text=true
 	title.tooltip_text=Portal.words(ui,"NPC main-account ELO; your active ELO. Extended levels are grouped under 10.","ELO основных аккаунтов NPC, ваш активный ELO. Расширенные уровни объединены с 10-м.")
@@ -190,15 +182,15 @@ static func _queue_activity(ui,card: Control) -> void:
 	chip_skin.content_margin_right=5
 	own_chip.add_theme_stylebox_override("panel",chip_skin)
 	section.add_child(own_chip)
-	var own_count: Label=ui._label("",10,Color("#ffc18c"),true)
+	var own_count: Label=ui._label("",15 if spacious else 12,Color("#ffc18c"),true)
 	own_count.name="FaceitOwnQueueLevel"
 	own_count.mouse_filter=Control.MOUSE_FILTER_PASS
 	own_chip.add_child(own_count)
 	var levels := GridContainer.new()
 	levels.name="FaceitQueueElo"
 	levels.columns=5
-	levels.add_theme_constant_override("h_separation",4)
-	levels.add_theme_constant_override("v_separation",4)
+	levels.add_theme_constant_override("h_separation",9 if spacious else 4)
+	levels.add_theme_constant_override("v_separation",9 if spacious else 4)
 	body.add_child(levels)
 	for i in range(10):
 		var tile := PanelContainer.new()
@@ -218,6 +210,11 @@ static func _queue_activity(ui,card: Control) -> void:
 		column.add_theme_constant_override("separation",0)
 		column.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		tile.add_child(column)
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation",12 if spacious else 4)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_child(row)
 		var representative := 500 if i==0 else int(Rules.LEVEL_MAX[i-1])+1
 		var badge := TextureRect.new()
 		badge.name="Badge"
@@ -225,14 +222,14 @@ static func _queue_activity(ui,card: Control) -> void:
 		badge.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		badge.custom_minimum_size=Vector2(27,27)
+		badge.custom_minimum_size=Vector2(39,39) if spacious else Vector2(24,24)
 		badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		column.add_child(badge)
-		var count: Label=ui._label("0",14,WHITE,true)
+		row.add_child(badge)
+		var count: Label=ui._label("0",19 if spacious else 14,WHITE,true)
 		count.name="Count"
 		count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		count.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		column.add_child(count)
+		row.add_child(count)
 		var share := ProgressBar.new()
 		share.name="Share"
 		share.show_percentage=false
@@ -252,6 +249,7 @@ static func refresh_online(ui) -> void:
 		update_online_label(ui,label)
 
 static func party(ui, card: Control) -> void:
+	var spacious := MatchmakingDesign.roomy(ui)
 	var state:=Rules.social(ui.career)
 	var header:=HBoxContainer.new()
 	card.add_child(header)
@@ -261,13 +259,13 @@ static func party(ui, card: Control) -> void:
 	header.add_child(intro)
 	var amount: int=ui.party_ids.size()+1
 	var mode: String=Portal.words(ui,"SOLO","СОЛО") if amount==1 else Portal.words(ui,"FULL STACK","ПОЛНЫЙ СОСТАВ") if amount==5 else Portal.words(ui,"PARTY","ГРУППА")
-	var title: Label=ui._label(Portal.words(ui,"YOUR PARTY","ТВОЯ ГРУППА")+"  ·  %d/5"%amount,18,WHITE,true)
+	var title: Label=ui._label("Твоя группа    ·    %d / 5"%amount,28 if spacious else 18,WHITE,true)
 	title.tooltip_text=mode
 	intro.add_child(title)
 	var browse: Button=ui._button(Portal.words(ui,"FIND A PARTY","НАЙТИ ГРУППУ"),Callable(ui,"_open_npc_parties"),false)
 	browse.name="FaceitBrowseParties"
 	browse.disabled=ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty()
-	browse.custom_minimum_size=Vector2(145,30)
+	browse.custom_minimum_size=Vector2(214,44) if spacious else Vector2(145,30)
 	browse.clip_text=false
 	browse.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 	browse.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -275,10 +273,10 @@ static func party(ui, card: Control) -> void:
 	header.add_child(browse)
 	var roster:=HFlowContainer.new()
 	roster.name="FaceitPartySlots"
-	roster.add_theme_constant_override("h_separation",5)
+	roster.add_theme_constant_override("h_separation",12 if spacious else 5)
 	roster.add_theme_constant_override("v_separation",5)
 	card.add_child(roster)
-	var portrait_size:=72.0 if ui.get_viewport_rect().size.y<1000.0 else 90.0
+	var portrait_size := (125.0 if ui.match_busy else 192.0) if spacious else 86.0
 	var ids: Array=["","","you","",""]
 	var positions: Array=[1,3,0,4]
 	for i in range(mini(4,ui.party_ids.size())): ids[positions[i]]=str(ui.party_ids[i])
@@ -289,9 +287,13 @@ static func party(ui, card: Control) -> void:
 		var tile:=PanelContainer.new()
 		tile.name="FaceitPartySlot%d"%i
 		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size=Vector2(104,portrait_size+74)
+		tile.custom_minimum_size=Vector2(104,portrait_size+100)
 		tile.add_theme_stylebox_override("panel",MatchmakingDesign.skin(Color("#26354a") if id=="you" else Color("#1b232d") if occupied else Color("#171d25"),Portal.ORANGE if id=="you" else Color("#3d5365") if occupied else Color("#333b47"),8,4,id=="you"))
 		roster.add_child(tile)
+		var surface := tile.get_theme_stylebox("panel") as StyleBoxFlat
+		surface.set_meta("lobby_surface",true)
+		surface.bg_color = Color("#27211f") if id=="you" else Color("#12151a")
+		surface.border_color = Portal.ORANGE if id=="you" else Color("#343944")
 		var content:=VBoxContainer.new()
 		content.add_theme_constant_override("separation",2)
 		tile.add_child(content)
@@ -313,12 +315,12 @@ static func party(ui, card: Control) -> void:
 			var nick:=Accounts.nickname(ui.career) if id=="you" else str(profile.get("name",id))
 			var picture:=MatchmakingDesign.portrait(content,Art.account_avatar(ui.career,id),portrait_size,Callable(ui,"_open_context_profile").bind(id),id=="you",nick+" · "+Portal.words(ui,"Open profile","Открыть профиль"))
 			picture.set_meta("profile_id",id)
-			var name_link: Button=ui._nickname_button(id,nick,15,WHITE)
+			var name_link: Button=ui._nickname_button(id,nick,21 if spacious else 15,WHITE)
 			name_link.alignment=HORIZONTAL_ALIGNMENT_CENTER
 			name_link.custom_minimum_size.y=23
 			content.add_child(name_link)
 			var preferred := RoleDisplay.preferred(ui.career if id=="you" else profile)
-			var role_label: Label=ui._label(preferred,12,RoleDisplay.ink(preferred),true)
+			var role_label: Label=ui._label(preferred,15 if spacious else 12,RoleDisplay.ink(preferred),true)
 			role_label.name="FaceitPartyRole"
 			role_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			role_label.tooltip_text=RoleDisplay.hint(preferred,ui.ui_language=="ru",false)
@@ -352,24 +354,32 @@ static func party(ui, card: Control) -> void:
 		else:
 			var invite:=Portal.orange_button(ui,"",Callable(ui,"_set_social_tab").bind("FRIENDS"),false)
 			invite.name="FaceitEmptySlot"+str(i)
-			invite.custom_minimum_size=Vector2(0,portrait_size)
-			invite.icon=MatchmakingDesign.invite_icon()
-			invite.expand_icon=true
-			invite.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			invite.vertical_icon_alignment=VERTICAL_ALIGNMENT_CENTER
-			invite.add_theme_constant_override("icon_max_width",44)
-			invite.add_theme_color_override("icon_normal_color",Color("#899dae"))
-			invite.add_theme_color_override("icon_hover_color",Color("#ffac80"))
-			invite.add_theme_color_override("icon_disabled_color",Color("#596673"))
-			invite.add_theme_stylebox_override("normal",MatchmakingDesign.skin(Color("#1b242e"),Color("#394857"),7,4))
+			invite.custom_minimum_size=Vector2(0,portrait_size+58)
+			invite.size_flags_vertical=Control.SIZE_EXPAND_FILL
+			var center := VBoxContainer.new()
+			center.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			center.alignment=BoxContainer.ALIGNMENT_CENTER
+			center.add_theme_constant_override("separation",10)
+			invite.add_child(center)
+			center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			var icon := TextureRect.new()
+			icon.texture=MatchmakingDesign.invite_icon()
+			icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+			icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon.custom_minimum_size.y=62 if spacious else 40
+			icon.modulate=Color("#b9c3d2")
+			center.add_child(icon)
+			var free: Label=ui._label("Пригласить",18 if spacious else 13,WHITE,true)
+			free.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			free.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			center.add_child(free)
+			invite.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 			invite.add_theme_stylebox_override("hover",MatchmakingDesign.skin(Color("#283442"),Portal.ORANGE,7,4,true))
 			invite.disabled=ui.match_busy or ui.activity_busy
+			if invite.disabled: center.modulate=Color("#707580")
 			invite.tooltip_text=Portal.words(ui,"Invite a friend","Пригласить друга")
 			content.add_child(invite)
-			var free: Label=ui._label(Portal.words(ui,"+ INVITE","＋ ПРИГЛАСИТЬ"),12,MUTED,true)
-			free.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			free.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-			content.add_child(free)
 			if not id.is_empty():
 				var remove: Button=Portal.orange_button(ui,Portal.words(ui,"REMOVE UNAVAILABLE SLOT","ОСВОБОДИТЬ СЛОТ"),Callable(ui,"_toggle_party").bind(false,id),false)
 				remove.disabled=ui.match_busy or ui.activity_busy
@@ -397,6 +407,10 @@ static func party(ui, card: Control) -> void:
 		toggle.name = "FaceitPartyInvite_"+id
 		var friend_status:=_social_status(ui,id,live_ids)
 		toggle.text = str(p["name"])
+		if spacious:
+			toggle.custom_minimum_size.y=44
+			toggle.add_theme_stylebox_override("normal",MatchmakingDesign.skin(Color("#22252c"),Color("#42444d"),7,6))
+			toggle.add_theme_font_size_override("font_size",16)
 		toggle.add_theme_color_override("font_color",presence_color(friend_status))
 		toggle.button_pressed = ui.party_ids.has(id)
 		var reason := Rules.party_invite_reason(ui.career,id)
@@ -410,7 +424,7 @@ static func party(ui, card: Control) -> void:
 	row.add_child(invitations)
 	Sessions.button(ui,row,"Напарники и стаки",ui._set_social_tab.bind("PARTNERS"),ui.match_busy or ui.activity_busy)
 	if not ui.social_notice.is_empty():
-		card.add_child(ui._label(ui.social_notice, 12, MUTED, false))
+		card.add_child(ui._label(ui.social_notice, 15 if spacious else 12, MUTED, false))
 
 static func season_summary(ui, card: Control) -> void:
 	var s := Rules.sync_season(ui.career)

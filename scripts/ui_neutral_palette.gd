@@ -92,7 +92,7 @@ static func faceit_controls(node: Node) -> void:
 				var item := key.get_slice("/",1)
 				if not control.has_theme_stylebox_override(item): continue
 				var style := control.get_theme_stylebox(item) as StyleBoxFlat
-				if style==null: continue
+				if style==null or style.has_meta("lobby_surface"): continue
 				var copy := faceit_flat(style)
 				if copy!=style: control.add_theme_stylebox_override(item,copy)
 			elif key.begins_with("theme_override_colors/"):

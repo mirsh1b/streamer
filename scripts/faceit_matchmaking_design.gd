@@ -29,14 +29,43 @@ static func surface(body: VBoxContainer,accent: bool=false) -> void:
 	for side in ["top","bottom","left","right"]: margin.add_theme_constant_override("margin_"+side,11)
 	body.add_theme_constant_override("separation",8)
 
-# Match lobby only: smaller vertical margins without reducing text sizes.
-static func compact_surface(body: VBoxContainer,accent: bool=false) -> void:
-	surface(body,accent)
-	var margin:=body.get_parent() as MarginContainer
-	if margin==null: return
-	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,5)
-	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,8)
-	body.add_theme_constant_override("separation",4)
+# Use the compact layout in small windows and keep the search action pinned.
+static func roomy(ui) -> bool:
+	var size: Vector2 = ui.get_viewport_rect().size
+	return size.x >= 1500 and size.y >= 1000
+
+static func lobby_surface(body: VBoxContainer, spacious: bool) -> void:
+	var margin := body.get_parent() as MarginContainer
+	var frame := margin.get_parent() as PanelContainer
+	var style := skin(Color("#191c22"),Color("#343944"),14,0)
+	style.set_meta("lobby_surface",true)
+	style.bg_color = Color("#191c22")
+	style.border_color = Color("#343944")
+	frame.add_theme_stylebox_override("panel",style)
+	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,20 if spacious else 7)
+	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,22 if spacious else 10)
+	body.add_theme_constant_override("separation",16 if spacious else 6)
+
+static func lobby_banner(body: VBoxContainer, photo: Texture2D) -> void:
+	var frame := body.get_parent().get_parent() as PanelContainer
+	var image := TextureRect.new()
+	image.name = "FaceitLobbyArtwork"
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.texture = photo
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(image)
+	frame.move_child(image,0)
+	var mask := GradientTexture2D.new()
+	mask.gradient = Gradient.new()
+	mask.gradient.offsets = PackedFloat32Array([0.0,0.28,0.49,0.68,1.0])
+	mask.gradient.colors = PackedColorArray([Color("#101318"),Color("#101318ee"),Color("#10131894"),Color("#101318fa"),Color("#101318")])
+	var wash := TextureRect.new()
+	wash.texture = mask
+	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.add_child(wash)
+	frame.move_child(wash,1)
 
 static func cta(button: Button,searching: bool) -> void:
 	var fill:=Color("#402139") if searching else Color("#f15c20")
@@ -471,7 +500,7 @@ static func portrait(parent: Control,texture: Texture2D,height: float,action: Ca
 
 static func invite_icon() -> Texture2D:
 	if _invite!=null: return _invite
-	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64"><g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29" stroke-width="1" opacity=".22" stroke-dasharray="3 4"/><circle cx="27" cy="22" r="8" stroke-width="2.2" opacity=".86"/><path d="M12 47v-4c0-7 6-12 15-12 4 0 7 1 10 3" stroke-width="2.2" opacity=".86"/><circle cx="45" cy="42" r="10" stroke-width="1.5" opacity=".6"/><path d="M45 37v10m-5-5h10" stroke-width="2.4"/></g></svg>'
+	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#2c3441" stroke="#525d70"/><path d="M20 32H44M32 20V44" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"/></svg>'
 	var image:=Image.new()
 	if image.load_svg_from_string(svg)==OK: _invite=ImageTexture.create_from_image(image)
 	return _invite
@@ -525,26 +554,43 @@ static func map_card(parent: Control,map_name: String,texture: Texture2D,action:
 	var name_label:=Label.new()
 	name_label.text=map_name
 	name_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	name_label.add_theme_font_size_override("font_size",15)
+	name_label.add_theme_font_size_override("font_size",19)
 	name_label.add_theme_color_override("font_color",INK)
 	button.add_child(name_label)
 	name_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	name_label.offset_top=-46
-	name_label.offset_bottom=-23
+	name_label.offset_left=12
+	name_label.offset_top=-62
+	name_label.offset_bottom=-31
 	var tag:=Label.new()
 	tag.name="MapPreference"
-	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	tag.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	tag.add_theme_font_size_override("font_size",13)
+	tag.add_theme_font_size_override("font_size",15)
 	button.add_child(tag)
 	tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	tag.offset_top=-23
-	tag.offset_bottom=-2
+	tag.offset_left=12
+	tag.offset_top=-31
+	tag.offset_bottom=-7
 	button.set_meta("tag",tag)
+	var check := Label.new()
+	check.name="SelectedMapCheck"
+	check.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	check.text="✓"
+	check.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	check.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	check.add_theme_color_override("font_color",Color("#111215"))
+	check.add_theme_font_size_override("font_size",19)
+	check.add_theme_stylebox_override("normal",skin(ORANGE,ORANGE,16,0))
+	button.add_child(check)
+	check.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	check.offset_left=-43
+	check.offset_right=-11
+	check.offset_top=10
+	check.offset_bottom=42
 	button.set_meta("ru",ru)
 	button.mouse_entered.connect(func(): paint_map(button,button.button_pressed))
 	button.mouse_exited.connect(func(): paint_map(button,button.button_pressed,false))
@@ -566,5 +612,6 @@ static func paint_map(button: Button,selected: bool,allow_hover: bool=true) -> v
 	picture.modulate=Color(1.0,1.0,1.0,0.72) if button.disabled else Color(1.16,1.16,1.16,1.0) if hover or selected else Color(0.94,0.94,0.94,1.0)
 	var tag:=button.get_meta("tag") as Label
 	var ru:=bool(button.get_meta("ru",true))
-	tag.text=("✓ ВЫБРАНА" if ru else "✓ SELECTED") if selected else ("ВЫБРАТЬ" if ru else "SELECT")
+	button.get_node("SelectedMapCheck").visible=selected
+	tag.text=("Выбрана" if ru else "✓ SELECTED") if selected else ("ВЫБРАТЬ" if ru else "SELECT")
 	tag.add_theme_color_override("font_color",Color("#ffb187") if selected else MUTED)
