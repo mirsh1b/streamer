@@ -151,9 +151,9 @@ func setup(service: Node) -> void:
 	dock.add_theme_constant_override("separation",2)
 	overlay.add_child(dock)
 	_grip(dock,"MiniMusicDockGrip",36)
-	toggle=_button(dock,"radio","Радио / Radio · F8",_flip,94,36)
+	toggle=_button(dock,"radio","Радио · F8",_flip,94,36)
 	toggle.name="MiniMusicToggle"
-	toggle.text="RADIO"
+	toggle.text="РАДИО"
 	toggle.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	popup=PanelContainer.new()
 	popup.name="MiniMusicPanel"
@@ -170,10 +170,10 @@ func setup(service: Node) -> void:
 	popup.add_child(body)
 	var header:=_row(body,5)
 	_grip(header,"MiniMusicPanelGrip",28)
-	_label(header,"NEXT ROUND  /  RADIO",14,ACCENT)
+	_label(header,"FTL  /  РАДИО",14,ACCENT)
 	_spacer(header)
 	_label(header,"F8",11,MUTED)
-	_button(header,"close","Свернуть / Collapse",_flip,28,28)
+	_button(header,"close","Свернуть",_flip,28,28)
 	var track_row:=_row(body,12)
 	cover=Cover.new()
 	cover.custom_minimum_size=Vector2(68,68)
@@ -203,13 +203,13 @@ func setup(service: Node) -> void:
 	duration=_label(clocks,"—",11,MUTED)
 	var transport:=_row(body,7)
 	transport.alignment=BoxContainer.ALIGNMENT_CENTER
-	shuffle=_button(transport,"shuffle","Случайный порядок / Shuffle",func(): music.set_play_mode(0 if music.play_mode==1 else 1))
-	_button(transport,"prev","Предыдущий трек / Previous",func(): music.previous_track())
-	pause=_button(transport,"pause","Пауза / Play",func(): music.set_enabled(not music.enabled),52,38)
+	shuffle=_button(transport,"shuffle","Случайный порядок",func(): music.set_play_mode(0 if music.play_mode==1 else 1))
+	_button(transport,"prev","Предыдущий трек",func(): music.previous_track())
+	pause=_button(transport,"pause","Пауза",func(): music.set_enabled(not music.enabled),52,38)
 	pause.add_theme_stylebox_override("normal",_style(Color("#bd482a"),ACCENT,9,5))
 	pause.add_theme_stylebox_override("hover",_style(Color("#dd5d38"),ACCENT,9,5))
-	_button(transport,"next","Следующий трек / Next",func(): music.next_track())
-	repeat_button=_button(transport,"repeat","Повтор трека / Repeat",func(): music.set_play_mode(0 if music.play_mode==2 else 2))
+	_button(transport,"next","Следующий трек",func(): music.next_track())
+	repeat_button=_button(transport,"repeat","Повтор трека",func(): music.set_play_mode(0 if music.play_mode==2 else 2))
 	var volume_row:=_row(body)
 	var glyph:=TextureRect.new()
 	glyph.texture=_icon("volume")
@@ -276,7 +276,7 @@ func _grip(parent: Control,node_name: String,height: float) -> void:
 	grip.custom_minimum_size=Vector2(26,height)
 	grip.mouse_default_cursor_shape=Control.CURSOR_MOVE
 	grip.mouse_filter=Control.MOUSE_FILTER_STOP
-	grip.tooltip_text="Перетащить радио / Drag radio"
+	grip.tooltip_text="Перетащить радио"
 	grip.add_theme_stylebox_override("panel",_style(Color("#1a2b41"),BORDER,6,2))
 	parent.add_child(grip)
 	var glyph:=TextureRect.new()
@@ -380,10 +380,6 @@ func _selected(b: Button, active: bool) -> void:
 	b.add_theme_stylebox_override("normal",_style(Color("#493129") if active else Color("#1a2b41"),ACCENT if active else BORDER,7,5))
 	b.add_theme_color_override("icon_normal_color",ACCENT if active else MUTED)
 
-func _word(ru: String, en: String) -> String:
-	var scene:=get_tree().current_scene
-	return en if is_instance_valid(scene) and str(scene.get("ui_language"))=="en" else ru
-
 func refresh() -> void:
 	var index:=int(music.track_index)
 	var track: Dictionary=music.TRACKS[index]
@@ -393,12 +389,13 @@ func refresh() -> void:
 	metadata.text="%s  ·  %d BPM"%[track["genre"],track["bpm"]]
 	metadata.tooltip_text=metadata.text
 	var preparing: bool=music.enabled and music.render_thread!=null and music.player.stream==null
-	status_label.text=_word("ПОДГОТОВКА", "LOADING AUDIO") if preparing else (_word("НЕДОСТУПЕН", "TRACK UNAVAILABLE") if not music.audio_available else (_word("СЕЙЧАС ИГРАЕТ", "NOW PLAYING") if music.enabled else _word("ПАУЗА", "PAUSED")))
-	playlist_label.text=_word("ПЛЕЙЛИСТ","PLAYLIST")
-	count_label.text=_word("%d ТРЕКА","%d TRACKS")%music.TRACKS.size()
+	status_label.text="ПОДГОТОВКА" if preparing else ("НЕДОСТУПЕН" if not music.audio_available else ("СЕЙЧАС ИГРАЕТ" if music.enabled else "ПАУЗА"))
+	playlist_label.text="ПЛЕЙЛИСТ"
+	count_label.text="%d ТРЕКА"%music.TRACKS.size()
 	cover.track=index
 	cover.queue_redraw()
 	pause.icon=_icon("pause" if music.enabled else "play")
+	pause.tooltip_text="Пауза" if music.enabled else "Воспроизвести"
 	_selected(shuffle,music.play_mode==1)
 	_selected(repeat_button,music.play_mode==2)
 	volume.set_value_no_signal(music.music_volume)
