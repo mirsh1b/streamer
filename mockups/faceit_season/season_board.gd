@@ -121,6 +121,21 @@ func badge(parent: Control, elo: int) -> void:
 	parent.add_child(p)
 	var l := txt(p,str(n),14,col,0,true)
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+# Use the same account-specific art in the table and the summary cards.
+func portrait(parent: Control, p: Dictionary, extent: int) -> void:
+	var factory: Callable=season.get("avatar_factory",Callable())
+	if not factory.is_valid(): return
+	var texture: Texture2D=factory.call(p)
+	if texture==null: return
+	var photo:=TextureRect.new()
+	photo.texture=texture
+	photo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	photo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	photo.custom_minimum_size=Vector2(extent,extent)
+	photo.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	photo.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(photo)
+
 func configure(data: Array, context: Dictionary) -> void:
 	rows=data.slice(0,200)
 	season=context
@@ -212,16 +227,23 @@ func configure(data: Array, context: Dictionary) -> void:
 	txt(podium,"ЛИДЕРЫ СЕЗОНА",13,GOLD,0,true)
 	for p in rows.slice(0,3):
 		var r := hbox(podium,8)
-		txt(r,"#%d"%int(p.rank),20,medal(int(p.rank)),36,true)
-		var name := txt(r,str(p.name),16,INK,0,true)
+		txt(r,"#%d"%int(p.rank),17,medal(int(p.rank)),28,true)
+		portrait(r,p,30)
+		var name := txt(r,str(p.name),14,INK,0,true)
 		name.clip_text=true
 		name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		txt(r,str(p.elo),19,ORANGE,0,true)
+		txt(r,str(p.elo),16,ORANGE,0,true)
 	var mine := card(rail,8,ORANGE.darkened(0.5))
 	txt(mine,"МОЯ ПОЗИЦИЯ",12,ORANGE,0,true)
 	var p: Dictionary=season.get("personal",{})
-	txt(mine,"#%s"%str(p.get("rank","—")),36,INK,0,true)
+	var identity:=hbox(mine,10)
+	portrait(identity,p,44)
+	var identity_copy:=vbox(identity,1)
+	var personal_name:=txt(identity_copy,str(p.get("name","Нет позиции")),14,MUTED,0,true)
+	personal_name.clip_text=true
+	personal_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	txt(identity_copy,"#%s"%str(p.get("rank","—")),30,INK,0,true)
 	txt(mine,"%s ELO   ·   %+d"%[str(p.get("elo","—")),int(p.get("gain",0))],16,GREEN,0,true)
 	var show_me:=btn(mine,"Показать меня в рейтинге",func(): jump_to_me(),true)
 	show_me.disabled=int(p.get("rank",0))<1 or int(p.get("rank",0))>rows.size()

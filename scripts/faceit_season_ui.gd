@@ -6,6 +6,7 @@ const Awards = preload("res://scripts/faceit_season_awards.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
+const Art = preload("res://scripts/visual_assets.gd")
 const Board = preload("res://mockups/faceit_season/season_board.gd")
 const GOLD := Color("#f5ce83")
 const SILVER := Color("#d5d5d5")
@@ -144,18 +145,32 @@ static func build(ui) -> void:
 	board.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	board.custom_minimum_size.y=maxf(500.0,ui.page_scroll.size.y-145.0)
 	top_page.add_child(board)
+	var avatar_factory:=func(p: Dictionary) -> Texture2D:
+		var id:=str(p.get("id",""))
+		if id.is_empty(): return null
+		if id.begins_with("you:"):
+			var slot:=id.trim_prefix("you:")
+			# An archived account may have been deleted. Never substitute the active account.
+			if not Accounts.state(c)["own"].has(slot): return Art.avatar(id)
+			return Art.account_avatar(c,"you",slot)
+		return Art.account_avatar(c,id)
 	var profile_factory:=func(p: Dictionary) -> Button:
 		var id:=str(p["id"])
 		var title:=str(p["name"])
 		if bool(p["own"]) and id!=active_key:
 			var own_button:=Button.new()
 			own_button.text=title+" · ваш аккаунт"
+			own_button.icon=avatar_factory.call(p)
+			own_button.expand_icon=true
+			own_button.add_theme_constant_override("icon_max_width",26)
+			own_button.custom_minimum_size.y=32
+			own_button.tooltip_text="Дополнительный аккаунт · для открытия переключись на него в FACEIT"
 			own_button.disabled=true
 			return own_button
 		return ui._profile_button("you" if bool(p["own"]) else id,title,30,145,"FACEIT")
 	var badge_factory:=func(elo: int) -> TextureRect:
 		return Badge.make(elo,true,31)
-	board.configure(display,{"embedded":true,"number":number,"live":number==current,"days_left":Rules.season_days_left(c) if number==current else 0,"days_total":Rules.SEASON_DAYS,"eligible":rows.size() if number==current else int(archive.get("eligible",rows.size())),"personal":personal,"status":status,"viewport_height":ui.get_viewport_rect().size.y,"profile_factory":profile_factory,"badge_factory":badge_factory})
+	board.configure(display,{"embedded":true,"number":number,"live":number==current,"days_left":Rules.season_days_left(c) if number==current else 0,"days_total":Rules.SEASON_DAYS,"eligible":rows.size() if number==current else int(archive.get("eligible",rows.size())),"personal":personal,"status":status,"viewport_height":ui.get_viewport_rect().size.y,"profile_factory":profile_factory,"badge_factory":badge_factory,"avatar_factory":avatar_factory})
 	var mine: VBoxContainer = ui._card(own_page, "YOUR SEASON RESULT", Accounts.nickname(c), 0)
 	skin(ui,mine,Color("#f28a45"))
 	if personal.is_empty():
