@@ -139,6 +139,7 @@ static func faceit_strip(ui,parent: Control,id: String,profile: Dictionary={},ex
 	b.name="HLTVFaceitRank_"+id
 	compact_skin(b,TILE)
 	b.custom_minimum_size=Vector2(92,22)
+	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL if expand else Control.SIZE_FILL
 	b.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	b.add_theme_font_size_override("font_size",12)
 	b.add_theme_color_override("font_color",ELO_INK if elo>=100 else MUTED)
@@ -312,14 +313,24 @@ static func compact_player(ui,parent: Control,member: Dictionary,index: Dictiona
 	cell.custom_minimum_size.x=116
 	cell.add_theme_constant_override("separation",1)
 	parent.add_child(cell)
-	var player: Button=ui._profile_button(id,nick,24,90)
+	# Five roster cells share the width remaining after the fixed club column.
+	# Inline rank on wide tables, stacked rank only where it would truncate names.
+	var inline_rank := catalog_width(ui)>=1130.0
+	var identity: Control=cell
+	if inline_rank:
+		var header := HBoxContainer.new()
+		header.add_theme_constant_override("separation",3)
+		header.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		cell.add_child(header)
+		identity=header
+	var player: Button=ui._profile_button(id,nick,24,76 if inline_rank else 90)
 	player.name="HLTVCompactPlayer_"+id
 	player.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	compact_skin(player)
 	player.custom_minimum_size.y=24
 	player.add_theme_constant_override("icon_max_width",20)
-	cell.add_child(player)
-	faceit_strip(ui,cell,id,member)
+	identity.add_child(player)
+	faceit_strip(ui,identity,id,member,not inline_rank)
 	var b := link(ui,cell,"",open_player.bind(ui,id),true)
 	b.name="HLTVPlayerMetrics_"+id
 	compact_skin(b,TILE)
@@ -346,6 +357,7 @@ static func compact_player(ui,parent: Control,member: Dictionary,index: Dictiona
 		column.add_theme_constant_override("separation",0)
 		values.add_child(column)
 		var title := text(ui,column,str(spec[0]),10,MUTED,true,true)
+		title.tooltip_text=str(spec[2])
 		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		var label := text(ui,column,value,12,tint,key=="rating",true)
 		label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
