@@ -30,10 +30,23 @@ const SECONDARY := [
 ]
 
 
+# The approval scene uses 100% content scale; the live browser uses 75%.
+# Compensate locally in logical units, constrained by the real scroll area.
+static func _density(parent: Control) -> float:
+	var node: Node=parent
+	while node!=null:
+		if node.has_meta("start_page_density"):
+			return float(node.get_meta("start_page_density"))
+		node=node.get_parent()
+	return 1.0
+
+static func _px(parent: Control, extent: float) -> int:
+	return roundi(extent*_density(parent))
+
 static func _label(parent: Control, value: String, extent: int, tint: Color, strong: bool=false, wrap: bool=false) -> Label:
 	var item := Label.new()
 	item.text = value
-	item.add_theme_font_size_override("font_size", extent)
+	item.add_theme_font_size_override("font_size", _px(parent,extent))
 	item.add_theme_color_override("font_color", tint)
 	var base_font: Font = UI.make_theme().default_font
 	if base_font == null:
@@ -72,30 +85,30 @@ static func _grid(parent: Control, columns: int, horizontal_gap: int=14, vertica
 	var grid := GridContainer.new()
 	grid.columns = maxi(1, columns)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", horizontal_gap)
-	grid.add_theme_constant_override("v_separation", vertical_gap)
+	grid.add_theme_constant_override("h_separation", _px(parent,horizontal_gap))
+	grid.add_theme_constant_override("v_separation", _px(parent,vertical_gap))
 	parent.add_child(grid)
 	return grid
 
 static func _metric(parent: Control, caption: String, accent: Color, compact: bool) -> Dictionary:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(102 if compact else 156,88)
+	panel.custom_minimum_size = Vector2(_px(parent,102 if compact else 156),_px(parent,88))
 	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var skin := UI.surface(Color("#121923"),EDGE,10)
 	skin.set_content_margin_all(0)
 	panel.add_theme_stylebox_override("panel",skin)
 	parent.add_child(panel)
 	var inset := MarginContainer.new()
-	for edge in ["left","right","top","bottom"]: inset.add_theme_constant_override("margin_"+edge,10 if compact else 13)
+	for edge in ["left","right","top","bottom"]: inset.add_theme_constant_override("margin_"+edge,_px(parent,10 if compact else 13))
 	panel.add_child(inset)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation",5)
+	column.add_theme_constant_override("separation",_px(parent,5))
 	inset.add_child(column)
 	_label(column,caption,11,MUTED,true)
 	var number := _label(column,"—",24 if compact else 30,accent,true)
 	var track := ProgressBar.new()
 	track.show_percentage=false
-	track.custom_minimum_size.y=5
+	track.custom_minimum_size.y=_px(parent,5)
 	track.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	for state in ["background","fill"]:
 		var ink := Color("#293344") if state=="background" else accent
@@ -120,40 +133,42 @@ static func _hero(ui,parent: Control,height: float,fields: Dictionary,width: flo
 	hero.add_theme_stylebox_override("panel",_hero_skin())
 	parent.add_child(hero)
 	var inset := MarginContainer.new()
-	for edge in ["left","right","top","bottom"]: inset.add_theme_constant_override("margin_"+edge,22 if edge in ["left","right"] else 18)
+	for edge in ["left","right","top","bottom"]: inset.add_theme_constant_override("margin_"+edge,_px(parent,22 if edge in ["left","right"] else 18))
 	hero.add_child(inset)
 	var compact := width<1100.0
 	var row: BoxContainer=VBoxContainer.new() if width<760.0 else HBoxContainer.new()
-	row.add_theme_constant_override("separation",12)
+	row.add_theme_constant_override("separation",_px(parent,12))
 	inset.add_child(row)
 	var copy := VBoxContainer.new()
 	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	copy.add_theme_constant_override("separation",5)
+	copy.add_theme_constant_override("separation",_px(parent,5))
 	row.add_child(copy)
 	fields.day=_label(copy,"",12,ACCENT,true)
 	fields.heading=_label(copy,"",27 if compact else 33,INK,true,true)
 	fields.detail=_label(copy,"",15,MUTED,false,true)
 	var controls := HFlowContainer.new()
-	controls.add_theme_constant_override("h_separation",8)
+	controls.add_theme_constant_override("h_separation",_px(parent,8))
 	copy.add_child(controls)
 	var letter: Button=ui._button("Открыть письмо",_open_current_letter.bind(ui,fields),true)
 	letter.name="StartOpenLetter"
-	letter.custom_minimum_size.y=34
+	letter.custom_minimum_size.y=_px(parent,34)
+	letter.add_theme_font_size_override("font_size",_px(parent,13))
 	controls.add_child(letter)
 	fields.letter=letter
 	var calendar: Button=ui._button("Открыть календарь  →",Callable(ui,"_open_career_page").bind("CALENDAR"),false)
 	calendar.name="StartCalendar"
-	calendar.custom_minimum_size.y=34
+	calendar.custom_minimum_size.y=_px(parent,34)
+	calendar.add_theme_font_size_override("font_size",_px(parent,13))
 	for state in ["normal","hover","pressed"]:
 		var calendar_skin := UI.surface(BG.lerp(ACCENT,0.16 if state=="normal" else 0.26),ACCENT.darkened(0.35),6)
-		calendar_skin.content_margin_left=12
-		calendar_skin.content_margin_right=12
+		calendar_skin.content_margin_left=_px(parent,12)
+		calendar_skin.content_margin_right=_px(parent,12)
 		calendar.add_theme_stylebox_override(state,calendar_skin)
 	calendar.add_theme_color_override("font_color",ACCENT)
 	controls.add_child(calendar)
 	fields.calendar=calendar
 	var metrics := HBoxContainer.new()
-	metrics.add_theme_constant_override("separation",12)
+	metrics.add_theme_constant_override("separation",_px(parent,12))
 	row.add_child(metrics)
 	for spec in [["energy","ЭНЕРГИЯ",Color("#addb8b")],["form","ФОРМА",Color("#83b9ff")],["fatigue","УСТАЛОСТЬ",ACCENT]]:
 		var metric := _metric(metrics,str(spec[1]),spec[2],compact)
@@ -190,9 +205,9 @@ static func _refresh(ui,root: Control,fields: Dictionary) -> void:
 
 static func _section_heading(parent: Control, number: String, title: String, detail: String) -> void:
 	var row := HBoxContainer.new()
-	row.custom_minimum_size.y = 24
+	row.custom_minimum_size.y = _px(parent,24)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", _px(parent,10))
 	parent.add_child(row)
 	_label(row, number, 14, ACCENT, true)
 	_label(row, title, 19, INK, true)
@@ -203,7 +218,8 @@ static func _section_heading(parent: Control, number: String, title: String, det
 
 static func _mark(parent: Control,site: String,accent: Color,extent: int) -> void:
 	var frame := PanelContainer.new()
-	frame.custom_minimum_size=Vector2(extent,extent)
+	var mark_size := _px(parent,extent)
+	frame.custom_minimum_size=Vector2(mark_size,mark_size)
 	frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	var skin := UI.surface(BG.lerp(accent,0.12),EDGE.lerp(accent,0.4),9)
 	skin.set_content_margin_all(0)
@@ -214,7 +230,7 @@ static func _mark(parent: Control,site: String,accent: Color,extent: int) -> voi
 	mark.texture=Art.icon(site,64)
 	mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mark.custom_minimum_size=Vector2(extent,extent)
+	mark.custom_minimum_size=Vector2(mark_size,mark_size)
 	frame.add_child(mark)
 
 # Site tiles are a single native Button. Every descendant is decorative;
@@ -247,18 +263,18 @@ static func _tile(ui,parent: Control,entry: Array,primary: bool,card_size: Vecto
 	parent.add_child(tile)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,14 if edge in ["left","right"] else 12)
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,_px(parent,14 if edge in ["left","right"] else 12))
 	tile.add_child(margin)
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation",8)
+	content.add_theme_constant_override("separation",_px(parent,8))
 	margin.add_child(content)
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation",10)
+	top.add_theme_constant_override("separation",_px(parent,10))
 	content.add_child(top)
 	_mark(top,site,accent,44 if primary else 36)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	words.add_theme_constant_override("separation",2)
+	words.add_theme_constant_override("separation",_px(parent,2))
 	top.add_child(words)
 	var title := _label(words,str(entry[1]),19 if primary else 17,INK,true)
 	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -273,10 +289,10 @@ static func _tile(ui,parent: Control,entry: Array,primary: bool,card_size: Vecto
 		divider.add_theme_stylebox_override("separator",rule)
 		content.add_child(divider)
 		var values := HBoxContainer.new()
-		values.add_theme_constant_override("separation",6)
+		values.add_theme_constant_override("separation",_px(parent,6))
 		content.add_child(values)
 		if site=="faceit":
-			var badge := LevelBadge.make(int(ui.career.get("elo",650)),true,28)
+			var badge := LevelBadge.make(int(ui.career.get("elo",650)),true,_px(parent,28))
 			badge.name="StartFaceitLevel"
 			values.add_child(badge)
 			fields.badge=badge
@@ -294,28 +310,28 @@ static func _tile(ui,parent: Control,entry: Array,primary: bool,card_size: Vecto
 		action.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		_label(footer,"→",15,accent,true)
 	for child in tile.get_children(): _ignore_tile_decoration(child)
-	UI.fit_anchored_button(tile,content,Vector2(28,24))
+	UI.fit_anchored_button(tile,content,Vector2(_px(parent,28),_px(parent,24)))
 
 # Reserved media entry: no browser route, signal, or gameplay implementation.
 static func _media(parent: Control,width: float,ru: bool) -> void:
 	var frame := PanelContainer.new()
 	frame.name="StartMediaTwitch"
-	frame.custom_minimum_size.y=94
+	frame.custom_minimum_size.y=_px(parent,94)
 	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var skin := UI.surface(Color("#1c1929"),Color("#47375c"),10)
 	skin.set_content_margin_all(0)
 	frame.add_theme_stylebox_override("panel",skin)
 	parent.add_child(frame)
 	var inset := MarginContainer.new()
-	for edge in ["left","right","top","bottom"]: inset.add_theme_constant_override("margin_"+edge,14)
+	for edge in ["left","right","top","bottom"]: inset.add_theme_constant_override("margin_"+edge,_px(parent,14))
 	frame.add_child(inset)
 	var row: BoxContainer=VBoxContainer.new() if width<560.0 else HBoxContainer.new()
-	row.add_theme_constant_override("separation",13)
+	row.add_theme_constant_override("separation",_px(parent,13))
 	inset.add_child(row)
 	_mark(row,"twitch",Color("#bb91ff"),54)
 	var copy := VBoxContainer.new()
 	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	copy.add_theme_constant_override("separation",4)
+	copy.add_theme_constant_override("separation",_px(parent,4))
 	row.add_child(copy)
 	_label(copy,"Twitch",23,INK,true)
 	_label(copy,"Стриминг  ·  Аудитория  ·  Медийная карьера" if ru else "Streaming · Audience · Media career",14,MUTED,false,true)
@@ -325,12 +341,12 @@ static func _media(parent: Control,width: float,ru: bool) -> void:
 	locked.disabled=true
 	locked.focus_mode=Control.FOCUS_NONE
 	locked.mouse_default_cursor_shape=Control.CURSOR_ARROW
-	locked.custom_minimum_size=Vector2(210 if width>=850 else 144,42)
+	locked.custom_minimum_size=Vector2(_px(parent,210 if width>=850 else 144),_px(parent,42))
 	locked.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	locked.tooltip_text="Медийная карьера пока недоступна."
 	locked.add_theme_stylebox_override("disabled",UI.surface(Color("#272237"),Color("#4d4063"),7))
 	locked.add_theme_color_override("font_disabled_color",Color("#b4a1cd"))
-	locked.add_theme_font_size_override("font_size",13)
+	locked.add_theme_font_size_override("font_size",_px(parent,13))
 	row.add_child(locked)
 
 static func build(ui, parent: Control) -> void:
@@ -352,25 +368,34 @@ static func build(ui, parent: Control) -> void:
 	parent.add_child(root)
 
 	var viewport_width := float(ui.get_viewport_rect().size.x)
-	if is_instance_valid(ui.page_scroll) and ui.page_scroll.size.x > 100.0:
-		viewport_width = float(ui.page_scroll.size.x)
 	var viewport_height := float(ui.get_viewport_rect().size.y)
-	var available_width := maxf(560.0, viewport_width - 40.0)
-	var available_height := maxf(480.0, viewport_height - 190.0)
-
-	var primary_columns := 5 if available_width >= 1500.0 else (3 if available_width >= 900.0 else 2)
-	var secondary_columns := 4 if available_width >= 1500.0 else (2 if available_width >= 850.0 else 1)
-	var primary_gap := 14
-	var secondary_gap := 14
-	var primary_width := maxf(180.0, (available_width - float(primary_gap * (primary_columns - 1))) / float(primary_columns))
-	var secondary_width := maxf(220.0, (available_width - float(secondary_gap * (secondary_columns - 1))) / float(secondary_columns))
-	var height_factor := clampf(available_height / 850.0, 0.85, 1.0)
-	var hero_height := 158.0 * height_factor
-	var primary_height := 185.0 * height_factor
-	var secondary_height := 112.0 * height_factor
+	var available_width := viewport_width-40.0
+	var available_height := viewport_height-150.0
+	if is_instance_valid(ui.page_scroll):
+		if ui.page_scroll.size.x>100.0: available_width=ui.page_scroll.size.x-40.0
+		if ui.page_scroll.size.y>100.0: available_height=ui.page_scroll.size.y-24.0
+	available_width=maxf(320.0,available_width)
+	available_height=maxf(360.0,available_height)
+	var content_scale := maxf(0.5,float(ui.get_window().content_scale_factor))
+	var density := clampf(minf(1.0/content_scale,minf(available_width/1450.0,available_height/720.0)),1.0,1.5)
+	root.set_meta("start_page_density",density)
+	root.add_theme_constant_override("separation",_px(root,12))
+	# Breakpoints use the effective design width, not physical monitor pixels.
+	var design_width := available_width/density
+	var primary_columns := 5 if design_width>=1300.0 else (3 if design_width>=780.0 else (2 if design_width>=460.0 else 1))
+	var secondary_columns := 4 if design_width>=1100.0 else (2 if design_width>=460.0 else 1)
+	var primary_gap := 12
+	var secondary_gap := 12
+	# Let the grid distribute the real available width. Exact per-column minimums
+	# computed from the viewport overflow when a scrollbar or outer margin appears.
+	var primary_width := _px(root,170 if primary_columns>1 else 0)
+	var secondary_width := _px(root,180 if secondary_columns>1 else 0)
+	var hero_height := _px(root,158)
+	var primary_height := _px(root,185)
+	var secondary_height := _px(root,112)
 
 	var fields := {"tiles":{},"values":{},"bars":{}}
-	_hero(ui, root, hero_height, fields,available_width)
+	_hero(ui, root, hero_height, fields,design_width)
 
 	_section_heading(root, "01", "Площадки" if ru else "Platforms", "05  /  ОСНОВНЫЕ" if ru else "05  /  CORE")
 	var primary := _grid(root, primary_columns, primary_gap, 14)
@@ -385,7 +410,7 @@ static func build(ui, parent: Control) -> void:
 		_tile(ui, secondary, entry, false, Vector2(secondary_width, secondary_height), fields)
 
 	_section_heading(root,"03","Медийность" if ru else "Media","01  /  В РАЗРАБОТКЕ" if ru else "01  /  IN DEVELOPMENT")
-	_media(root,available_width,ru)
+	_media(root,design_width,ru)
 	var filler := Control.new()
 	filler.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	root.add_child(filler)
