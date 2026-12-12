@@ -90,7 +90,7 @@ __global__ void face_kernel(const double* inputs,const uint64_t* states,int jobs
     lengths[i]=int(trace.length);
     next[i]=rng.state;
 }
-__global__ void dm_kernel(const double* inputs,const uint64_t* states,int jobs,double* outputs,int* lengths,uint64_t* next,double* scratch,size_t scratch_stride){
+__global__ void dm_kernel(const double* inputs,const uint64_t* states,int jobs,uint32_t* outputs,int* lengths,uint64_t* next,double* scratch,size_t scratch_stride){
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=jobs)return;
     const double*p=inputs+size_t(i)*DM_IN;
@@ -128,7 +128,8 @@ struct Workspace {
     cudaStream_t stream=nullptr;
     bool poisoned=false;
     size_t slots=0;
-    DeviceBuffer<double> di,dout,dm_scratch;
+    DeviceBuffer<double> di,dm_scratch;
+    DeviceBuffer<uint32_t> dm_counts;
     DeviceBuffer<int8_t> face_bytes;
     DeviceBuffer<uint64_t> ds,dnext;
     DeviceBuffer<int> dl;
@@ -142,6 +143,7 @@ struct Workspace {
     std::vector<double> changed_values;
     std::vector<double> staged;
     std::vector<int8_t> face_staged;
+    std::vector<uint32_t> dm_staged;
     std::vector<int> sizes;
     std::vector<uint64_t> states;
     Workspace()=default;
@@ -167,7 +169,7 @@ struct Workspace {
         // before reserve, including a partial allocation failure.
         if(target*in_stride>di.capacity)std::fill(valid_lengths.begin(),valid_lengths.end(),0);
         if(!di.reserve(target*in_stride)||
-           !(face?face_bytes.reserve(target*out_stride):dout.reserve(target*out_stride))||
+           !(face?face_bytes.reserve(target*out_stride):dm_counts.reserve(target*out_stride))||
            !ds.reserve(target)||!dnext.reserve(target)||!dl.reserve(target)||
            (scratch_stride&&!dm_scratch.reserve(target*scratch_stride)))return false;
         slots=target;
@@ -175,10 +177,11 @@ struct Workspace {
         valid_lengths.resize(target,0);
         staged.resize(jobs*out_stride);
         if(face)face_staged.resize(jobs*out_stride);
+        else dm_staged.resize(jobs*out_stride);
         sizes.resize(jobs);states.resize(jobs);
         return true;
     }
-    size_t bytes() const {return di.bytes()+dout.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes()+dm_scratch.bytes()+face_bytes.bytes();}
+    size_t bytes() const {return di.bytes()+dm_counts.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes()+dm_scratch.bytes()+face_bytes.bytes();}
     int launch_threads(int jobs) const {
         // One independent RNG stream per job. Small batches formerly used
         // only one SM (64 jobs / 64 threads). Spread blocks over SMs instead.
@@ -276,7 +279,7 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
         if(!ptr)ptr=std::make_unique<Workspace>();
         auto& w=*ptr;
         if(!w.reserve(jobs,in_stride,out_stride,scratch_stride,face)){w.poisoned=true;return 3;}
-        const size_t ib=in_stride*sizeof(double),ob=out_stride*sizeof(double);
+        const size_t ib=in_stride*sizeof(double),ob=out_stride*sizeof(uint32_t);
         const size_t sb=size_t(jobs)*sizeof(uint64_t),lb=size_t(jobs)*sizeof(int);
         auto s=w.stream;
         size_t input_bytes=in_width*sizeof(double)*jobs;
@@ -297,7 +300,7 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
         if(cudaMemcpyAsync(w.ds.p,states,sb,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
         const int threads=w.launch_threads(jobs), blocks=(jobs+threads-1)/threads;
         if(face)face_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.face_bytes.p,w.dl.p,w.dnext.p);
-        else dm_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.dout.p,w.dl.p,w.dnext.p,w.dm_scratch.p,scratch_stride);
+        else dm_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.dm_counts.p,w.dl.p,w.dnext.p,w.dm_scratch.p,scratch_stride);
         if(cudaGetLastError()!=cudaSuccess)return w.fault(5);
         if(cudaMemcpyAsync(w.sizes.data(),w.dl.p,lb,cudaMemcpyDeviceToHost,s)!=cudaSuccess||
            cudaMemcpyAsync(w.states.data(),w.dnext.p,sb,cudaMemcpyDeviceToHost,s)!=cudaSuccess)return w.fault(6);
@@ -305,12 +308,12 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
         // padded doubles). Read metadata and payload in a single stream
         // synchronization; no round-trip just to discover trace lengths.
         const size_t payload_bytes=face?size_t(jobs)*FACE_OUT*sizeof(int8_t):
-                                            out_width*sizeof(double)*jobs;
+                                            out_width*sizeof(uint32_t)*jobs;
         if(face){
             if(cudaMemcpyAsync(w.face_staged.data(),w.face_bytes.p,payload_bytes,cudaMemcpyDeviceToHost,s)!=cudaSuccess)
                 return w.fault(6);
         }else if(!out_width||out_width>out_stride||
-           cudaMemcpy2DAsync(w.staged.data(),ob,w.dout.p,ob,out_width*sizeof(double),jobs,cudaMemcpyDeviceToHost,s)!=cudaSuccess){
+           cudaMemcpy2DAsync(w.dm_staged.data(),ob,w.dm_counts.p,ob,out_width*sizeof(uint32_t),jobs,cudaMemcpyDeviceToHost,s)!=cudaSuccess){
             return w.fault(6);
         }
         if(cudaStreamSynchronize(s)!=cudaSuccess)return w.fault(6);
@@ -322,8 +325,11 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
                 const int8_t* row=w.face_staged.data()+size_t(i)*FACE_OUT;
                 for(int j=0;j<n;++j)p[j]=double(row[j]);
                 if(!validate_face(p,n))return w.fault(7);
-            }else if(n<0||size_t(n)>out_width||!validate_dm(inputs+size_t(i)*in_stride,p,n)){
-                return w.fault(7);
+            }else{
+                if(n<0||size_t(n)>out_width)return w.fault(7);
+                const uint32_t* row=w.dm_staged.data()+size_t(i)*out_stride;
+                for(int j=0;j<n;++j)p[j]=double(row[j]);
+                if(!validate_dm(inputs+size_t(i)*in_stride,p,n))return w.fault(7);
             }
             // The public ABI is unchanged: exact doubles and zero tails.
             std::fill(p+n,p+out_stride,0.0);

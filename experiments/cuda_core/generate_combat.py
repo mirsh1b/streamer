@@ -32,9 +32,17 @@ def main():
     # in every device thread. Preserve initialization and first-use order.
     replacements = (
         ("void simulate_slice(const double*p,const RoundRng&r,double*out){",
-         "void simulate_slice(const double*p,const RoundRng&r,double*out,double*cache){"),
+         "void simulate_slice(const double*p,const RoundRng&r,uint32_t*out,double*cache){"),
         ("    std::array<double,MAX_N*MAX_N> cache;\n", ""),
         ("std::fill_n(cache.data(),n*n,-1.0);", "std::fill_n(cache,n*n,-1.0);"),
+        # All DM output cells are nonnegative integers. The existing input
+        # validator bounds streak/worst to 1e9 and events to 1e6. uint32_t
+        # represents every intermediate counter exactly; probabilities stay FP64.
+        ("double*w=out+winner*OUT,*l=out+loser*OUT;",
+         "uint32_t*w=out+winner*OUT,*l=out+loser*OUT;"),
+        ("out[i*OUT+3]=q[6];out[i*OUT+4]=q[7];",
+         "out[i*OUT+3]=uint32_t(q[6]);out[i*OUT+4]=uint32_t(q[7]);"),
+        ("w[0]+=1;l[1]+=1;", "++w[0];++l[1];"),
     )
     for old, new in replacements:
         if dm_body.count(old) != 1:
