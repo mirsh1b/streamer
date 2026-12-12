@@ -32,8 +32,13 @@ Write-Host 'PASS: direct Windows control reached MENU READY'
 # launcher executable, including spaces in its parent path.
 $portableLauncher = Join-Path $fixture 'NextRoundLauncher.exe'
 Copy-Item $source $portableLauncher -Force
-$portableRoot = Join-Path $fixture 'NextRound'
-$installedExe = Join-Path $portableRoot "$($m.commit)/NextRound.exe"
+$portableRoot = Join-Path $fixture 'From FACEIT to Legend'
+$oldPortableRoot = Join-Path $fixture 'NextRound'
+if ((Test-Path $oldPortableRoot) -and !(Test-Path (Join-Path $portableRoot 'current.json'))) { $portableRoot = $oldPortableRoot }
+$installedName = if ($m.brand_assets -eq $true) { 'From-FACEIT-to-Legend.exe' } else { 'NextRound.exe' }
+$installedExe = Join-Path $portableRoot "$($m.commit)/$installedName"
+$legacyInstalledExe = Join-Path $portableRoot "$($m.commit)/NextRound.exe"
+if (!(Test-Path $installedExe) -and (Test-Path $legacyInstalledExe)) { $installedExe = $legacyInstalledExe }
 $launcherLog = Join-Path $fixture "launcher-start.log"
 $diagnostic = Join-Path $data 'downloads.log'
 # The runner is disposable. Remove ONLY prior diagnostic files to prevent a
@@ -60,7 +65,7 @@ try {
         if (Test-Path $launcherLog) { Get-Content $launcherLog }
         if (Test-Path (Join-Path $data 'downloads.log')) { Get-Content -Encoding UTF8 (Join-Path $data 'downloads.log') -Tail 30 }
         Write-Host "Expected portable game: $installedExe; exists: $(Test-Path $installedExe)"
-        Get-CimInstance Win32_Process -Filter "Name='NextRound.exe'" | Select-Object ProcessId,ExecutablePath,CommandLine | Format-List
+        Get-CimInstance Win32_Process -Filter "Name='$installedName' OR Name='NextRound.exe'" | Select-Object ProcessId,ExecutablePath,CommandLine | Format-List
         $defaultLog = Join-Path $env:APPDATA "Godot/app_userdata/NEXT ROUND/logs/godot.log"
         if (Test-Path $defaultLog) { Get-Content $defaultLog -Tail 80 }
         if (Test-Path $health) { Get-Content $health | Tee-Object -FilePath launcher-game-health.log }

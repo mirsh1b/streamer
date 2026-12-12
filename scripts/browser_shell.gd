@@ -856,10 +856,12 @@ func _address_entered(raw: String) -> void:
 		return
 	var value := raw.strip_edges().to_lower().trim_suffix("/")
 	# Only the explicit local host or a short local route is accepted.
-	if value.begins_with("https://next-round.local/") or value.begins_with("http://next-round.local/"):
-		value = value.split("://",false,1)[1]
-	if value.begins_with("next-round.local/"):
-		value = value.trim_prefix("next-round.local/")
+	for host in ["from-faceit-to-legend.local","next-round.local"]:
+		if value.begins_with("https://"+host+"/") or value.begins_with("http://"+host+"/"):
+			value=value.split("://",false,1)[1]
+		if value.begins_with(host+"/"):
+			value=value.trim_prefix(host+"/")
+			break
 	# Resolve old addresses without opening duplicate site tabs.
 	if value=="home/profile":
 		game.call("_open_career_page","PROFILE")
@@ -1189,7 +1191,7 @@ func _update(force: bool = false) -> void:
 			tab_row.add_child(resize_handle)
 		_reveal_active_tab.call_deferred()
 	if not address.has_focus() and not _hint_error:
-		address.text = "next-round.local/"+("link" if site=="messages" else "hltv" if site=="scene" else site)
+		address.text = "from-faceit-to-legend.local/"+("link" if site=="messages" else "hltv" if site=="scene" else site)
 		if site=="home" and route["page"]=="OVERVIEW":
 			address.text=""
 			address.placeholder_text="Выберите сайт"

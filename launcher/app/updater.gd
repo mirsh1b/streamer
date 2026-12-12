@@ -1,7 +1,22 @@
 extends RefCounted
 const BASE := "https://github.com/mirsh1b/streamer/releases/"
 const LEGACY_ROOT := "user://versions"
+# Wire identifiers are immutable for old launchers and signed-off release manifests.
 const FILES := ["NextRound.exe", "NextRound.pck"]
+const PRODUCT_NAME := "From FACEIT to Legend"
+const BRAND_FILES := {"NextRound.exe":"From-FACEIT-to-Legend.exe","NextRound.pck":"From-FACEIT-to-Legend.pck"}
+
+static func asset_name(m: Dictionary, name: String) -> String:
+	return str(BRAND_FILES.get(name,name)) if m.get("brand_assets")==true else name
+
+# Previously downloaded or paused legacy files remain usable. Never rename
+# a live executable or duplicate a career merely to change a display name.
+static func file_path(folder: String, m: Dictionary, name: String) -> String:
+	var branded := folder.path_join(asset_name(m,name))
+	var legacy := folder.path_join(name)
+	if branded!=legacy and not FileAccess.file_exists(branded) and not FileAccess.file_exists(branded+".part") and (FileAccess.file_exists(legacy) or FileAccess.file_exists(legacy+".part")):
+		return legacy
+	return branded
 const PatchData = preload("res://patch_data.gd")
 
 static func hex(value: String, length: int) -> bool:
@@ -29,7 +44,13 @@ static func root() -> String:
 	if OS.has_environment("NR_LAUNCHER_TEST") and not OS.get_environment("NR_TEST_INSTALL_ROOT").is_empty():
 		return OS.get_environment("NR_TEST_INSTALL_ROOT")
 	if OS.get_name()=="Windows" and not OS.has_feature("editor"):
-		return OS.get_executable_path().get_base_dir().path_join("NextRound")
+		var parent := OS.get_executable_path().get_base_dir()
+		var branded := parent.path_join(PRODUCT_NAME)
+		var legacy := parent.path_join("NextRound")
+		# Existing portable installations keep their single authoritative root.
+		if DirAccess.dir_exists_absolute(legacy) and not FileAccess.file_exists(branded.path_join("current.json")):
+			return legacy
+		return branded
 	return LEGACY_ROOT
 
 static func state_path(name: String) -> String:
@@ -56,9 +77,9 @@ static func migrate_version(m: Dictionary) -> bool:
 	if DirAccess.make_dir_recursive_absolute(target_folder)!=OK: return false
 	for name in FILES:
 		var entry: Dictionary=m["files"][name]
-		var target := target_folder.path_join(name)
+		var target := file_path(target_folder,m,name)
 		if matches(target,entry): continue
-		var source := source_folder.path_join(name)
+		var source := file_path(source_folder,m,name)
 		if not matches(source,entry):
 			if name=="NextRound.pck" and standalone(m): continue
 			return false
@@ -96,7 +117,8 @@ static func migrate_legacy() -> Dictionary:
 			return {"ok":false,"error":"Не удалось перенести незавершённый патч"}
 		for name in ["NextRound.exe","NextRound.pck","NextRound.exe.part","NextRound.pck.part"]:
 			var source := legacy_directory(pending).path_join(name)
-			var target := folder.path_join(name)
+			var base_name := name.trim_suffix(".part")
+			var target := file_path(folder,pending,base_name)+(".part" if name.ends_with(".part") else "")
 			if not FileAccess.file_exists(source) or FileAccess.file_exists(target): continue
 			var temp := target+".migration"
 			if DirAccess.copy_absolute(source,temp)!=OK or DirAccess.rename_absolute(temp,target)!=OK:
@@ -112,7 +134,7 @@ static func migrate_legacy() -> Dictionary:
 	return {"ok":true,"migrated":true}
 
 static func source(m: Dictionary, name: String) -> String:
-	return BASE + "download/nr-game-" + str(m["commit"]) + "/" + name
+	return BASE + "download/nr-game-" + str(m["commit"]) + "/" + asset_name(m,name)
 
 static func read(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path): return {}
@@ -140,7 +162,7 @@ static func installed() -> Dictionary:
 static func present(m: Dictionary) -> bool:
 	if not valid(m): return false
 	for n in FILES:
-		var f := FileAccess.open(directory(m).path_join(n),FileAccess.READ)
+		var f := FileAccess.open(file_path(directory(m),m,n),FileAccess.READ)
 		if f == null or f.get_length() != int(m["files"][n]["size"]): return false
 	return true
 
@@ -152,14 +174,14 @@ static func standalone(m: Dictionary) -> bool:
 static func launch_present(m: Dictionary) -> bool:
 	if not valid(m): return false
 	if not standalone(m): return present(m)
-	var f := FileAccess.open(directory(m).path_join("NextRound.exe"),FileAccess.READ)
+	var f := FileAccess.open(file_path(directory(m),m,"NextRound.exe"),FileAccess.READ)
 	return f!=null and f.get_length()==int(m["files"]["NextRound.exe"]["size"])
 
 # Preserve the complete SHA-256 check; report missing bytes separately so
 # the UI can perform even the initial disk access on its launch worker.
 static func launch_verdict(m: Dictionary) -> String:
 	if not launch_present(m): return "missing"
-	var verified := verify(m) if not standalone(m) else FileAccess.get_sha256(directory(m).path_join("NextRound.exe"))==str(m["files"]["NextRound.exe"]["sha256"])
+	var verified := verify(m) if not standalone(m) else FileAccess.get_sha256(file_path(directory(m),m,"NextRound.exe"))==str(m["files"]["NextRound.exe"]["sha256"])
 	return "ok" if verified else "corrupt"
 
 static func verify_launch(m: Dictionary) -> bool:
@@ -169,7 +191,7 @@ static func verify(m: Dictionary, folder: String = "") -> bool:
 	if not valid(m): return false
 	var path := directory(m) if folder.is_empty() else folder
 	for n in FILES:
-		var full := path.path_join(n)
+		var full := file_path(path,m,n)
 		var f := FileAccess.open(full,FileAccess.READ)
 		if f == null or f.get_length() != int(m["files"][n]["size"]): return false
 		f.close()

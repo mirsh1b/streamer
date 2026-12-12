@@ -19,6 +19,7 @@ m = {
     "commit": os.environ["GITHUB_SHA"],
     "size": p.stat().st_size,
     "sha256": digest,
+    "brand_asset": True,
     "product_major": int(version.group(1)),
     "product_minor": int(version.group(2)),
     **({"product_edition": edition.group(1)} if edition else {}),
@@ -31,4 +32,6 @@ with packed.open("rb") as f:
     compressed_digest = hashlib.file_digest(f, "sha256").hexdigest()
 if packed.stat().st_size <= p.stat().st_size:
     m.update(compressed_size=packed.stat().st_size, compressed_sha256=compressed_digest)
+shutil.copyfile(p, d / "From-FACEIT-to-Legend-Launcher.exe")
+shutil.copyfile(packed, d / "From-FACEIT-to-Legend-Launcher.exe.gz")
 (d / "launcher-manifest.json").write_text(json.dumps(m), encoding="utf-8")

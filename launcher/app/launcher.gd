@@ -323,7 +323,7 @@ func _release_base() -> String:
 	return U.BASE
 
 func _asset_url(m: Dictionary, name: String) -> String:
-	return _release_base() + "download/nr-game-" + str(m["commit"]) + "/" + name
+	return _release_base() + "download/nr-game-" + str(m["commit"]) + "/" + U.asset_name(m,name)
 
 func _open_external(path: String) -> int:
 	return OS.shell_open(path)
@@ -2073,7 +2073,7 @@ func cleanup_abandoned_patch(manifest: Dictionary) -> void:
 	if not U.valid(manifest) or manifest.get("commit")==local.get("commit"): return
 	var folder := U.directory(manifest)
 	for name in DirAccess.get_files_at(folder):
-		if name=="NextRound.exe.part" or name.begins_with("NextRound.exe.part.delta-") or name=="NextRound.pck.part":
+		if name in ["NextRound.exe.part","NextRound.pck.part","From-FACEIT-to-Legend.exe.part","From-FACEIT-to-Legend.pck.part"] or name.begins_with("NextRound.exe.part.delta-") or name.begins_with("From-FACEIT-to-Legend.exe.part.delta-"):
 			DirAccess.remove_absolute(folder.path_join(name))
 
 # Never terminate a game automatically because its log is slow or missing.
@@ -2239,7 +2239,7 @@ func launch_installed(force_direct: bool=false) -> void:
 	status.text="Запуск игры…"
 	details.text="Файлы проверены · создание процесса"
 	DirAccess.remove_absolute(GAME_LOG)
-	var path := ProjectSettings.globalize_path(U.directory(manifest).path_join("NextRound.exe"))
+	var path := ProjectSettings.globalize_path(U.file_path(U.directory(manifest),manifest,"NextRound.exe"))
 	if force_direct:
 		var opened := await _direct_start_verified(path)
 		launching=false
@@ -2339,7 +2339,7 @@ func install(m: Dictionary) -> bool:
 	var pending_files: Array[String] = []
 	var candidates := [local,U.read(U.state_path("current.bak"))]
 	for n in U.FILES:
-		var target := folder.path_join(n)
+		var target := U.file_path(folder,m,n)
 		var size := int(m["files"][n]["size"])
 		var digest := str(m["files"][n]["sha256"])
 		if file_matches(target,size,digest): continue
@@ -2347,7 +2347,7 @@ func install(m: Dictionary) -> bool:
 		for candidate in candidates:
 			if not U.valid(candidate) or candidate["commit"]==m["commit"]: continue
 			if str(candidate["files"][n]["sha256"])!=digest: continue
-			var source := U.directory(candidate).path_join(n)
+			var source := U.file_path(U.directory(candidate),candidate,n)
 			if not file_matches(source,size,digest): continue
 			var reuse_part := target+".reuse"
 			if DirAccess.copy_absolute(source,reuse_part)==OK and file_matches(reuse_part,size,digest) and DirAccess.rename_absolute(reuse_part,target)==OK:
@@ -2361,20 +2361,20 @@ func install(m: Dictionary) -> bool:
 				download_total += size
 	start_ms = Time.get_ticks_msec()
 	for n in pending_files:
-		var target := folder.path_join(n)
+		var target := U.file_path(folder,m,n)
 		var part := target + ".part"
 		var size := int(m["files"][n]["size"])
 		if n=="NextRound.pck" and str(m.get("channel",""))=="windows-smoke-tested":
 			status.text = "Извлечение игрового пакета…"
 			details.text = "Без повторного скачивания PCK"
 			await get_tree().process_frame
-			if (await run_disk(Callable(U,"extract_pack").bind(folder.path_join("NextRound.exe"),part,size,str(m["files"][n]["sha256"]))))==true and DirAccess.rename_absolute(part,target)==OK:
+			if (await run_disk(Callable(U,"extract_pack").bind(U.file_path(folder,m,"NextRound.exe"),part,size,str(m["files"][n]["sha256"]))))==true and DirAccess.rename_absolute(part,target)==OK:
 				log_download("PCK извлечён из EXE; сэкономлено %d байт" % size)
 				continue
 			DirAccess.remove_absolute(part)
 			download_total += size
 			log_download("Извлечение PCK не прошло проверку; обычная загрузка")
-		status.text = "Загрузка " + n
+		status.text = "Загрузка " + U.asset_name(m,n)
 		speed_sample_ms = 0
 		var good := await download_self_asset(_asset_url(m,n),part,size,str(m["files"][n]["sha256"]))
 		downloading = false
@@ -2383,7 +2383,7 @@ func install(m: Dictionary) -> bool:
 			if rename_error!=OK: report_download_error("Не заменить файл · код %d" % rename_error)
 			DirAccess.remove_absolute(part)
 			busy = false
-			status.text = "Не удалось загрузить " + n
+			status.text = "Не удалось загрузить " + U.asset_name(m,n)
 			details.text = last_download_error if not last_download_error.is_empty() else "Подробности: Логи"
 			refresh()
 			return false
@@ -2415,14 +2415,14 @@ func finish_install(m: Dictionary) -> bool:
 # A single click locks the chosen release. New releases cannot change these
 # URLs or invalidate progress. No full-download fallback on a failed delta.
 func install_incremental(m: Dictionary, folder: String) -> bool:
-	var target := folder.path_join("NextRound.exe")
+	var target := U.file_path(folder,m,"NextRound.exe")
 	var stage := target+".part"
 	var size := int(m["files"]["NextRound.exe"]["size"])
 	var hash := str(m["files"]["NextRound.exe"]["sha256"])
 	if not file_matches(target,size,hash):
 		status.text = "Подготовка патча…"
 		details.text = "Сравнение с установленными файлами"
-		var old := U.directory(local).path_join("NextRound.exe") if U.valid(local) else ""
+		var old := U.file_path(U.directory(local),local,"NextRound.exe") if U.valid(local) else ""
 		var worker := Thread.new()
 		var err := worker.start(Callable(PatchData,"prepare").bind(old,local.get("patch_chunks",[]),stage,m["patch_chunks"],size))
 		if err!=OK: return patch_failed("Не удалось запустить подготовку патча")
@@ -2538,7 +2538,7 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 	# Final verified package extraction and activation are not interruptible.
 	patch_active=false
 	refresh()
-	var pack := folder.path_join("NextRound.pck")
+	var pack := U.file_path(folder,m,"NextRound.pck")
 	var pack_size := int(m["files"]["NextRound.pck"]["size"])
 	var pack_hash := str(m["files"]["NextRound.pck"]["sha256"])
 	if not file_matches(pack,pack_size,pack_hash):

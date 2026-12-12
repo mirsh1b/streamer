@@ -96,7 +96,7 @@ static func space_plan(m: Dictionary, folder: String) -> Dictionary:
 	var need := 0
 	for name in U.FILES:
 		var entry: Dictionary=m["files"][name]
-		var target := folder.path_join(name)
+		var target := U.file_path(folder,m,name)
 		if U.matches(target,entry): continue
 		var size := int(entry["size"])
 		var staged := false

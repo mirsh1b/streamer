@@ -31,7 +31,7 @@ static func positive_int(value: Variant, maximum: int) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value)>0 and float(value)<=maximum and floor(float(value))==float(value)
 
 static func asset(base: String, m: Dictionary) -> String:
-	return base + "download/" + str(m["tag"]) + "/NextRoundLauncher.exe"
+	return base + "download/" + str(m["tag"]) + ("/From-FACEIT-to-Legend-Launcher.exe" if m.get("brand_asset")==true else "/NextRoundLauncher.exe")
 
 static func verified(path: String, m: Dictionary) -> bool:
 	if not valid(m): return false

@@ -11,7 +11,11 @@ static func command(path: String,log_path: String,standalone: bool,headless: boo
 	var native_log := log_path.replace("/", "\\")
 	var args := '--log-file "'+native_log+'"'
 	if not standalone:
-		args+=' --main-pack "'+native_path.get_base_dir().path_join("NextRound.pck").replace("/", "\\")+'"'
+		var pack := path.get_basename()+".pck"
+		if not FileAccess.file_exists(pack):
+			var branded_pack := path.get_base_dir().path_join("From-FACEIT-to-Legend.pck")
+			pack = branded_pack if FileAccess.file_exists(branded_pack) else path.get_base_dir().path_join("NextRound.pck")
+		args+=' --main-pack "'+pack.replace("/", "\\")+'"'
 	if headless: args+=" --headless --max-fps 60"
 	var prefix := "$ErrorActionPreference='Stop'; $state="+literal(session+".started")+"; $end="+literal(session+".ended")+"; $cancel="+literal(session+".cancel")+"; $reply="+literal(session+".reply")+"; $log="+literal(native_log)+"; $readyFile="+literal(session+".ready")+"; $health="+literal(session+".health")+"; $stdout="+literal(session+".stdout")+"; $stderr="+literal(session+".stderr")+"; $headless="+("$true" if headless else "$false")+"; "
 	# Explicit per-child mode. Never inherit auto-CUDA in the CPU selection.

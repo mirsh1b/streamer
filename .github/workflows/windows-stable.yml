@@ -73,7 +73,7 @@ jobs:
           fi
           # Rank source commits by ancestry, not by when an old run was retried.
           # Already published candidates do not require another full EXE transfer.
-          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq 'select(([.assets[] | select(.state=="uploaded") | .name] | sort) == ["NextRound.exe","NextRound.pck","manifest.json"]) | .tag_name' 2>/dev/null || true)
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq 'select(([.assets[] | select(.state=="uploaded") | .name] | contains(["NextRound.exe","NextRound.pck","manifest.json"]))) | .tag_name' 2>/dev/null || true)
           published=""
           if [[ "$latest" =~ ^nr-game-([0-9a-f]{40})$ ]]; then published="${BASH_REMATCH[1]}"; fi
           ranked="$RUNNER_TEMP/nr-ranked-candidates"
@@ -176,6 +176,7 @@ jobs:
           # Preserve the actual bundled compute backend; old exports remain CPU-only.
           if original.get("save_data_dir") == "ftl-v1":
               manifest["save_data_dir"] = "ftl-v1"
+          manifest["brand_assets"] = True
           manifest["native_cuda"] = original.get("native_cuda") is True
           if manifest["native_cuda"]:
               manifest["native_cuda_arch"] = original.get("native_cuda_arch", "")
@@ -207,6 +208,8 @@ jobs:
           print("PASS: verified exact Windows-tested EXE and extracted matching PCK", sha)
           PY
           python launcher/patch_index.py "$RUNNER_TEMP/nr-publish"
+          cp "$RUNNER_TEMP/nr-publish/NextRound.exe" "$RUNNER_TEMP/nr-publish/From-FACEIT-to-Legend.exe"
+          cp "$RUNNER_TEMP/nr-publish/NextRound.pck" "$RUNNER_TEMP/nr-publish/From-FACEIT-to-Legend.pck"
       - name: Publish immutable game release and advance launcher pointer
         if: steps.candidate.outputs.already_current != 'true'
         env:
@@ -228,7 +231,7 @@ jobs:
           fi
           if gh release view "$tag" >/dev/null 2>&1; then
             if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true ]; then
-              gh release upload "$tag" NextRound.exe NextRound.pck manifest.json --clobber
+              gh release upload "$tag" NextRound.exe NextRound.pck From-FACEIT-to-Legend.exe From-FACEIT-to-Legend.pck manifest.json --clobber
             else
               # Never replace the payload of an already published version.
               for name in NextRound.exe NextRound.pck manifest.json; do
@@ -245,8 +248,20 @@ jobs:
               exit 0
             fi
           else
-            gh release create "$tag" NextRound.exe NextRound.pck manifest.json --draft --target main --title "From FACEIT to Legend ${SOURCE_SHA:0:7}" --notes "Automatically published from successful Windows export and Windows startup smoke test (Actions run $SOURCE_RUN). Full gameplay validation is independent; this is not a claim that every gameplay test passed. Game source commit: $SOURCE_SHA. The release tag is a distribution identifier; its Git target is main at publication, because the Actions token cannot tag historical commits with changed workflows."
+            gh release create "$tag" NextRound.exe NextRound.pck From-FACEIT-to-Legend.exe From-FACEIT-to-Legend.pck manifest.json --draft --target main --title "From FACEIT to Legend ${SOURCE_SHA:0:7}" --notes "Automatically published from successful Windows export and Windows startup smoke test (Actions run $SOURCE_RUN). Full gameplay validation is independent; this is not a claim that every gameplay test passed. Game source commit: $SOURCE_SHA. The release tag is a distribution identifier; its Git target is main at publication, because the Actions token cannot tag historical commits with changed workflows."
           fi
+          # Both branded assets must have exactly the legacy payload bytes.
+          gh release view "$tag" --json assets > "$RUNNER_TEMP/nr-brand-assets.json"
+          python - "$RUNNER_TEMP/nr-brand-assets.json" <<'PY'
+          import json, pathlib, sys
+          assets = {x["name"]: x for x in json.loads(pathlib.Path(sys.argv[1]).read_text())["assets"]}
+          manifest = json.loads(pathlib.Path("manifest.json").read_text())
+          for old, new in (("NextRound.exe","From-FACEIT-to-Legend.exe"),("NextRound.pck","From-FACEIT-to-Legend.pck")):
+              entry = manifest["files"][old]
+              assert assets[new]["size"] == entry["size"], new
+              if assets[new].get("digest"):
+                  assert assets[new]["digest"] == "sha256:" + entry["sha256"], new
+          PY
           gh release edit "$tag" --draft=false --prerelease=false --latest
           gh release view "$tag" --json tagName,isDraft,isPrerelease,assets,url
           # Verify the actual latest pointer and its manifest after publication.

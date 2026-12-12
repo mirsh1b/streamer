@@ -67,7 +67,7 @@ jobs:
   dispatch-cloud:
     # Only explicit pins and "both" requests fan out to both runner pools.
     # Ordinary pushes already use hosted Windows and must not dispatch a duplicate.
-    if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && ((github.event_name == 'push' && (contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_') || contains(github.event.head_commit.message || '', 'pinned'))) || (github.event_name == 'workflow_dispatch' && inputs.export_runner == 'both'))
+    if: github.repository_id == '1488523740' && github.ref == 'refs/heads/main' && ((github.event_name == 'push' && (contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_') || contains(github.event.head_commit.message || '', 'pinned'))) || (github.event_name == 'workflow_dispatch' && inputs.export_runner == 'both'))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     continue-on-error: true
@@ -200,7 +200,7 @@ jobs:
           retention-days: 7
 
   export:
-    if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main'
+    if: github.repository_id == '1488523740' && github.ref == 'refs/heads/main'
     # Normal game changes use hosted Windows immediately; explicit pins and
     # local/both requests share the existing two-PC pool.
     runs-on: ${{ ((github.event_name == 'push' && (contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_') || contains(github.event.head_commit.message || '', 'pinned'))) || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-2022' }}

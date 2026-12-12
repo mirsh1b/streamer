@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   dispatch-cloud:
-    if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.export_runner == 'both'
+    if: github.repository_id == '1488523740' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.export_runner == 'both'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     continue-on-error: true
@@ -153,7 +153,7 @@ jobs:
           if-no-files-found: warn
   windows-smoke:
     needs: build
-    runs-on: ${{ github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both') && 'streamer-windows-export' || 'windows-latest' }}
+    runs-on: ${{ github.repository_id == '1488523740' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both') && 'streamer-windows-export' || 'windows-latest' }}
     timeout-minutes: 15
     defaults:
       run:
@@ -237,7 +237,7 @@ jobs:
           title="From FACEIT to Legend Launcher $product"
           notes="Windows x64 launcher $product. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
           if ! gh release view "$immutable" >/dev/null 2>&1; then
-            gh release create "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz --target main --prerelease --latest=false --title "$title · build $GITHUB_RUN_NUMBER"
+            gh release create "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz dist/From-FACEIT-to-Legend-Launcher.exe dist/From-FACEIT-to-Legend-Launcher.exe.gz --target main --prerelease --latest=false --title "$title · build $GITHUB_RUN_NUMBER"
           fi
           # Never move the update pointer to an incomplete immutable download.
           # Compare the uploaded bytes' metadata with the exact tested files.
@@ -261,7 +261,7 @@ jobs:
               print(f"Verified published asset {path.name}: {path.stat().st_size} bytes")
           PY
           }
-          verify_assets "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz
+          verify_assets "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz dist/From-FACEIT-to-Legend-Launcher.exe dist/From-FACEIT-to-Legend-Launcher.exe.gz
           # Preserve the endpoint already embedded in every v1 installation.
           tag=nr-launcher-v1
           mkdir -p "$RUNNER_TEMP/previous-launcher"
@@ -270,15 +270,15 @@ jobs:
             if [ "$previous" -gt "$GITHUB_RUN_NUMBER" ]; then echo "Newer launcher already published"; exit 0; fi
           fi
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/NextRoundLauncher.exe dist/From-FACEIT-to-Legends.exe dist/launcher-preview.png --clobber
+            gh release upload "$tag" dist/NextRoundLauncher.exe dist/From-FACEIT-to-Legends.exe dist/From-FACEIT-to-Legend-Launcher.exe dist/launcher-preview.png --clobber
             gh release edit "$tag" --title "$title" --notes "$notes"
           else
-            gh release create "$tag" dist/NextRoundLauncher.exe dist/From-FACEIT-to-Legends.exe dist/launcher-preview.png --target main --prerelease --latest=false --title "$title" --notes "$notes"
+            gh release create "$tag" dist/NextRoundLauncher.exe dist/From-FACEIT-to-Legends.exe dist/From-FACEIT-to-Legend-Launcher.exe dist/launcher-preview.png --target main --prerelease --latest=false --title "$title" --notes "$notes"
           fi
           # Confirm the EXE before advertising its manifest to installed launchers.
           verify_assets "$tag" dist/NextRoundLauncher.exe
           gh release upload "$tag" dist/launcher-manifest.json --clobber
-          verify_assets "$tag" dist/NextRoundLauncher.exe dist/From-FACEIT-to-Legends.exe dist/launcher-manifest.json
+          verify_assets "$tag" dist/NextRoundLauncher.exe dist/From-FACEIT-to-Legends.exe dist/From-FACEIT-to-Legend-Launcher.exe dist/launcher-manifest.json
           # Verify the actual published pointer, not just a successful upload.
           mkdir -p "$RUNNER_TEMP/published-launcher"
           gh release download "$tag" --pattern launcher-manifest.json --dir "$RUNNER_TEMP/published-launcher" --clobber
@@ -288,5 +288,5 @@ jobs:
           {
             echo "## Verified launcher $product publication"
             echo "Build: $GITHUB_RUN_NUMBER ($GITHUB_SHA)"
-            echo "Download: https://github.com/$GH_REPO/releases/download/$tag/From-FACEIT-to-Legends.exe"
+            echo "Download: https://github.com/$GH_REPO/releases/download/$tag/From-FACEIT-to-Legend-Launcher.exe"
           } >> "$GITHUB_STEP_SUMMARY"
