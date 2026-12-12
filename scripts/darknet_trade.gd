@@ -24,7 +24,39 @@ static func state(c: Dictionary) -> Dictionary:
 	if not s.get("cost_basis") is Dictionary: s["cost_basis"]={}
 	if not s.get("resale_profit") is Dictionary: s["resale_profit"]={}
 	c["darknet_market"]=s
+	if int(s.get("price_schema",0))<Pricing.PRICE_SCHEMA:
+		# Set before resolving account payloads, so normalization is idempotent.
+		s["price_schema"]=Pricing.PRICE_SCHEMA
+		_reprice_legacy_listings(c,s)
 	return s
+
+# Migrate live offers once, not completed sales, cost basis or balances.
+# Rotate serials on price changes so a stale confirmation cannot buy at
+# another price. Existing low-ELO asks retain their relative discount.
+static func _reprice_legacy_listings(c: Dictionary,s: Dictionary) -> void:
+	var rows: Dictionary=s["listings"]
+	for uid in rows.keys():
+		if not rows[uid] is Dictionary:
+			rows.erase(uid)
+			continue
+		var listing: Dictionary=rows[uid]
+		var account:=find(c,str(listing.get("seller","")),str(uid))
+		if account.is_empty():
+			rows.erase(uid)
+			continue
+		var elo:=int(account["data"].get("elo",650))
+		var old_price:=int(listing.get("price",0))
+		if old_price<=0 or not Pricing.sale_elo_allowed(elo):
+			rows.erase(uid)
+			continue
+		var price:=old_price
+		if elo<=Pricing.LOW_ELO_CEILING:
+			price=maxi(1,roundi(float(old_price)/Pricing.LOW_ELO_PRICE_DIVISOR))
+		price=mini(price,Pricing.max_listing_price(elo))
+		if price!=old_price:
+			s["serial"]=int(s["serial"])+1
+			listing["serial"]=s["serial"]
+			listing["price"]=price
 
 static func person(c: Dictionary, owner: String) -> Dictionary:
 	return Lookup.active(c.get("faceit_players",[]),owner)
@@ -145,6 +177,7 @@ static func publish(c: Dictionary, owner: String, uid: String, price: int, day: 
 	if uid.is_empty() or price<1 or price>MAX_PRICE or not eligible(c,owner,day) or busy(c,owner): return false
 	var a:=find(c,owner,uid)
 	if a.is_empty() or a["locked"] or not Pricing.sale_elo_allowed(int(a["data"].get("elo",650))) or not can_transfer(c,owner,a): return false
+	if price>Pricing.max_listing_price(int(a["data"].get("elo",650))): return false
 	if owner=="you" and inventory(c,owner).size()==1 and not confirmed: return false
 	var s:=state(c)
 	var rows: Dictionary=s["listings"]
@@ -332,6 +365,7 @@ static func can_purchase(c: Dictionary,buyer: String,uid: String,day: int,expect
 	if seller==buyer or not eligible(c,buyer,day) or not eligible(c,seller,day) or busy(c,buyer) or busy(c,seller): return false
 	var a:=find(c,seller,uid)
 	if a.is_empty() or a["locked"] or not Pricing.sale_elo_allowed(int(a["data"].get("elo",650))) or not can_transfer(c,seller,a): return false
+	if price>Pricing.max_listing_price(int(a["data"].get("elo",650))): return false
 	if Registration.wallet(c,seller).is_empty() or Registration.wallet(c,buyer).is_empty(): return false
 	var reserved := Accounts.reserved_slots(c) if buyer=="you" else 0
 	return Pricing.can_buy(c,buyer,price,inventory(c,buyer).size()+reserved)
@@ -534,10 +568,13 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 		if day-int(row["day"])>=EXPIRY or not eligible(c,owner,day) or account.is_empty() or bool(account.get("locked",false)) or not Pricing.sale_elo_allowed(int(account["data"].get("elo",650))) or not can_transfer(c,owner,account):
 			rows.erase(uid)
 			continue
-		# Sellers adjust stale asks, but player prices are never changed.
+		# Revalidate the ceiling when rating changes; only NPC asks decay with age.
 		var age := day-int(row["day"])
+		var revised:=mini(int(row["price"]),Pricing.max_listing_price(int(account["data"].get("elo",650))))
 		if owner!="you" and age>0 and age%7==0:
-			row["price"]=maxi(1,roundi(float(row["price"])*0.92))
+			revised=maxi(1,roundi(float(revised)*0.92))
+		if revised!=int(row["price"]):
+			row["price"]=revised
 			s["serial"]=int(s["serial"])+1
 			row["serial"]=s["serial"]
 	var intentions: Dictionary=c.get("faceit_account_economy",{}).get("intentions",{})
@@ -547,7 +584,13 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 			var intent: Dictionary=intentions[owner]
 			if intent.get("kind")=="SELL":
 				var uid := slot_uid(c,str(owner),str(intent.get("account_id","")))
-				if not rows.has(uid): publish(c,str(owner),uid,int(intent.get("ask",0)),day)
+				if not rows.has(uid):
+					var account:=find(c,str(owner),uid)
+					if not account.is_empty():
+						var data: Dictionary=account["data"].duplicate()
+						data["created"]=account["created"]
+						var current_quote:=Pricing.quote(data,day)
+						if current_quote>0: publish(c,str(owner),uid,mini(int(intent.get("ask",0)),current_quote),day)
 	# Owners who sold their only account reconsider periodically, not immediately.
 	for p in c.get("faceit_players",[]):
 		if not bool(p.get("faceit_no_account",false)) or str(p["id"]) in excluded: continue

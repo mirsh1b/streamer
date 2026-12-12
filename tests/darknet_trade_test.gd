@@ -60,9 +60,10 @@ func _initialize()->void:
 	var candidate:=Trade.person(c,"npc_0995")
 	var old_uid:=Trade.slot_uid(c,"npc_0995","npc_0995")
 	candidate["elo"]=999
-	assert(not Trade.publish(c,"npc_0995",old_uid,150,21))
+	assert(not Trade.publish(c,"npc_0995",old_uid,50,21))
 	candidate["elo"]=1000
-	assert(Trade.publish(c,"npc_0995",old_uid,150,21))
+	assert(not Trade.publish(c,"npc_0995",old_uid,150,21))
+	assert(Trade.publish(c,"npc_0995",old_uid,50,21))
 	candidate["elo"]=999
 	assert(not Trade.can_purchase(c,"npc_0994",old_uid,21))
 	candidate["elo"]=1000
@@ -78,8 +79,8 @@ func _initialize()->void:
 	assert(p["elo"]==650 and p["skill"]==34.0 and p["matches"]==0)
 	assert(c["skin_market"]["npc"]["npc_0995"]["balance"]==0)
 	var original:=Trade.slot_uid(c,"you","main")
-	assert(Trade.publish(c,"you",original,90,22,true))
-	assert(Trade.publish(c,"you",original,100,22,true))
+	assert(Trade.publish(c,"you",original,45,22,true))
+	assert(Trade.publish(c,"you",original,60,22,true))
 	assert(Trade.cancel(c,"you",original))
 	assert(not Trade.purchase(c,"npc_0994",original,22))
 	assert(Trade.publish(c,"you",uid,1000,22,true))
@@ -92,8 +93,8 @@ func _initialize()->void:
 	assert(not Trade.publish(c,"npc_0994",uid,1000,22))
 	alias.erase("darknet_contract")
 	assert(c["elo"]==1000 and not Accounts.signed_in(c))
-	assert(not Trade.publish(c,"you",original,100,22))
-	assert(Trade.publish(c,"you",original,100,22,true))
+	assert(not Trade.publish(c,"you",original,60,22))
+	assert(Trade.publish(c,"you",original,60,22,true))
 	assert(Trade.purchase(c,"npc_0994",original,22))
 	assert(not Accounts.has_account(c))
 	assert(not Trade.purchase(c,"npc_0994",original,22))

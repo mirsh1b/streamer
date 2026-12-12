@@ -98,6 +98,7 @@ func _initialize()->void:
 	var seller: String=c["faceit_players"][90]["id"]
 	var buyer: String=c["faceit_players"][91]["id"]
 	var next_buyer: String=c["faceit_players"][92]["id"]
+	Trade.person(c,seller)["elo"]=1500 # Eligible account under the new price ceiling.
 	uid=Trade.slot_uid(c,seller,seller)
 	assert(Trade.publish(c,seller,uid,100,1))
 	assert(Trade.purchase(c,buyer,uid,1))

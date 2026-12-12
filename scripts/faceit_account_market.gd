@@ -1,7 +1,10 @@
 extends RefCounted
 # Pricing and intentions only. No listing, account ownership or money is changed here.
 const RATINGS := [400,500,1000,1500,2000,2500,3000,3500,4000,4500]
-const PRICES := [20,90,250,700,1800,4500,10000,25000,60000,150000]
+const PRICES := [4,18,50,140,360,900,10000,25000,60000,150000]
+const PRICE_SCHEMA := 2
+const LOW_ELO_PRICE_DIVISOR := 5.0
+const LOW_ELO_CEILING := 2500
 const REGISTRATION := 100
 const ACCOUNT_LIMIT := 5
 const MIN_SALE_ELO := 1000
@@ -16,6 +19,11 @@ static func base_price(elo: int) -> int:
 			var f := float(elo-RATINGS[i-1])/float(RATINGS[i]-RATINGS[i-1])
 			return roundi(lerpf(float(PRICES[i-1]),float(PRICES[i]),f))
 	return PRICES[-1]+mini(5500,elo-RATINGS[-1])*180
+
+# Same ceiling for NPC and human orders: no manual ask can exceed the
+# maximum legal quote. The expensive 3000+ rating anchors stay unchanged.
+static func max_listing_price(elo: int) -> int:
+	return maxi(1,roundi(float(base_price(elo))*1.35))
 
 static func quote(account: Dictionary, day: int, buyers: int = 0, sellers: int = 0) -> int:
 	if account.is_empty() or bool(account.get("permanent_ban",false)) or int(account.get("banned_until",0))>day:
@@ -89,13 +97,13 @@ static func intent(p: Dictionary, wallet: Dictionary, owned: Array, day: int) ->
 		for account in owned:
 			if bool(account.get("locked",false)) or not sale_elo_allowed(int(account.get("elo",650))) or int(account.get("elo",650))>1250: continue
 			var value := quote(account,day)
-			if value>=40 and value<ask and (count>1 or int(account.get("matches",0))>=10):
+			if value>=8 and value<ask and (count>1 or int(account.get("matches",0))>=10):
 				cheapest=account
 				ask=value
 		if not cheapest.is_empty(): return {"kind":"SELL","account_id":str(cheapest.get("id","")),"ask":ask,"reentry_cost":REGISTRATION if count==1 else 0}
 	var skill := float(p.get("skill",34.0))
-	if count<ACCOUNT_LIMIT and available>=250 and roll>=900 and roll<950 and style in ["TRADER","GRINDER","COLLECTOR"]:
-		return {"kind":"BUY","budget":mini(available,400),"target_elo":1000+50*(roll%5),"max_gap":150}
+	if count<ACCOUNT_LIMIT and available>=50 and roll>=900 and roll<950 and style in ["TRADER","GRINDER","COLLECTOR"]:
+		return {"kind":"BUY","budget":mini(available,80),"target_elo":1000+50*(roll%5),"max_gap":150}
 	if count<ACCOUNT_LIMIT and available>=250 and roll>=950 and style in ["SPENDER","TRADER","COLLECTOR","GRINDER"]:
 		return {"kind":"BUY","budget":mini(available,roundi(available*0.65)),"target_elo":clampi(roundi(650+skill*25),MIN_SALE_ELO,4000)}
 	if available>=20 and roll>=985 and style in ["SPENDER","GRINDER"]:

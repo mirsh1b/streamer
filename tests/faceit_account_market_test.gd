@@ -7,6 +7,12 @@ func _initialize() -> void:
 		var price := Market.quote({"elo":elo,"matches":100,"created":1},365)
 		assert(price>=last)
 		last=price
+	assert(Market.base_price(1000)==50)
+	assert(Market.base_price(1200)==86)
+	assert(Market.base_price(1500)==140)
+	assert(Market.base_price(2000)==360)
+	assert(Market.base_price(2500)==900)
+	assert(Market.max_listing_price(1200)==116)
 	assert(Market.base_price(3000)==10000)
 	assert(Market.base_price(4000)==60000)
 	assert(Market.quote({"elo":650,"matches":0},1)<100)

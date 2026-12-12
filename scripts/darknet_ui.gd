@@ -612,10 +612,12 @@ func _sell() -> void:
 	price.name="DarknetSalePrice"
 	price.custom_minimum_size.y=46
 	price.min_value=1
-	price.max_value=10000000
+	price.max_value=Market.max_listing_price(int(a["elo"]))
+	price.allow_greater=false
 	price.prefix="$ "
-	price.value=maxi(1,int(existing.get("price",draft.get("amount",a["quote"]))))
+	price.value=clampi(int(existing.get("price",draft.get("amount",a["quote"]))),1,int(price.max_value))
 	box.add_child(price)
+	_label(box,"Максимальная рыночная цена: $%d"%int(price.max_value),12,MUTED)
 	var amounts:=_flow(box)
 	var net:=_stat(amounts,"Ты получишь","",GREEN)
 	var fee:=_stat(amounts,"Комиссия","",MUTED)

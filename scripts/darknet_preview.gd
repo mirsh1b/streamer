@@ -72,6 +72,7 @@ static func offers(c: Dictionary) -> Array:
 		var a:=Trade.find(c,owner,str(row["uid"]))
 		if a.is_empty() or a["locked"] or not Market.sale_elo_allowed(int(a["data"].get("elo",650))): continue
 		var data: Dictionary=a["data"]
+		if int(row["price"])>Market.max_listing_price(int(data.get("elo",650))): continue
 		var nickname:=str(a["name"])
 		# Legacy NPC identity and main account share a name; mask this until transfer.
 		if owner!="you" and nickname==str(Trade.person(c,owner).get("name","")):
