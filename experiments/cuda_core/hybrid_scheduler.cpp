@@ -62,6 +62,20 @@ struct Job {
     std::condition_variable ready;
 };
 using JobPtr=std::shared_ptr<Job>;
+// Owned solely by the GPU coordinator. Retain the backing allocations
+// across calls; only the used input rows are overwritten. Public CUDA
+// functions read exactly the supplied lengths, not old padding.
+struct BatchStorage {
+    std::vector<double> inputs,outputs;
+    std::array<int,MAX_BATCH> input_lengths{},lengths{};
+    std::array<uint64_t,MAX_BATCH> states{},next{};
+    void resize(int n,int in_stride,int out_stride){
+        inputs.resize(size_t(n)*in_stride);
+        outputs.resize(size_t(n)*out_stride);
+        std::fill_n(lengths.begin(),n,0);
+        std::fill_n(next.begin(),n,uint64_t(0));
+    }
+};
 bool valid_input(int kind,int len){
     return kind==0?len==FACE_IN:kind==1&&len>=20&&len<=DM_IN;
 }
@@ -88,6 +102,7 @@ class Scheduler {
         std::thread::hardware_concurrency()-2:1u);
     std::array<uint64_t,4> memory_{};
     uint64_t next_wave_=1;
+    std::array<BatchStorage,2> storage_{};
     bool healthy(int kind) const {
         return mode_!=0&&!stopping_&&!unavailable_&&!pressure_&&!stats_[kind].quarantine;
     }
@@ -153,14 +168,32 @@ class Scheduler {
         const auto before=Clock::now();
         double queue_us=0.0;
         for(const auto& j:batch)queue_us=std::max(queue_us,double(std::chrono::duration_cast<Micros>(before-j->enqueued).count()));
+        // Do not launch work whose measured cost already exhausts the
+        // deadline. CPU callers never need to wait for that GPU batch.
+        if(!shadow){
+            bool late=false;
+            {
+                std::lock_guard<std::mutex> g(lock_);
+                const auto& timing=stats_[kind].by_size[ready_wave?1:0][n];
+                const double deadline_us=double(std::chrono::duration_cast<Micros>(DEADLINE).count());
+                late=queue_us+timing.gpu_us>=deadline_us;
+            }
+            if(late){reject(batch);return;}
+        }
         const int in_stride=kind==0?FACE_IN:DM_IN,out_stride=kind==0?FACE_OUT:DM_OUT;
-        std::vector<double> inputs(size_t(n)*in_stride,0.0),outputs(size_t(n)*out_stride);
-        std::vector<int> input_lengths(n),lengths(n);
-        std::vector<uint64_t> states(n),next(n);
+        auto& store=storage_[kind];
+        store.resize(n,in_stride,out_stride);
+        auto& inputs=store.inputs;auto& outputs=store.outputs;
+        auto& input_lengths=store.input_lengths;auto& lengths=store.lengths;
+        auto& states=store.states;auto& next=store.next;
         double sum_cpu=0.0;
         for(int i=0;i<n;++i){
             const auto& j=batch[i];
-            std::copy(j->input.begin(),j->input.end(),inputs.begin()+size_t(i)*in_stride);
+            double* row=inputs.data()+size_t(i)*in_stride;
+            std::copy(j->input.begin(),j->input.end(),row);
+            // Fixed public pitches may transfer padding; never send stale
+            // cells belonging to a previous job.
+            std::fill(row+j->input.size(),row+in_stride,0.0);
             states[i]=j->state;input_lengths[i]=int(j->input.size());sum_cpu+=double(j->cpu_us);
         }
         const int rc=kind==0?
@@ -221,8 +254,19 @@ class Scheduler {
             for(const auto& j:pending)if(!j->shadow)complete(j,false);
             return;
         }
+        std::vector<JobPtr> batch;
+        try{batch.reserve(MAX_QUEUE);}catch(...){
+            std::deque<JobPtr> pending;
+            {
+                std::lock_guard<std::mutex> g(lock_);
+                unavailable_=true;pending.swap(queue_);
+                for(const auto&j:pending)if(j->shadow)++stats_[j->kind].dropped;
+            }
+            for(const auto&j:pending)if(!j->shadow)complete(j,false);
+            return;
+        }
         for(;;){
-            std::vector<JobPtr> batch;
+            batch.clear();
             {
                 std::unique_lock<std::mutex> g(lock_);
                 work_.wait(g,[this]{return stopping_||!queue_.empty();});
@@ -261,7 +305,12 @@ class Scheduler {
                 if(!batch.empty()){
                     // Remove requests already abandoned by timed-out callers.
                     batch.erase(std::remove_if(batch.begin(),batch.end(),[](const JobPtr&j){
-                        std::lock_guard<std::mutex> g(j->lock);return j->abandoned;
+                        std::lock_guard<std::mutex> g(j->lock);
+                        if(j->abandoned)return true;
+                        if(!j->shadow&&Clock::now()>=j->enqueued+DEADLINE){
+                            j->done=true;j->ok=false;j->ready.notify_one();return true;
+                        }
+                        return false;
                     }),batch.end());
                     if(!batch.empty()&&batch.front()->shadow){
                         // Preserve the exact size of a diagnostic wave or drop
@@ -402,13 +451,30 @@ public:
         stats_[kind].accepted+=accepted;stats_[kind].fallback+=count-accepted;
         return accepted;
     }
+    // Cancel only unlaunched candidates and diagnostics. In-flight GPU
+    // jobs still own detached inputs; the final health gate rejects them.
+    // No queue allocation, CUDA API, or GPU synchronization on the UI path.
+    void cancel_pending_locked(int kind){
+        for(auto it=queue_.begin();it!=queue_.end();){
+            const auto&j=*it;
+            if(kind>=0&&j->kind!=kind){++it;continue;}
+            if(j->shadow)++stats_[j->kind].dropped;
+            else complete(j,false);
+            it=queue_.erase(it);
+        }
+    }
     void quarantine(int kind){
         if(kind<0||kind>1)return;
         std::lock_guard<std::mutex> g(lock_);
-        stats_[kind].quarantine=true;work_.notify_one();
+        stats_[kind].quarantine=true;
+        cancel_pending_locked(kind);
+        work_.notify_one();
     }
     void pressure(int busy){
-        std::lock_guard<std::mutex> g(lock_);pressure_=busy!=0;work_.notify_one();
+        std::lock_guard<std::mutex> g(lock_);
+        pressure_=busy!=0;
+        if(pressure_)cancel_pending_locked(-1);
+        work_.notify_one();
     }
     int metrics(uint64_t*out,int count){
         if(!out||count<30)return 1;
