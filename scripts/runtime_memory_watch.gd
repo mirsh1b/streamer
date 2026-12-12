@@ -74,13 +74,16 @@ func _linux_rss() -> int:
 
 func _process(_delta: float) -> void:
 	var pid:=int(_probe.get("pid",-1))
+	# The command prints just one number. Do not touch the pipe while the
+	# child is starting/running; even a nominally nonblocking pipe is not
+	# needed until exit. A timeout still terminates a stuck probe.
+	if pid>0 and OS.is_process_running(pid):
+		if Time.get_ticks_msec()>=_deadline: _finish(-1)
+		return
 	var pipe: FileAccess=_probe.get("stdio")
 	if pipe!=null: _output.append_array(pipe.get_buffer(128))
-	if _output.size()>1024 or Time.get_ticks_msec()>=_deadline:
-		_finish(-1)
-	elif pid<=0 or not OS.is_process_running(pid):
-		var value:=_output.get_string_from_utf8().strip_edges()
-		_finish(int(value) if value.is_valid_int() and int(value)>0 else -1)
+	var value:=_output.get_string_from_utf8().strip_edges()
+	_finish(int(value) if value.is_valid_int() and int(value)>0 else -1)
 
 func _finish(rss: int) -> void:
 	var pid:=int(_probe.get("pid",-1))

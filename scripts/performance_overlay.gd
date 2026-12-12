@@ -19,6 +19,9 @@ var probe_kind := ""
 var probe_age := 0.0
 var probe_output := PackedByteArray()
 var peak_observed_ram:=0
+var frame_last_us:=0
+var frame_peak_ms:=0.0
+var frame_peak_due:=0
 
 func _ready() -> void:
 	layer = 120
@@ -36,6 +39,9 @@ func _input(event: InputEvent) -> void:
 			cpu_previous.clear()
 			sample_due = 0.0
 			fps_due = 0.0
+			frame_last_us=Time.get_ticks_usec()
+			frame_peak_ms=0.0
+			frame_peak_due=frame_last_us+2000000
 			_set_metric("CPU", -1.0)
 			_set_metric("GPU", -1.0)
 			values["ОЗУ"].text = "—"
@@ -99,6 +105,7 @@ func _build() -> void:
 	_add_metric(body, "GPU", "система", GREEN, true)
 	_add_metric(body, "ОЗУ", "игра", AMBER, false)
 	_add_metric(body, "ПИК ОЗУ", "наблюд.", AMBER, false)
+	_add_metric(body, "ПИК КАДРА", "2 сек.", AMBER, false)
 	_add_metric(body, "УЗЛЫ", "сцена", CYAN, false)
 	_add_metric(body, "РЕСУРСЫ", "", CYAN, false)
 	_add_metric(body, "СИРОТЫ", "вне дерева", AMBER, false)
@@ -143,6 +150,13 @@ func _set_ram(bytes: int) -> void:
 	values["ПИК ОЗУ"].text="%.2f ГиБ"%(float(peak_observed_ram)/1073741824.0) if peak_observed_ram>0 else "—"
 
 func _process(delta: float) -> void:
+	var now:=Time.get_ticks_usec()
+	if frame_last_us>0: frame_peak_ms=maxf(frame_peak_ms,float(now-frame_last_us)/1000.0)
+	frame_last_us=now
+	if now>=frame_peak_due:
+		values["ПИК КАДРА"].text="%.1f мс"%frame_peak_ms
+		frame_peak_ms=0.0
+		frame_peak_due=now+2000000
 	fps_due -= delta
 	if fps_due <= 0.0:
 		fps_due = 0.4
@@ -155,7 +169,7 @@ func _process(delta: float) -> void:
 		_poll_probe()
 	sample_due -= delta
 	if sample_due <= 0.0:
-		sample_due = 1.0 if OS.get_name() == "Linux" else 3.0
+		sample_due = 1.0 if OS.get_name() == "Linux" else 5.0
 		values["УЗЛЫ"].text=str(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
 		values["РЕСУРСЫ"].text=str(int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)))
 		values["СИРОТЫ"].text=str(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))) if OS.is_debug_build() else "—"
@@ -227,17 +241,17 @@ func _start_probe(exe: String, args: PackedStringArray, kind: String) -> void:
 
 func _poll_probe() -> void:
 	var pid := int(probe.get("pid", -1))
-	var pipe: FileAccess = probe.get("stdio")
-	if pipe != null:
-		probe_output.append_array(pipe.get_buffer(4096))
 	if pid > 0 and OS.is_process_running(pid):
-		if probe_age > 8.0 or probe_output.size() > 16384:
+		if probe_age > 8.0:
 			if probe_kind == "windows":
 				_set_metric("CPU", -1.0)
 				_set_ram(-1)
 			_stop_probe()
 			_set_metric("GPU", -1.0)
 		return
+	# Both probe commands have bounded, small stdout. Read after exit only.
+	var pipe: FileAccess = probe.get("stdio")
+	if pipe != null: probe_output.append_array(pipe.get_buffer(4096))
 	var output := probe_output.get_string_from_utf8().strip_edges()
 	if probe_kind == "windows":
 		var data = JSON.parse_string(output) if not output.is_empty() else null

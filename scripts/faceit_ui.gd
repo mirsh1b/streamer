@@ -70,7 +70,7 @@ static func update_online_label(ui, label: Label, supplied: Dictionary={}) -> vo
 	if population.is_empty():
 		var cache:=_online_cache(ui)
 		population=cache.get("population",{})
-		if population.is_empty() or Time.get_ticks_msec()-int(cache.get("at",0))>=ONLINE_REFRESH_MS:
+		if population.is_empty() or (not bool(ui.live_page_refreshing) and not bool(ui.clock_step_active) and Time.get_ticks_msec()-int(cache.get("at",0))>=ONLINE_REFRESH_MS):
 			if bool(ui.get_meta("faceit_online_sampling",false)):
 				if population.is_empty(): return
 			else:
@@ -275,7 +275,7 @@ static func refresh_online(ui,cooperative: bool=false) -> void:
 	if not is_instance_valid(label) or label.is_queued_for_deletion(): return
 	var cache:=_online_cache(ui)
 	var sampled_at:=int(cache.get("at",-1))
-	if not cache.is_empty() and Time.get_ticks_msec()-sampled_at<ONLINE_REFRESH_MS:
+	if not cache.is_empty() and (Time.get_ticks_msec()-sampled_at<ONLINE_REFRESH_MS or (not cooperative and (bool(ui.clock_step_active) or bool(ui.live_page_refreshing)))):
 		if int(label.get_meta("online_sample",-2))!=sampled_at:
 			update_online_label(ui,label,cache["population"])
 			label.set_meta("online_sample",sampled_at)
