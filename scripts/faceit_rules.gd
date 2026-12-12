@@ -1159,7 +1159,7 @@ static func request_npc_led_recruit(c: Dictionary,id: String,members: Array) -> 
 	if now<int(npc_party_review(c,id).get("until",0)): return "PARTY INVITATION DECLINED"
 	var s:=social(c)
 	var old_guests: Dictionary=s["requeue_until"].duplicate()
-	var cold:=not id in s["friends"]
+	var cold: bool=not (id in s["friends"])
 	if cold: s["requeue_until"][id]=now+180
 	var proposed:=members.duplicate()
 	proposed.append(id)
