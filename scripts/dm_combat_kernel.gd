@@ -93,6 +93,34 @@ static func _prepare_native(rows: Array,fluctuating: Dictionary,prefix: Array[fl
 		input.append_array(PackedFloat64Array([prefix[i],weights[i],float(power),slot,hs,int(tilted),int(streak),int(worst)]))
 	return {"input":input,"ids":ids,"powers":powers,"weapons":weapons,"rank_enabled":rank_enabled,"state":rng.state}
 
+static func _validate_native_result(raw_result: Variant,n: int,events: int,rank_enabled: bool) -> Dictionary:
+	if not raw_result is PackedFloat64Array or raw_result.size()!=n*5+(n*n if rank_enabled else 0):
+		return {}
+	var result: PackedFloat64Array=raw_result
+	var kills:=0
+	var deaths:=0
+	for i in range(n):
+		var off:=i*5
+		if not _integer(result[off],0,events) or not _integer(result[off+1],0,events) or not _integer(result[off+2],0,int(result[off])) or not _integer(result[off+3],0,1000000000+events) or not _integer(result[off+4],0,1000000000+events):
+			return {}
+		kills+=int(result[off])
+		deaths+=int(result[off+1])
+	if kills!=events or deaths!=events:
+		return {}
+	var contact_counts:=PackedInt32Array()
+	if rank_enabled:
+		contact_counts.resize(n*n)
+		var total_contacts:=0
+		for i in range(n*n):
+			var value:=result[n*5+i]
+			if not _integer(value,0,events) or (i%(n+1)==0 and value!=0):
+				return {}
+			contact_counts[i]=int(value)
+			total_contacts+=int(value)
+		if total_contacts!=events:
+			return {}
+	return {"result":result,"contacts":contact_counts}
+
 static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float],weights: Array[float],total_weight: float,events: int,rng: RandomNumberGenerator,counts: Dictionary,ranking: Variant,weapon_power: Dictionary,wave_context: Dictionary={}) -> bool:
 	var wave: bool=bool(wave_context.get("wave",false))
 	var prepared: Dictionary=wave_context.get("prepared",{}) if wave else _prepare_native(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,ranking)
@@ -105,7 +133,7 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 	var input: PackedFloat64Array=prepared["input"]
 	var saved_rng: int=rng.state
 	var observe_cuda:=Cuda.available(Cuda.DM)
-	var candidate: Dictionary=wave_context.get("candidate",{}) if wave else {}
+	var candidate: Dictionary=wave_context.get("candidate",{}) if wave and observe_cuda else {}
 	# Explicit waves have already offered every independent input together.
 	# The normal main-thread server loop observes asynchronously.
 	if not wave and observe_cuda and OS.get_thread_caller_id()!=OS.get_main_thread_id() and ComputeScheduler.can_dispatch():
@@ -116,41 +144,21 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 		raw_result=ClassDB.class_call_static(&"NRNativeRoundV1",&"dm_slice_v1",input,rng)
 	else:
 		raw_result=candidate["trace"]
-	if not raw_result is PackedFloat64Array or raw_result.size()!=n*5+(n*n if rank_enabled else 0):
-		if not candidate.is_empty(): Cuda.reject(Cuda.DM)
+	var checked:=_validate_native_result(raw_result,n,events,rank_enabled)
+	if checked.is_empty() and not candidate.is_empty():
+		# Retry the exact CPU native implementation before the script fallback.
+		# No game counters or RNG state were committed by the rejected result.
+		Cuda.reject(Cuda.DM)
+		rng.state=saved_rng
+		candidate={}
+		observe_cuda=false
+		raw_result=ClassDB.class_call_static(&"NRNativeRoundV1",&"dm_slice_v1",input,rng)
+		checked=_validate_native_result(raw_result,n,events,rank_enabled)
+	if checked.is_empty():
 		rng.state=saved_rng
 		return false
-	var result: PackedFloat64Array=raw_result
-	var kills:=0
-	var deaths:=0
-	for i in range(n):
-		var off:=i*5
-		if not _integer(result[off],0,events) or not _integer(result[off+1],0,events) or not _integer(result[off+2],0,int(result[off])) or not _integer(result[off+3],0,1000000000+events) or not _integer(result[off+4],0,1000000000+events):
-			if not candidate.is_empty(): Cuda.reject(Cuda.DM)
-			rng.state=saved_rng
-			return false
-		kills+=int(result[off])
-		deaths+=int(result[off+1])
-	if kills!=events or deaths!=events:
-		if not candidate.is_empty(): Cuda.reject(Cuda.DM)
-		rng.state=saved_rng
-		return false
-	var contact_counts:=PackedInt32Array()
-	if rank_enabled:
-		contact_counts.resize(n*n)
-		var total_contacts:=0
-		for i in range(n*n):
-			var value:=result[n*5+i]
-			if not _integer(value,0,events) or (i%(n+1)==0 and value!=0):
-				if not candidate.is_empty(): Cuda.reject(Cuda.DM)
-				rng.state=saved_rng
-				return false
-			contact_counts[i]=int(value)
-			total_contacts+=int(value)
-		if total_contacts!=events:
-			if not candidate.is_empty(): Cuda.reject(Cuda.DM)
-			rng.state=saved_rng
-			return false
+	var result: PackedFloat64Array=checked["result"]
+	var contact_counts: PackedInt32Array=checked["contacts"]
 	# The entire output passed the original native DM validator. Only now
 	# publish the candidate RNG or enqueue the immutable CPU observation.
 	if not candidate.is_empty():

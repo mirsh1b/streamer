@@ -9,6 +9,8 @@ extern "C" {
  * Caller owns all input and output buffers; no Godot object crosses threads.
  */
 NR_CUDA_API int nr_hybrid_mode(void);
+/* Set the actual Godot CPU dispatch ceiling, not the physical core count. */
+NR_CUDA_API void nr_hybrid_configure_cpu_workers(int workers);
 /* Cheap health gate; does not initialize CUDA or enqueue work. */
 NR_CUDA_API int nr_hybrid_available(int kind);
 /* Nonblocking observation of a real CPU result. Copies data before returning.

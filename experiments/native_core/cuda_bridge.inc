@@ -84,8 +84,11 @@ void call_cuda(void*userdata,GDExtensionClassInstancePtr,const GDExtensionConstV
         nr_hybrid_quarantine(int(p[0]));
     }else if(n>5000){
         finish();return;
-    }else if(op==CUDA_MODE&&n==0){
-        if(resize(result.ptr(),1))f_write(result.ptr(),0)[0]=nr_hybrid_mode();
+    }else if(op==CUDA_MODE&&(n==0||(n==1&&integer(p[0],1,65536)))){
+        if(n==1)nr_hybrid_configure_cpu_workers(int(p[0]));
+        if(resize(result.ptr(),1)){
+            if(double*q=f_write(result.ptr(),0))q[0]=nr_hybrid_mode();
+        }
     }else if(op==CUDA_PRESSURE&&n==1&&flag(p[0])){
         nr_hybrid_pressure(int(p[0]));
     }else if(op==CUDA_METRICS&&n==0){

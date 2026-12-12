@@ -56,7 +56,7 @@ struct Job {
     bool shadow=false;
     std::vector<double> input,reference,result;
     uint64_t state=0,ref_state=0,next=0,cpu_us=0,wave=0;
-    Clock::time_point enqueued{};
+    Clock::time_point enqueued{},completed{};
     bool done=false,ok=false,abandoned=false;
     std::mutex lock;
     std::condition_variable ready;
@@ -84,7 +84,7 @@ class Scheduler {
     std::thread worker_;
     bool stopping_=false,pressure_=false,unavailable_=false;
     const int mode_=configured_mode();
-    const unsigned cpu_workers_=std::max(1u,std::thread::hardware_concurrency()>2?
+    unsigned cpu_workers_=std::max(1u,std::thread::hardware_concurrency()>2?
         std::thread::hardware_concurrency()-2:1u);
     std::array<uint64_t,4> memory_{};
     uint64_t next_wave_=1;
@@ -129,6 +129,8 @@ class Scheduler {
     static void complete(const JobPtr&j,bool ok,const double*p=nullptr,int len=0,uint64_t state=0){
         std::lock_guard<std::mutex> g(j->lock);
         if(j->abandoned)return;
+        j->completed=Clock::now();
+        if(j->completed>j->enqueued+DEADLINE)ok=false;
         if(ok){j->result.assign(p,p+len);j->next=state;}
         j->ok=ok;j->done=true;j->ready.notify_one();
     }
@@ -283,6 +285,11 @@ class Scheduler {
 public:
     ~Scheduler(){shutdown();}
     int mode() const{return mode_;}
+    void configure_cpu_workers(int workers){
+        if(workers<1)return;
+        std::lock_guard<std::mutex> g(lock_);
+        cpu_workers_=static_cast<unsigned>(workers);
+    }
     int available(int kind){
         if(kind<0||kind>1)return 0;
         std::lock_guard<std::mutex> g(lock_);
@@ -306,19 +313,24 @@ public:
             // Periodic CPU reference sample even after qualification.
             if(!can_offer(kind)||stats_[kind].offered%32==0){++stats_[kind].fallback;return 0;}
             j=std::make_shared<Job>();j->kind=kind;j->input.assign(input,input+len);j->state=state;
+            j->result.reserve(kind==0?FACE_OUT:DM_OUT);
             if(!enqueue(j)){++stats_[kind].fallback;return 0;}
         }
         bool ok=false;
         {
             std::unique_lock<std::mutex> g(j->lock);
-            if(!j->ready.wait_for(g,DEADLINE,[&]{return j->done;}))j->abandoned=true;
-            else if(j->ok&&j->result.size()<=size_t(capacity)){
-                std::copy(j->result.begin(),j->result.end(),out);
-                *length=int(j->result.size());*next=j->next;ok=true;
-            }
+            if(!j->ready.wait_until(g,j->enqueued+DEADLINE,[&]{return j->done;}))j->abandoned=true;
+            else ok=j->ok&&j->result.size()<=size_t(capacity);
         }
-        {std::lock_guard<std::mutex> g(lock_);if(ok)++stats_[kind].accepted;else ++stats_[kind].fallback;}
-        return ok?1:0;
+        // No publication after an intervening quarantine/pressure event.
+        // Completed jobs are immutable, so the job mutex can stay released.
+        std::lock_guard<std::mutex> g(lock_);
+        if(ok&&healthy(kind)){
+            std::copy(j->result.begin(),j->result.end(),out);
+            *length=int(j->result.size());*next=j->next;++stats_[kind].accepted;
+            return 1;
+        }
+        ++stats_[kind].fallback;return 0;
     }
     int observe_wave(int kind,const double* input,const int* lengths,const uint64_t* states,
                      const double* refs,const int* ref_lengths,const uint64_t* ref_states,
@@ -365,23 +377,29 @@ public:
             for(int i=0;i<count;++i){
                 const double*p=input+size_t(i)*in_stride;
                 auto j=std::make_shared<Job>();j->kind=kind;j->input.assign(p,p+lengths[i]);j->state=states[i];j->wave=wave;
+                j->result.reserve(out_stride);
                 jobs.push_back(std::move(j));
             }
             if(!enqueue_many(jobs)){c.fallback+=count;return 0;}
         }
         // One absolute deadline for the entire wave, not N consecutive waits.
-        const auto until=Clock::now()+DEADLINE;
-        int accepted=0;
+        const auto until=jobs.front()->enqueued+DEADLINE;
+        std::array<bool,MAX_BATCH> ready{};
         for(int i=0;i<count;++i){
             const auto& j=jobs[i];
             std::unique_lock<std::mutex> g(j->lock);
             if(!j->ready.wait_until(g,until,[&]{return j->done;}))j->abandoned=true;
-            else if(j->ok&&j->result.size()<=size_t(out_stride)){
-                std::copy(j->result.begin(),j->result.end(),out+size_t(i)*out_stride);
-                out_lengths[i]=int(j->result.size());next[i]=j->next;++accepted;
-            }
+            else ready[i]=j->ok&&j->result.size()<=size_t(out_stride);
         }
-        {std::lock_guard<std::mutex> g(lock_);stats_[kind].accepted+=accepted;stats_[kind].fallback+=count-accepted;}
+        int accepted=0;
+        std::lock_guard<std::mutex> g(lock_);
+        if(healthy(kind))for(int i=0;i<count;++i){
+            if(!ready[i])continue;
+            const auto&j=jobs[i];
+            std::copy(j->result.begin(),j->result.end(),out+size_t(i)*out_stride);
+            out_lengths[i]=int(j->result.size());next[i]=j->next;++accepted;
+        }
+        stats_[kind].accepted+=accepted;stats_[kind].fallback+=count-accepted;
         return accepted;
     }
     void quarantine(int kind){
@@ -418,6 +436,7 @@ public:
 Scheduler& scheduler(){static Scheduler instance;return instance;}
 }
 extern "C" int nr_hybrid_mode(){return scheduler().mode();}
+extern "C" void nr_hybrid_configure_cpu_workers(int workers){scheduler().configure_cpu_workers(workers);}
 extern "C" int nr_hybrid_available(int kind){return scheduler().available(kind);}
 extern "C" int nr_hybrid_observe(int k,const double*p,int n,uint64_t s,const double*r,int m,uint64_t t,uint64_t us){
     try{return scheduler().observe(k,p,n,s,r,m,t,us);}catch(...){return 0;}

@@ -11,7 +11,12 @@ static func initialize() -> void:
 	if not ClassDB.class_exists(NATIVE): return
 	for method in [&"cuda_mode",&"cuda_offer",&"cuda_observe",&"cuda_pressure",&"cuda_metrics",&"cuda_offer_wave",&"cuda_observe_wave",&"cuda_reject",&"cuda_available"]:
 		if not ClassDB.class_has_method(NATIVE,method): return
-	var value: Variant=ClassDB.class_call_static(NATIVE,&"cuda_mode",PackedFloat64Array())
+	# Same ceiling as compute_scheduler.gd, including project pool limits.
+	var cpus:=maxi(1,OS.get_processor_count())
+	var workers:=maxi(1,cpus-maxi(2,ceili(float(cpus)*0.125)))
+	var pool:=int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1))
+	if pool>0: workers=mini(workers,pool)
+	var value: Variant=ClassDB.class_call_static(NATIVE,&"cuda_mode",PackedFloat64Array([workers]))
 	if value is PackedFloat64Array and value.size()==1:
 		mode=clampi(int(value[0]),0,2)
 
